@@ -18,6 +18,10 @@ export class ApiError extends Error {
   get isForbidden(): boolean {
     return this.status === 403;
   }
+
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
 }
 
 export function getAuthServerError(error: Error | null, fallbackMessage: string): string | null {

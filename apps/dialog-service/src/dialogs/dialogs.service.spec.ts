@@ -68,6 +68,62 @@ describe('DialogsService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it('blocks another customer from reading, messaging, streaming, editing, renaming, or deleting a dialog', async () => {
+    const otherUserId = '99999999-9999-4999-8999-999999999999';
+    const messageId = '33333333-3333-4333-8333-333333333333';
+    const { userId, dialogId, service } = createInMemoryDialogHarness({
+      initialMessages: [
+        {
+          id: messageId,
+          dialogId: TEST_DIALOG_ID,
+          parentMessageId: null,
+          role: ChatMessageRole.USER,
+          content: 'Private question',
+          model: null,
+          latencyMs: null,
+          usage: null,
+          createdAt: '2026-01-01T00:00:01.000Z',
+        },
+      ],
+    });
+
+    await expect(service.listUserDialogs(otherUserId)).resolves.toEqual([]);
+    await expect(service.getDialogMessages(otherUserId, dialogId)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(
+      service.sendMessage(otherUserId, dialogId, { content: 'Unauthorized' }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      firstValueFrom(
+        service.streamMessage(otherUserId, dialogId, { content: 'Unauthorized stream' }),
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.editMessage(otherUserId, dialogId, messageId, { content: 'Unauthorized edit' }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      firstValueFrom(
+        service.streamEditMessage(otherUserId, dialogId, messageId, {
+          content: 'Unauthorized stream edit',
+        }),
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.updateDialogTitle(otherUserId, dialogId, { title: 'Hijacked' }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.deleteDialog(otherUserId, dialogId)).rejects.toThrow(NotFoundException);
+
+    await expect(service.deleteAllDialogs(otherUserId)).resolves.toEqual({
+      deletedCount: 0,
+      deleted: true,
+    });
+
+    const ownerDialogs = await service.listUserDialogs(userId);
+    expect(ownerDialogs).toHaveLength(1);
+    expect(ownerDialogs[0]?.id).toBe(dialogId);
+  });
+
   it('streams user_message, delta chunks, and done event while persisting messages', async () => {
     const { userId, dialogId, service, sendMock } = createInMemoryDialogHarness({
       sendImpl: jest.fn(() =>

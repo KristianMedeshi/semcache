@@ -37,7 +37,10 @@ export function createAppQueryClient(): QueryClient {
         staleTime: 60 * 1000,
         refetchOnWindowFocus: false,
         retry: (failureCount, error) => {
-          if (error instanceof ApiError && (error.isUnauthorized || error.isForbidden)) {
+          if (
+            error instanceof ApiError &&
+            (error.isUnauthorized || error.isForbidden || error.isNotFound)
+          ) {
             return false;
           }
           return failureCount < 2;

@@ -275,6 +275,7 @@ export const en = {
       editError: 'Unable to edit message. Please try again.',
       sendError: 'Unable to send message. Please try again.',
       signOutError: 'Failed to sign out',
+      dialogAccessDenied: "This conversation is unavailable or you don't have access to it.",
     },
   },
   admin: {

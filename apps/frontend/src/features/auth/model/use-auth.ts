@@ -15,6 +15,8 @@ export function useSignInMutation() {
   return useMutation({
     mutationFn: login,
     onSuccess: (user) => {
+      client.removeQueries({ queryKey: queryKeys.users.all });
+      client.removeQueries({ queryKey: queryKeys.dialogs.all });
       client.setQueryData(queryKeys.auth.me(), user);
     },
   });
@@ -26,6 +28,8 @@ export function useSignUpMutation() {
   return useMutation({
     mutationFn: registerCustomer,
     onSuccess: (user) => {
+      client.removeQueries({ queryKey: queryKeys.users.all });
+      client.removeQueries({ queryKey: queryKeys.dialogs.all });
       client.setQueryData(queryKeys.auth.me(), user);
     },
   });

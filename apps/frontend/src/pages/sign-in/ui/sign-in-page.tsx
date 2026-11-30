@@ -35,7 +35,7 @@ export function SignInPage() {
   const onSubmit = async (values: SignInFormValues) => {
     try {
       await signInMutation.mutateAsync(values);
-      if (search.redirect && search.redirect.startsWith('/')) {
+      if (search.redirect && search.redirect.startsWith('/') && !search.redirect.startsWith('//')) {
         await navigate({ href: search.redirect });
       } else {
         await navigate({ to: '/$lang', params: { lang } });

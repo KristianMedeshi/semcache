@@ -16,7 +16,12 @@ import { KnowledgeBasePage } from '@/pages/knowledge-base/ui/knowledge-base-page
 import { SignInPage } from '@/pages/sign-in/ui/sign-in-page';
 import { SignUpPage } from '@/pages/sign-up/ui/sign-up-page';
 import { queryClient } from '@/shared/api/query-client';
-import { redirectIfAuthenticated, requireRole } from '@/shared/lib/route-guards';
+import {
+  redirectIfAuthenticated,
+  requireAuthenticatedUser,
+  requireRole,
+} from '@/shared/lib/route-guards';
+import { isUuid } from '@/shared/lib/utils';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -106,8 +111,15 @@ const rootAdminRedirectRoute = createRoute({
 const langRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$lang',
-  beforeLoad: async ({ params }) => {
+  beforeLoad: async ({ params, location }) => {
     if (!isSupportedLanguage(params.lang)) {
+      if (isUuid(params.lang) && location.pathname === `/${params.lang}`) {
+        throw redirect({
+          to: '/$lang/$dialogId',
+          params: { lang: getPreferredLanguage(), dialogId: params.lang },
+          replace: true,
+        });
+      }
       throw redirect({
         to: '/$lang',
         params: { lang: getPreferredLanguage() },
@@ -121,10 +133,36 @@ const langRoute = createRoute({
   },
 });
 
-const langIndexRoute = createRoute({
+const langChatLayoutRoute = createRoute({
   getParentRoute: () => langRoute,
-  path: '/',
+  id: 'chat-layout',
   component: HomePage,
+});
+
+const langIndexRoute = createRoute({
+  getParentRoute: () => langChatLayoutRoute,
+  path: '/',
+  component: () => null,
+});
+
+const langDialogRoute = createRoute({
+  getParentRoute: () => langChatLayoutRoute,
+  path: '/$dialogId',
+  beforeLoad: async ({ context, params }) => {
+    if (!isUuid(params.dialogId)) {
+      throw redirect({
+        to: '/$lang',
+        params: { lang: params.lang },
+        replace: true,
+      });
+    }
+    const user = await context.getAuthUser();
+    requireAuthenticatedUser(user, {
+      signInHref: `/${params.lang}/sign-in`,
+      redirectTo: `/${params.lang}/${params.dialogId}`,
+    });
+  },
+  component: () => null,
 });
 
 const langSignInRoute = createRoute({
@@ -196,7 +234,7 @@ const routeTree = rootRoute.addChildren([
   rootKnowledgeBaseRedirectRoute,
   rootAdminRedirectRoute,
   langRoute.addChildren([
-    langIndexRoute,
+    langChatLayoutRoute.addChildren([langIndexRoute, langDialogRoute]),
     langSignInRoute,
     langSignUpRoute,
     langForgotPasswordRoute,

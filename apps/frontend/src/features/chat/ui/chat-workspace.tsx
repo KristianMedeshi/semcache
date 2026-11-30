@@ -22,13 +22,14 @@ import { cn } from '@/shared/lib/utils';
 
 export interface ChatWorkspaceProps {
   user: UserResponseDto;
+  routeDialogId?: string;
 }
 
-export function ChatWorkspace({ user }: ChatWorkspaceProps) {
+export function ChatWorkspace({ user, routeDialogId }: ChatWorkspaceProps) {
   const { t } = useTranslation();
   const { sidebarWidth, isResizing, handleResizeStart, handleResizeKeyDown } =
     useResizableSidebar();
-  const ws = useChatWorkspace();
+  const ws = useChatWorkspace(routeDialogId);
 
   const sidebarFooter = (
     <SidebarAccountFooter
@@ -102,14 +103,14 @@ export function ChatWorkspace({ user }: ChatWorkspaceProps) {
         <main className="flex min-h-0 flex-1 flex-col bg-background">
           <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
             <div className="mx-auto flex w-full max-w-3xl flex-col space-y-5">
-              {ws.activeDialogId && ws.messagesQuery.isPending ? (
+              {ws.isVerifyingRouteDialog || (ws.activeDialogId && ws.messagesQuery.isPending) ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
                   {t('chat.workspace.loadingConversation')}
                 </div>
               ) : ws.showWelcomeState ? (
                 <ChatWelcomeState
                   onSelectSuggestion={(prompt) => void ws.submitMessage(prompt)}
-                  disabled={ws.isSending}
+                  disabled={ws.isSending || ws.isVerifyingRouteDialog}
                 />
               ) : (
                 ws.activeGraphNodes.map((node) => (
@@ -135,7 +136,7 @@ export function ChatWorkspace({ user }: ChatWorkspaceProps) {
             draft={ws.draft}
             onDraftChange={ws.setDraft}
             onSubmit={() => void ws.submitMessage(ws.draft)}
-            isSending={ws.isSending}
+            isSending={ws.isSending || ws.isVerifyingRouteDialog}
           />
         </main>
       </div>

@@ -46,6 +46,7 @@ export function createInMemoryDialogHarness(options?: {
   const storedMessages: DialogMessageResponseDto[] = [...(options?.initialMessages ?? [])];
 
   const mockRepo: Partial<DialogsRepository> = {
+    findDialogsByUser: jest.fn(async (owner) => (owner === TEST_USER_ID ? [dialog] : [])),
     findDialogByIdForUser: jest.fn(async (id, owner) =>
       id === dialog.id && owner === TEST_USER_ID ? dialog : null,
     ),

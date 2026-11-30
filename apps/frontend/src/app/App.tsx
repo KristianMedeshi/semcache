@@ -68,6 +68,8 @@ export function App({ router = appRouter }: AppProps) {
   useEffect(() => {
     return onUnauthorizedResponse(() => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
+      queryClient.removeQueries({ queryKey: queryKeys.users.all });
+      queryClient.removeQueries({ queryKey: queryKeys.dialogs.all });
     });
   }, []);
 

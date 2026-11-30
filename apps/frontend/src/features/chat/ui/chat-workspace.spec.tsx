@@ -15,6 +15,7 @@ import type {
 import { ChatMessageRole, UserRole } from '@semcache/shared-types';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as chatClient from '@/features/chat/api/chat.client';
 import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
@@ -473,5 +474,169 @@ describe('ChatWorkspace', () => {
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/en');
     });
+  });
+
+  function renderWithDialogRouter(initialEntry: string) {
+    const client = createAppQueryClient();
+    const rootRoute = createRootRoute({ component: Outlet });
+    const langRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '$lang',
+      beforeLoad: async ({ params }) => {
+        if (params.lang === 'en' || params.lang === 'uk') {
+          await i18n.changeLanguage(params.lang);
+        }
+      },
+      component: Outlet,
+    });
+    const langIndexRoute = createRoute({
+      getParentRoute: () => langRoute,
+      path: '/',
+      component: () => <ChatWorkspace user={testUser} />,
+    });
+    const langDialogRoute = createRoute({
+      getParentRoute: () => langRoute,
+      path: '/$dialogId',
+      component: () => {
+        const { dialogId } = langDialogRoute.useParams();
+        return <ChatWorkspace user={testUser} routeDialogId={dialogId} />;
+      },
+    });
+    const testRouter = createRouter({
+      routeTree: rootRoute.addChildren([
+        langRoute.addChildren([langIndexRoute, langDialogRoute]),
+      ]),
+      history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    });
+
+    const view = render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={testRouter} />
+      </QueryClientProvider>,
+    );
+
+    return { ...view, testRouter };
+  }
+
+  it('updates URL with dialog UUID on select/create, preserves dialog on reload and language switch, and handles deletion', async () => {
+    const user = userEvent.setup();
+    const dialog1: DialogResponseDto = {
+      id: '22222222-2222-4222-8222-222222222222',
+      userId: testUser.id,
+      title: 'First Dialog',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const dialog2: DialogResponseDto = {
+      id: '33333333-3333-4333-8333-333333333333',
+      userId: testUser.id,
+      title: 'Second Dialog',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const createdDialog: DialogResponseDto = {
+      id: '44444444-4444-4444-8444-444444444444',
+      userId: testUser.id,
+      title: 'New Conversation',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    vi.mocked(chatClient.listDialogs).mockResolvedValue([dialog1, dialog2]);
+    vi.mocked(chatClient.getDialogMessages).mockImplementation(async (dialogId) => {
+      if (dialogId === dialog2.id) {
+        return [
+          {
+            id: 'm-dialog2',
+            dialogId: dialog2.id,
+            parentMessageId: null,
+            role: ChatMessageRole.USER,
+            content: 'Reloaded second dialog message',
+            model: null,
+            latencyMs: null,
+            usage: null,
+            createdAt: '2026-01-01T00:00:01.000Z',
+          },
+        ];
+      }
+      return [];
+    });
+    vi.mocked(chatClient.createDialog).mockResolvedValueOnce(createdDialog);
+    vi.mocked(chatClient.deleteDialog).mockResolvedValueOnce({
+      id: createdDialog.id,
+      deleted: true,
+    });
+
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+
+    const { testRouter } = renderWithDialogRouter(`/en/${dialog2.id}`);
+
+    // Reloading directly at /en/<dialog2-uuid> preserves dialog2 instead of falling back to dialog1
+    expect(await screen.findByText('Reloaded second dialog message')).toBeVisible();
+    expect(testRouter.state.location.pathname).toBe(`/en/${dialog2.id}`);
+
+    // Switching language preserves the dialog UUID suffix
+    await user.click(screen.getByRole('button', { name: 'Customer account menu' }));
+    await user.hover(await screen.findByRole('menuitem', { name: 'Language' }));
+    const ukMenuItem = await screen.findByRole('menuitem', { name: 'Українська' });
+    ukMenuItem.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/uk/${dialog2.id}`);
+    });
+
+    // Selecting dialog1 updates the URL to /uk/<dialog1-uuid>
+    await user.click(screen.getByText('First Dialog'));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/uk/${dialog1.id}`);
+    });
+
+    // Creating a new conversation updates the URL to /uk/<created-uuid>
+    await user.click(screen.getByRole('button', { name: uk.chat.sidebar.newConversation }));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/uk/${createdDialog.id}`);
+    });
+
+    // Deleting the active conversation updates the URL to /uk/<dialog1-uuid> without false access-denied toast
+    await user.click(
+      screen.getByRole('button', { name: `Дії для «${createdDialog.title}»` }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: uk.chat.sidebar.delete }));
+    await user.click(await screen.findByRole('button', { name: uk.common.delete }));
+
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/uk/${dialog1.id}`);
+    });
+    expect(toastErrorSpy).not.toHaveBeenCalled();
+    toastErrorSpy.mockRestore();
+  });
+
+  it('blocks unauthorized access to another customer dialog UUID and redirects to /$lang', async () => {
+    const ownedDialog: DialogResponseDto = {
+      id: '22222222-2222-4222-8222-222222222222',
+      userId: testUser.id,
+      title: 'My Owned Dialog',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const foreignDialogId = '99999999-9999-4999-8999-999999999999';
+
+    vi.mocked(chatClient.listDialogs).mockResolvedValueOnce([ownedDialog]);
+    vi.mocked(chatClient.getDialogMessages).mockResolvedValue([]);
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+
+    const { testRouter } = renderWithDialogRouter(`/en/${foreignDialogId}`);
+
+    await waitFor(() => {
+      expect(toastErrorSpy).toHaveBeenCalledWith(
+        "This conversation is unavailable or you don't have access to it.",
+      );
+    });
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/en/${ownedDialog.id}`);
+    });
+    expect(chatClient.getDialogMessages).not.toHaveBeenCalledWith(foreignDialogId);
+    toastErrorSpy.mockRestore();
   });
 });

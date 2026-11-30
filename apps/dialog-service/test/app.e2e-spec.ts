@@ -535,4 +535,96 @@ describe('Dialog Service (TCP e2e)', () => {
     expect(stats.totalTokens).toBeGreaterThan(0);
     expect(stats.recentDialogs[0]?.id).toBe(dialog.id);
   });
+
+  it('prevents another customer from accessing or mutating another customer dialog over TCP', async () => {
+    const ownerHeaders = createCustomerHeaders();
+    const otherCustomerHeaders = createSignedInternalHeaders(
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        email: 'other-customer@example.com',
+        role: UserRole.CUSTOMER,
+        sessionId: 'session-other-customer',
+      },
+      secret,
+    );
+
+    const ownerDialog = await createDialog(ownerHeaders, 'Owner Private Dialog');
+    const ownerTurn = await firstValueFrom(
+      client.send<SendMessageResponseDto>(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_SEND, {
+        headers: ownerHeaders,
+        dialogId: ownerDialog.id,
+        body: { content: 'My private billing issue' },
+      }),
+    );
+
+    const otherDialogs = await firstValueFrom(
+      client.send<DialogResponseDto[]>(SERVICE_TCP_PATTERNS.DIALOGS_LIST, {
+        headers: otherCustomerHeaders,
+      }),
+    );
+    expect(otherDialogs.some((d) => d.id === ownerDialog.id)).toBe(false);
+
+    const expectNotFound = async (obs$: Observable<unknown>) => {
+      let caught: unknown;
+      try {
+        await firstValueFrom(obs$);
+      } catch (error) {
+        caught = error;
+      }
+      expect(extractRpcErrorPayload(caught)?.statusCode).toBe(404);
+    };
+
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_LIST, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_SEND, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+        body: { content: 'Hijack' },
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_STREAM, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+        body: { content: 'Hijack stream' },
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_EDIT, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+        messageId: ownerTurn.userMessage.id,
+        body: { content: 'Hijack edit' },
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_MESSAGES_EDIT_STREAM, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+        messageId: ownerTurn.userMessage.id,
+        body: { content: 'Hijack edit stream' },
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_UPDATE, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+        body: { title: 'Hijacked' },
+      }),
+    );
+    await expectNotFound(
+      client.send(SERVICE_TCP_PATTERNS.DIALOGS_DELETE, {
+        headers: otherCustomerHeaders,
+        dialogId: ownerDialog.id,
+      }),
+    );
+
+    const ownerMessagesAfter = await listDialogMessages(ownerHeaders, ownerDialog.id);
+    expect(ownerMessagesAfter).toHaveLength(2);
+  });
 });

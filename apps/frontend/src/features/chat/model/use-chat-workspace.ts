@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useSignOutMutation } from '@/features/auth/model/use-auth';
@@ -24,10 +26,16 @@ import {
   useStreamMessageMutation,
   useUpdateDialogMutation,
 } from '@/features/chat/model/use-chat';
-import { getAuthServerError } from '@/shared/api/api-client';
+import { resolveLanguage } from '@/i18n';
+import { ApiError, getAuthServerError } from '@/shared/api/api-client';
+import { queryKeys } from '@/shared/api/query-client';
 
-export function useChatWorkspace() {
-  const { t } = useTranslation();
+export function useChatWorkspace(routeDialogId?: string) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const router = useRouter({ warn: false });
+  const hasRouter = Boolean(router && typeof router.navigate === 'function');
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [selectedDialogId, setSelectedDialogId] = useState<string | null>(null);
   const [isNewChatPending, setIsNewChatPending] = useState(false);
   const [draft, setDraft] = useState('');
@@ -40,9 +48,43 @@ export function useChatWorkspace() {
     useState<BranchSelectionsByDialog>({});
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const deletingDialogIdsRef = useRef<Set<string>>(new Set());
+  const notifiedUnauthorizedDialogIdRef = useRef<string | null>(null);
+
   const dialogsQuery = useDialogsQuery();
   const dialogs = dialogsQuery.data ?? [];
-  const activeDialogId = isNewChatPending ? null : (selectedDialogId ?? dialogs[0]?.id ?? null);
+
+  const isVerifyingRouteDialog = Boolean(routeDialogId) && dialogsQuery.isPending;
+  const isRouteDialogOwned =
+    Boolean(routeDialogId) &&
+    dialogsQuery.isSuccess &&
+    dialogs.some((dialog) => dialog.id === routeDialogId);
+  const isRouteDialogUnauthorized =
+    Boolean(routeDialogId) &&
+    dialogsQuery.isSuccess &&
+    !dialogs.some((dialog) => dialog.id === routeDialogId);
+
+  const activeDialogId = routeDialogId
+    ? isRouteDialogOwned
+      ? routeDialogId
+      : null
+    : isNewChatPending
+      ? null
+      : (selectedDialogId ?? dialogs[0]?.id ?? null);
+
+  const navigateToDialog = useCallback(
+    (dialogId: string | null, options?: { replace?: boolean }) => {
+      if (!hasRouter || !router) {
+        return;
+      }
+      const targetPath = dialogId ? `/${lang}/${dialogId}` : `/${lang}`;
+      if (router.state.location.pathname === targetPath) {
+        return;
+      }
+      void router.navigate({ href: targetPath, replace: options?.replace ?? false });
+    },
+    [hasRouter, lang, router],
+  );
 
   const messagesQuery = useDialogMessagesQuery(activeDialogId);
   const createDialogMutation = useCreateDialogMutation();
@@ -78,6 +120,89 @@ export function useChatWorkspace() {
   const lastMessageContent = activeGraphNodes[activeGraphNodes.length - 1]?.message.content ?? '';
 
   useEffect(() => {
+    if (!routeDialogId || isRouteDialogOwned) {
+      notifiedUnauthorizedDialogIdRef.current = null;
+    }
+    for (const id of deletingDialogIdsRef.current) {
+      if (id !== routeDialogId) {
+        deletingDialogIdsRef.current.delete(id);
+      }
+    }
+  }, [routeDialogId, isRouteDialogOwned]);
+
+  useEffect(() => {
+    if (!isRouteDialogUnauthorized || !routeDialogId) {
+      return;
+    }
+
+    if (deletingDialogIdsRef.current.has(routeDialogId)) {
+      notifiedUnauthorizedDialogIdRef.current = routeDialogId;
+    } else if (notifiedUnauthorizedDialogIdRef.current !== routeDialogId) {
+      notifiedUnauthorizedDialogIdRef.current = routeDialogId;
+      toast.error(t('chat.toasts.dialogAccessDenied'));
+    }
+
+    setSelectedDialogId(null);
+    navigateToDialog(null, { replace: true });
+  }, [isRouteDialogUnauthorized, routeDialogId, navigateToDialog, t]);
+
+  useEffect(() => {
+    if (
+      !activeDialogId ||
+      !messagesQuery.isError ||
+      !(messagesQuery.error instanceof ApiError) ||
+      (!messagesQuery.error.isForbidden && !messagesQuery.error.isNotFound)
+    ) {
+      return;
+    }
+
+    if (deletingDialogIdsRef.current.has(activeDialogId)) {
+      notifiedUnauthorizedDialogIdRef.current = activeDialogId;
+    } else if (notifiedUnauthorizedDialogIdRef.current !== activeDialogId) {
+      notifiedUnauthorizedDialogIdRef.current = activeDialogId;
+      toast.error(t('chat.toasts.dialogAccessDenied'));
+    }
+
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dialogs.list() });
+    setSelectedDialogId(null);
+    navigateToDialog(null, { replace: true });
+  }, [
+    activeDialogId,
+    messagesQuery.isError,
+    messagesQuery.error,
+    queryClient,
+    navigateToDialog,
+    t,
+  ]);
+
+  useEffect(() => {
+    if (
+      !hasRouter ||
+      !router ||
+      routeDialogId ||
+      isNewChatPending ||
+      !dialogsQuery.isSuccess ||
+      !activeDialogId
+    ) {
+      return;
+    }
+
+    const currentPath = router.state.location.pathname;
+    if (currentPath === `/${lang}` || currentPath === `/${lang}/`) {
+      navigateToDialog(activeDialogId, { replace: true });
+    }
+  }, [
+    hasRouter,
+    router,
+    routeDialogId,
+    isNewChatPending,
+    dialogsQuery.isSuccess,
+    activeDialogId,
+    lang,
+    navigateToDialog,
+  ]);
+
+  useEffect(() => {
     if (activeDialogId && activeGraphNodes.length > 0) {
       const last = activeGraphNodes[activeGraphNodes.length - 1].message;
       setLastMessagesByDialog((prev) =>
@@ -93,6 +218,7 @@ export function useChatWorkspace() {
   const handleSelectDialog = (dialogId: string) => {
     setIsNewChatPending(false);
     setSelectedDialogId(dialogId);
+    navigateToDialog(dialogId);
   };
 
   const handleNewConversation = () =>
@@ -100,6 +226,7 @@ export function useChatWorkspace() {
       const created = await createDialogMutation.mutateAsync({});
       setIsNewChatPending(false);
       setSelectedDialogId(created.id);
+      navigateToDialog(created.id);
     }, t('chat.toasts.newConversationError'));
 
   const handleRenameDialog = (dialogId: string, title: string) =>
@@ -110,9 +237,18 @@ export function useChatWorkspace() {
 
   const handleDeleteDialog = (dialogId: string) =>
     runWithErrorToast(async () => {
-      await deleteDialogMutation.mutateAsync(dialogId);
-      if (selectedDialogId === dialogId || activeDialogId === dialogId) {
-        setSelectedDialogId(null);
+      deletingDialogIdsRef.current.add(dialogId);
+      try {
+        await deleteDialogMutation.mutateAsync(dialogId);
+      } catch (error) {
+        deletingDialogIdsRef.current.delete(dialogId);
+        throw error;
+      }
+
+      const nextDialogId = dialogs.find((dialog) => dialog.id !== dialogId)?.id ?? null;
+      if (selectedDialogId === dialogId || activeDialogId === dialogId || routeDialogId === dialogId) {
+        setSelectedDialogId(nextDialogId);
+        navigateToDialog(nextDialogId, { replace: true });
       }
       removeDialogBranchSelections(setSelectedBranchesByDialog, dialogId);
       toast.success(t('chat.toasts.deletedSuccess'));
@@ -120,11 +256,30 @@ export function useChatWorkspace() {
 
   const handleDeleteAllDialogs = () =>
     runWithErrorToast(async () => {
-      await deleteAllDialogsMutation.mutateAsync();
+      const deletedIds = dialogs.map((dialog) => dialog.id);
+      for (const id of deletedIds) {
+        deletingDialogIdsRef.current.add(id);
+      }
+      if (routeDialogId) {
+        deletingDialogIdsRef.current.add(routeDialogId);
+      }
+      try {
+        await deleteAllDialogsMutation.mutateAsync();
+      } catch (error) {
+        for (const id of deletedIds) {
+          deletingDialogIdsRef.current.delete(id);
+        }
+        if (routeDialogId) {
+          deletingDialogIdsRef.current.delete(routeDialogId);
+        }
+        throw error;
+      }
+
       setIsNewChatPending(false);
       setSelectedDialogId(null);
       setSelectedBranchesByDialog({});
       setLastMessagesByDialog({});
+      navigateToDialog(null, { replace: true });
       toast.success(t('chat.toasts.deletedAllSuccess'));
     }, t('chat.toasts.deleteAllError'));
 
@@ -170,6 +325,7 @@ export function useChatWorkspace() {
         parentMessageId = null;
         setIsNewChatPending(false);
         setSelectedDialogId(created.id);
+        navigateToDialog(created.id, { replace: true });
       }
 
       setDraft('');
@@ -186,6 +342,7 @@ export function useChatWorkspace() {
   const handleSignOut = async () => {
     try {
       await signOutMutation.mutateAsync();
+      navigateToDialog(null, { replace: true });
     } catch {
       toast.error(t('chat.toasts.signOutError'));
     }
@@ -206,6 +363,7 @@ export function useChatWorkspace() {
     dialogsQuery,
     dialogs,
     activeDialogId,
+    isVerifyingRouteDialog,
     messagesQuery,
     isStreaming,
     isSending,

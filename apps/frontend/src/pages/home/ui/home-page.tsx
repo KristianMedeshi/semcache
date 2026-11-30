@@ -1,10 +1,12 @@
-import { Link } from '@tanstack/react-router';
+import { Link, Outlet, useParams, useRouter } from '@tanstack/react-router';
 import { ArrowRight, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUserQuery } from '@/features/auth/model/use-auth';
 import { getTelecomSuggestions } from '@/features/chat/model/telecom-suggestions';
 import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
 import { resolveLanguage } from '@/i18n';
+import { isUuid } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -16,8 +18,18 @@ export function HomePage() {
   const { t, i18n } = useTranslation();
   const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const suggestions = getTelecomSuggestions(t);
+  const router = useRouter({ warn: false });
+  const params = useParams({ strict: false }) as { dialogId?: string };
+  const routeDialogId = isUuid(params.dialogId) ? params.dialogId : undefined;
 
-  if (isPending) {
+  useEffect(() => {
+    if (!isPending && !user && routeDialogId && router && typeof router.navigate === 'function') {
+      const target = `/${lang}/sign-in?redirect=${encodeURIComponent(`/${lang}/${routeDialogId}`)}`;
+      void router.navigate({ href: target, replace: true });
+    }
+  }, [isPending, user, routeDialogId, router, lang]);
+
+  if (isPending || (!user && routeDialogId)) {
     return (
       <SessionLoadingScreen
         subtitle={t('common.telecomCustomerSupport')}
@@ -28,7 +40,12 @@ export function HomePage() {
   }
 
   if (user) {
-    return <ChatWorkspace user={user} />;
+    return (
+      <>
+        <ChatWorkspace user={user} routeDialogId={routeDialogId} />
+        <Outlet />
+      </>
+    );
   }
 
   return (
