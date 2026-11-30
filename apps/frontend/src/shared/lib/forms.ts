@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import { useForm, type FieldValues, type UseFormProps, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
-/**
- * Shared form field schemas ready for future Sign In / Sign Up forms.
- */
-export const authFieldSchemas = {
-  email: z.string().trim().email('Please enter a valid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-};
+export function createAuthFieldSchemas(t: TFunction) {
+  return {
+    email: z.string().trim().email(t('auth.validation.invalidEmail')),
+    password: z.string().min(8, t('auth.validation.passwordMinLength', { min: 8 })),
+  };
+}
 
 /**
  * Typed helper around React Hook Form's `useForm` pre-wired with `zodResolver`.

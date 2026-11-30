@@ -1,5 +1,6 @@
 import { Headset, ShieldCheck, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card } from '@/shared/ui/card';
 import { CardContent } from '@/shared/ui/card-content';
 import { CardDescription } from '@/shared/ui/card-description';
@@ -16,11 +17,13 @@ interface AuthShellProps {
 }
 
 export function AuthShell({ title, description, children, footer }: AuthShellProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="flex min-h-screen flex-col justify-between bg-background">
       <AppHeader containerClassName="mx-auto max-w-5xl px-4 sm:px-6">
         <AppHeader.Left>
-          <AppHeader.Brand subtitle="Telecom Customer Support" to="/" />
+          <AppHeader.Brand subtitle={t('common.telecomCustomerSupport')} to="/" />
         </AppHeader.Left>
       </AppHeader>
 
@@ -39,21 +42,21 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <Headset className="size-3.5 text-primary" />
-            24/7 Telecom Assistant
+            {t('auth.shell.assistant247')}
           </span>
           <span className="flex items-center gap-1.5">
             <Smartphone className="size-3.5 text-cyan-600 dark:text-cyan-400" />
-            Plans, eSIM &amp; Billing
+            {t('auth.shell.plansEsimBilling')}
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            Encrypted Session
+            {t('auth.shell.encryptedSession')}
           </span>
         </div>
       </main>
 
       <footer className="mx-auto w-full max-w-5xl px-4 pb-6 text-center text-xs text-muted-foreground sm:px-6">
-        SemCache Telecom Support · Protected by HttpOnly session cookies
+        {t('auth.shell.footer')}
       </footer>
     </div>
   );

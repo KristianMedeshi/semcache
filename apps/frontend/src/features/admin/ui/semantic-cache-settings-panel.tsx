@@ -5,17 +5,18 @@ import {
 import { CacheMode, QueryCategory } from '@semcache/shared-types';
 import { Loader2, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  CACHE_MODE_DESCRIPTIONS,
-  CACHE_MODE_LABELS,
-  CACHE_MODE_SHORT_LABELS,
   type CacheSettingsFormValues,
+  getCacheModeDescriptions,
+  getCacheModeLabels,
+  getCacheModeShortLabels,
   getDefaultCacheSettingsFormValues,
   validateCacheSettingsForm,
 } from '@/features/admin/model/admin-helpers';
 import { useUpdateSemanticCacheSettingsMutation } from '@/features/admin/model/use-admin';
-import { CATEGORY_LABELS } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -37,6 +38,11 @@ export function SemanticCacheSettingsPanel({
   settings,
   isPending,
 }: SemanticCacheSettingsPanelProps) {
+  const { t } = useTranslation();
+  const modeLabels = getCacheModeLabels(t);
+  const modeShortLabels = getCacheModeShortLabels(t);
+  const modeDescriptions = getCacheModeDescriptions(t);
+  const categoryLabels = getCategoryLabels(t);
   const updateMutation = useUpdateSemanticCacheSettingsMutation();
   const [form, setForm] = useState<CacheSettingsFormValues>(getDefaultCacheSettingsFormValues);
 
@@ -60,15 +66,15 @@ export function SemanticCacheSettingsPanel({
     }
     try {
       const updated = await updateMutation.mutateAsync({ mode });
-      toast.success(`Switched cache mode to ${CACHE_MODE_LABELS[updated.mode]}.`);
+      toast.success(t('admin.cacheSettings.modeSwitchedToast', { mode: modeLabels[updated.mode] }));
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to switch semantic cache mode.'));
+      toast.error(getAuthServerError(error as Error, t('admin.cacheSettings.modeSwitchErrorToast')));
     }
   };
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    const validationError = validateCacheSettingsForm(form);
+    const validationError = validateCacheSettingsForm(form, t);
     if (validationError) {
       toast.error(validationError);
       return;
@@ -84,9 +90,11 @@ export function SemanticCacheSettingsPanel({
         densityKNeighbors: form.densityKNeighbors,
         categoryWeights: form.categoryWeights,
       });
-      toast.success('Semantic cache threshold parameters updated.');
+      toast.success(t('admin.cacheSettings.paramsUpdatedToast'));
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to update semantic cache settings.'));
+      toast.error(
+        getAuthServerError(error as Error, t('admin.cacheSettings.paramsUpdateErrorToast')),
+      );
     }
   };
 
@@ -100,27 +108,28 @@ export function SemanticCacheSettingsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <SlidersHorizontal className="size-4 text-primary" />
-            Semantic Cache Regime &amp; Thresholds
+            {t('admin.cacheSettings.title')}
           </CardTitle>
-          {settings ? <Badge variant="teal">{CACHE_MODE_LABELS[settings.mode]}</Badge> : null}
+          {settings ? <Badge variant="teal">{modeLabels[settings.mode]}</Badge> : null}
         </div>
-        <CardDescription>
-          Switch between caching modes and tune fixed, density, and per-category adaptive
-          thresholds.
-        </CardDescription>
+        <CardDescription>{t('admin.cacheSettings.description')}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
         {isPending || !settings ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Loading cache settings...
+            {t('admin.cacheSettings.loading')}
           </div>
         ) : (
           <>
             <div className="space-y-2">
-              <Label>Active Cache Mode</Label>
-              <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Cache Mode">
+              <Label>{t('admin.cacheSettings.activeMode')}</Label>
+              <div
+                className="grid gap-2 sm:grid-cols-3"
+                role="group"
+                aria-label={t('admin.cacheSettings.modeGroupAriaLabel')}
+              >
                 {Object.values(CacheMode).map((mode) => {
                   const active = settings.mode === mode;
                   return (
@@ -133,14 +142,12 @@ export function SemanticCacheSettingsPanel({
                       onClick={() => void handleModeSwitch(mode)}
                       className="justify-center"
                     >
-                      {CACHE_MODE_SHORT_LABELS[mode]}
+                      {modeShortLabels[mode]}
                     </Button>
                   );
                 })}
               </div>
-              <p className="text-xs text-muted-foreground">
-                {CACHE_MODE_DESCRIPTIONS[settings.mode]}
-              </p>
+              <p className="text-xs text-muted-foreground">{modeDescriptions[settings.mode]}</p>
             </div>
 
             <Separator />
@@ -149,7 +156,7 @@ export function SemanticCacheSettingsPanel({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-fixed-threshold" className="text-xs">
-                    Fixed Threshold
+                    {t('admin.cacheSettings.fixedThreshold')}
                   </Label>
                   <Input
                     id="cache-fixed-threshold"
@@ -166,7 +173,7 @@ export function SemanticCacheSettingsPanel({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-adaptive-base" className="text-xs">
-                    Adaptive Base Threshold
+                    {t('admin.cacheSettings.adaptiveBaseThreshold')}
                   </Label>
                   <Input
                     id="cache-adaptive-base"
@@ -186,7 +193,7 @@ export function SemanticCacheSettingsPanel({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-min-adaptive" className="text-xs">
-                    Min Adaptive Threshold
+                    {t('admin.cacheSettings.minAdaptiveThreshold')}
                   </Label>
                   <Input
                     id="cache-min-adaptive"
@@ -206,7 +213,7 @@ export function SemanticCacheSettingsPanel({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-max-adaptive" className="text-xs">
-                    Max Adaptive Threshold
+                    {t('admin.cacheSettings.maxAdaptiveThreshold')}
                   </Label>
                   <Input
                     id="cache-max-adaptive"
@@ -226,7 +233,7 @@ export function SemanticCacheSettingsPanel({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-density-weight" className="text-xs">
-                    Density Weight (alpha)
+                    {t('admin.cacheSettings.densityWeight')}
                   </Label>
                   <Input
                     id="cache-density-weight"
@@ -243,7 +250,7 @@ export function SemanticCacheSettingsPanel({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="cache-density-k" className="text-xs">
-                    Density K Neighbors
+                    {t('admin.cacheSettings.densityKNeighbors')}
                   </Label>
                   <Input
                     id="cache-density-k"
@@ -260,12 +267,12 @@ export function SemanticCacheSettingsPanel({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs">Category Threshold Offsets</Label>
+                <Label className="text-xs">{t('admin.cacheSettings.categoryOffsets')}</Label>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {Object.values(QueryCategory).map((category) => (
                     <div key={category} className="space-y-1">
                       <Label htmlFor={`cache-weight-${category}`} className="text-[11px]">
-                        {CATEGORY_LABELS[category]}
+                        {categoryLabels[category]}
                       </Label>
                       <Input
                         id={`cache-weight-${category}`}
@@ -299,18 +306,18 @@ export function SemanticCacheSettingsPanel({
                   disabled={updateMutation.isPending}
                 >
                   <RotateCcw className="size-3.5" />
-                  Reset Defaults
+                  {t('admin.cacheSettings.resetDefaults')}
                 </Button>
                 <Button type="submit" size="sm" disabled={updateMutation.isPending}>
                   {updateMutation.isPending ? (
                     <>
                       <Loader2 className="size-3.5 animate-spin" />
-                      Saving...
+                      {t('common.saving')}
                     </>
                   ) : (
                     <>
                       <Save className="size-3.5" />
-                      Save Parameters
+                      {t('admin.cacheSettings.saveParameters')}
                     </>
                   )}
                 </Button>

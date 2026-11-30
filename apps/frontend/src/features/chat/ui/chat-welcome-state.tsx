@@ -1,5 +1,6 @@
 import { ArrowUpRight, Sparkles } from 'lucide-react';
-import { TELECOM_SUGGESTIONS } from '@/features/chat/model/telecom-suggestions';
+import { useTranslation } from 'react-i18next';
+import { getTelecomSuggestions } from '@/features/chat/model/telecom-suggestions';
 import { Badge } from '@/shared/ui/badge';
 
 export interface ChatWelcomeStateProps {
@@ -8,6 +9,9 @@ export interface ChatWelcomeStateProps {
 }
 
 export function ChatWelcomeState({ onSelectSuggestion, disabled }: ChatWelcomeStateProps) {
+  const { t } = useTranslation();
+  const suggestions = getTelecomSuggestions(t);
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center justify-center py-6 sm:py-10">
       <div className="mb-4 flex size-12 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 text-primary shadow-xs">
@@ -15,25 +19,23 @@ export function ChatWelcomeState({ onSelectSuggestion, disabled }: ChatWelcomeSt
       </div>
 
       <Badge variant="teal" className="mb-3">
-        24/7 SemCache Telecom Support
+        {t('chat.welcome.badge')}
       </Badge>
 
       <h2 className="max-w-xl text-center text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-        Hello! Welcome to SemCache Support.
+        {t('chat.welcome.heading')}
       </h2>
 
       <p className="mt-2 max-w-xl text-center text-sm leading-relaxed text-muted-foreground">
-        I&apos;m your AI assistant, here to help with your mobile services. What can I help you with
-        today?
+        {t('chat.welcome.intro')}
       </p>
 
       <p className="mt-1.5 max-w-lg text-center text-xs text-muted-foreground">
-        Ask about mobile plans, data usage, bill payments, international roaming, eSIM activation,
-        or network troubleshooting.
+        {t('chat.welcome.hint')}
       </p>
 
       <div className="mt-7 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {TELECOM_SUGGESTIONS.map((item) => {
+        {suggestions.map((item) => {
           const Icon = item.icon;
           return (
             <button

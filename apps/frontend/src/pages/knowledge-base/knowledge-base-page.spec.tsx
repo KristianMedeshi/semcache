@@ -4,6 +4,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
 import type {
@@ -23,6 +24,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as kbClient from '@/features/knowledge-base/api/knowledge-base.client';
+import i18n from '@/i18n';
+import { uk } from '@/locales/uk';
 import { KnowledgeBasePage } from '@/pages/knowledge-base/ui/knowledge-base-page';
 import { createAppQueryClient } from '@/shared/api/query-client';
 
@@ -88,32 +91,44 @@ const sampleDocs: KnowledgeDocumentResponseDto[] = [
   },
 ];
 
-function renderKnowledgeBasePage() {
+function renderKnowledgeBasePage(initialPath = '/en/knowledge-base') {
   const client = createAppQueryClient();
-  const rootRoute = createRootRoute();
-  const kbRoute = createRoute({
+  const rootRoute = createRootRoute({ component: Outlet });
+  const langRoute = createRoute({
     getParentRoute: () => rootRoute,
+    path: '$lang',
+    beforeLoad: async ({ params }) => {
+      if (params.lang === 'en' || params.lang === 'uk') {
+        await i18n.changeLanguage(params.lang);
+      }
+    },
+    component: Outlet,
+  });
+  const kbRoute = createRoute({
+    getParentRoute: () => langRoute,
     path: '/knowledge-base',
     component: KnowledgeBasePage,
   });
   const adminRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => langRoute,
     path: '/admin',
     component: () => <div>Admin</div>,
   });
   const indexRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => langRoute,
     path: '/',
     component: () => <div>Home</div>,
   });
   const signInRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => langRoute,
     path: '/sign-in',
     component: () => <div>Sign In</div>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([kbRoute, adminRoute, indexRoute, signInRoute]),
-    history: createMemoryHistory({ initialEntries: ['/knowledge-base'] }),
+    routeTree: rootRoute.addChildren([
+      langRoute.addChildren([kbRoute, adminRoute, indexRoute, signInRoute]),
+    ]),
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
 
   return render(
@@ -415,5 +430,21 @@ describe('KnowledgeBasePage', () => {
         includeChunks: true,
       });
     });
+  });
+
+  it('renders KnowledgeBasePage in Ukrainian when visiting /uk/knowledge-base', async () => {
+    setupAdminKnowledgeBaseTest(sampleDocs);
+
+    renderKnowledgeBasePage('/uk/knowledge-base');
+
+    expect(await screen.findByText(uk.knowledgeBase.pageTitle)).toBeVisible();
+    expect(await screen.findByText(uk.knowledgeBase.stats.totalDocuments)).toBeVisible();
+    expect(screen.getByText(uk.knowledgeBase.retrieval.title)).toBeVisible();
+    expect(
+      screen.getByPlaceholderText(uk.knowledgeBase.workspace.searchPlaceholder),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: uk.knowledgeBase.retrieval.testRetrieval }),
+    ).toBeVisible();
   });
 });

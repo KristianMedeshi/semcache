@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { resolveLanguage } from '@/i18n';
 import { cn } from '@/shared/lib/utils';
 import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Separator } from '@/shared/ui/separator';
@@ -61,18 +63,16 @@ export function AppHeaderRight({ children, className }: AppHeaderGroupProps) {
   );
 }
 
-export function AppHeaderBrand({
-  subtitle = 'Telecom Support',
-  to,
-  children,
-  className,
-}: AppHeaderBrandProps) {
-  const content = children ?? <BrandLogo subtitle={subtitle} />;
+export function AppHeaderBrand({ subtitle, to, children, className }: AppHeaderBrandProps) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const content = children ?? <BrandLogo subtitle={subtitle ?? t('common.telecomSupport')} />;
 
   if (to) {
     return (
       <Link
-        to={to}
+        to="/$lang"
+        params={{ lang }}
         className={cn(
           'shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           className,

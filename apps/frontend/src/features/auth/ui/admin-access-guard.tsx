@@ -2,8 +2,10 @@ import { Link } from '@tanstack/react-router';
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { isAdmin } from '@/features/auth/api/auth.client';
 import { useCurrentUserQuery } from '@/features/auth/model/use-auth';
+import { resolveLanguage } from '@/i18n';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { CardContent } from '@/shared/ui/card-content';
@@ -25,14 +27,16 @@ export function AdminAccessGuard({
   redirectTo,
   children,
 }: AdminAccessGuardProps) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const { data: user, isPending } = useCurrentUserQuery();
 
   if (isPending) {
     return (
       <SessionLoadingScreen
-        subtitle="Operator Dashboard"
+        subtitle={t('common.operatorDashboard')}
         title={title}
-        description="Verifying operator permissions..."
+        description={t('auth.adminGuard.verifyingPermissions')}
       />
     );
   }
@@ -46,18 +50,28 @@ export function AdminAccessGuard({
               <ShieldAlert className="size-6" />
             </div>
             <CardTitle className="pt-2 text-xl font-semibold tracking-tight">
-              Operator Access Required
+              {t('auth.adminGuard.accessRequiredTitle')}
             </CardTitle>
             <CardDescription>{forbiddenDescription}</CardDescription>
           </CardHeader>
           <CardContent className="flex justify-center gap-2">
             <Button asChild variant="outline">
-              <Link to="/">Return to Support Chat</Link>
+              <Link to="/$lang" params={{ lang }}>
+                {t('auth.adminGuard.returnToSupportChat')}
+              </Link>
             </Button>
             {!user ? (
               <Button asChild>
-                <Link to="/sign-in" search={{ redirect: redirectTo }}>
-                  Sign in
+                <Link
+                  to="/$lang/sign-in"
+                  params={{ lang }}
+                  search={{
+                    redirect: redirectTo.startsWith(`/${lang}/`)
+                      ? redirectTo
+                      : `/${lang}${redirectTo}`,
+                  }}
+                >
+                  {t('common.signIn')}
                 </Link>
               </Button>
             ) : null}

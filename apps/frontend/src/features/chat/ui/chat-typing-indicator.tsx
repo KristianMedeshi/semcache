@@ -1,6 +1,9 @@
 import { Headset } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export function ChatTypingIndicator() {
+  const { t } = useTranslation();
+
   return (
     <div role="status" aria-live="polite" className="flex items-center gap-3">
       <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
@@ -12,7 +15,7 @@ export function ChatTypingIndicator() {
           <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
           <span className="size-1.5 animate-bounce rounded-full bg-primary" />
         </span>
-        <span>Telecom Assistant is typing...</span>
+        <span>{t('chat.message.typing')}</span>
       </div>
     </div>
   );

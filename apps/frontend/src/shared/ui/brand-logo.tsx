@@ -1,4 +1,5 @@
 import { Radio } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/utils';
 
 export interface BrandLogoProps {
@@ -7,11 +8,10 @@ export interface BrandLogoProps {
   className?: string;
 }
 
-export function BrandLogo({
-  subtitle = 'Telecom Support',
-  compact = false,
-  className,
-}: BrandLogoProps) {
+export function BrandLogo({ subtitle, compact = false, className }: BrandLogoProps) {
+  const { t } = useTranslation();
+  const resolvedSubtitle = subtitle ?? t('common.telecomSupport');
+
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <div className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
@@ -26,8 +26,10 @@ export function BrandLogo({
           <span className="block text-sm font-semibold tracking-tight text-foreground">
             SemCache
           </span>
-          {subtitle ? (
-            <span className="block text-[11px] font-medium text-muted-foreground">{subtitle}</span>
+          {resolvedSubtitle ? (
+            <span className="block text-[11px] font-medium text-muted-foreground">
+              {resolvedSubtitle}
+            </span>
           ) : null}
         </div>
       )}

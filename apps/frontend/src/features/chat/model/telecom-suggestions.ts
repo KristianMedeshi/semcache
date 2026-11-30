@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   Smartphone,
   CreditCard,
@@ -8,55 +9,65 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+export type TelecomSuggestionId =
+  | 'plans'
+  | 'billing'
+  | 'technical'
+  | 'roaming'
+  | 'contracts'
+  | 'network';
+
 export interface TelecomSuggestion {
-  id: string;
+  id: TelecomSuggestionId;
   category: string;
   prompt: string;
   subtitle: string;
   icon: LucideIcon;
 }
 
-export const TELECOM_SUGGESTIONS: TelecomSuggestion[] = [
-  {
-    id: 'plans',
-    category: 'Plans & Pricing',
-    prompt: 'What mobile plans, offers and discounts are available?',
-    subtitle: 'Explore plans, data packages, pricing and promotions.',
-    icon: Smartphone,
-  },
-  {
-    id: 'billing',
-    category: 'Billing & Payments',
-    prompt: 'Can you help me understand my bill or a payment issue?',
-    subtitle: 'Get help with invoices, unexpected charges and refunds.',
-    icon: CreditCard,
-  },
-  {
-    id: 'technical',
-    category: 'Technical Support',
-    prompt: "I'm experiencing problems with my mobile network or internet.",
-    subtitle: 'Troubleshoot connectivity, SIM cards, eSIM and Wi-Fi.',
-    icon: Headphones,
-  },
-  {
-    id: 'roaming',
-    category: 'Roaming & Travel',
-    prompt: 'How can I use my mobile services while travelling abroad?',
-    subtitle: 'Learn about roaming, international rates and data packages.',
-    icon: Globe,
-  },
-  {
-    id: 'contracts',
-    category: 'Contracts & Services',
-    prompt: 'How can I manage, change or cancel my contract?',
-    subtitle: 'Get assistance with subscriptions and number portability.',
-    icon: FileText,
-  },
-  {
-    id: 'network',
-    category: 'Network & Wi-Fi',
-    prompt: 'Is there a network outage or a problem with my connection?',
-    subtitle: 'Check connectivity issues, router problems and service interruptions.',
-    icon: Wifi,
-  },
-] as const;
+export function getTelecomSuggestions(t: TFunction): TelecomSuggestion[] {
+  return [
+    {
+      id: 'plans',
+      icon: Smartphone,
+      category: t('chat.suggestions.plans.category'),
+      prompt: t('chat.suggestions.plans.prompt'),
+      subtitle: t('chat.suggestions.plans.subtitle'),
+    },
+    {
+      id: 'billing',
+      icon: CreditCard,
+      category: t('chat.suggestions.billing.category'),
+      prompt: t('chat.suggestions.billing.prompt'),
+      subtitle: t('chat.suggestions.billing.subtitle'),
+    },
+    {
+      id: 'technical',
+      icon: Headphones,
+      category: t('chat.suggestions.technical.category'),
+      prompt: t('chat.suggestions.technical.prompt'),
+      subtitle: t('chat.suggestions.technical.subtitle'),
+    },
+    {
+      id: 'roaming',
+      icon: Globe,
+      category: t('chat.suggestions.roaming.category'),
+      prompt: t('chat.suggestions.roaming.prompt'),
+      subtitle: t('chat.suggestions.roaming.subtitle'),
+    },
+    {
+      id: 'contracts',
+      icon: FileText,
+      category: t('chat.suggestions.contracts.category'),
+      prompt: t('chat.suggestions.contracts.prompt'),
+      subtitle: t('chat.suggestions.contracts.subtitle'),
+    },
+    {
+      id: 'network',
+      icon: Wifi,
+      category: t('chat.suggestions.network.category'),
+      prompt: t('chat.suggestions.network.prompt'),
+      subtitle: t('chat.suggestions.network.subtitle'),
+    },
+  ];
+}

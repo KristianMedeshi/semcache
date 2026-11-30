@@ -5,14 +5,16 @@ import type {
 import { QueryCategory } from '@semcache/shared-types';
 import { Database, Loader2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { CACHE_MODE_SHORT_LABELS } from '@/features/admin/model/admin-helpers';
+import { getCacheModeShortLabels } from '@/features/admin/model/admin-helpers';
 import {
   useClearAllSemanticCacheMutation,
   useInvalidateCacheByCategoryMutation,
   useInvalidateCacheBySourcesMutation,
 } from '@/features/admin/model/use-admin';
-import { CATEGORY_LABELS } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { getBcp47Locale } from '@/i18n';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -43,6 +45,10 @@ export function SemanticCacheStatsPanel({
   documents,
   isPending,
 }: SemanticCacheStatsPanelProps) {
+  const { t, i18n } = useTranslation();
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
+  const modeShortLabels = getCacheModeShortLabels(t);
+  const categoryLabels = getCategoryLabels(t);
   const [selectedDocId, setSelectedDocId] = useState('');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
@@ -59,33 +65,42 @@ export function SemanticCacheStatsPanel({
     try {
       const result = await invalidateCategoryMutation.mutateAsync(category);
       toast.success(
-        `Invalidated ${result.invalidatedCount} cache entry(s) in ${CATEGORY_LABELS[category]}.`,
+        t('admin.cacheStats.invalidatedCategoryToast', {
+          count: result.invalidatedCount,
+          category: categoryLabels[category],
+        }),
       );
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to invalidate category cache.'));
+      toast.error(
+        getAuthServerError(error as Error, t('admin.cacheStats.invalidateCategoryErrorToast')),
+      );
     }
   };
 
   const handleInvalidateSource = async () => {
     if (!selectedDocId) {
-      toast.error('Select a Knowledge Base document first.');
+      toast.error(t('admin.cacheStats.selectDocumentFirstToast'));
       return;
     }
     try {
       const result = await invalidateSourcesMutation.mutateAsync({ documentIds: [selectedDocId] });
-      toast.success(`Invalidated ${result.invalidatedCount} cache entry(s) linked to document.`);
+      toast.success(
+        t('admin.cacheStats.invalidatedSourceToast', { count: result.invalidatedCount }),
+      );
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to invalidate source entries.'));
+      toast.error(
+        getAuthServerError(error as Error, t('admin.cacheStats.invalidateSourceErrorToast')),
+      );
     }
   };
 
   const handleConfirmClearAll = async () => {
     try {
       const result = await clearAllMutation.mutateAsync();
-      toast.success(`Cleared ${result.invalidatedCount} semantic cache entry(s).`);
+      toast.success(t('admin.cacheStats.clearedAllToast', { count: result.invalidatedCount }));
       setConfirmClearOpen(false);
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to clear semantic cache.'));
+      toast.error(getAuthServerError(error as Error, t('admin.cacheStats.clearAllErrorToast')));
     }
   };
 
@@ -97,45 +112,53 @@ export function SemanticCacheStatsPanel({
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Database className="size-4 text-primary" />
-          Cache Inventory &amp; Invalidation
+          {t('admin.cacheStats.title')}
         </CardTitle>
-        <CardDescription>
-          Inspect cached entries by category and manually invalidate stale or linked responses.
-        </CardDescription>
+        <CardDescription>{t('admin.cacheStats.description')}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
         {isPending || !stats ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Loading cache statistics...
+            {t('admin.cacheStats.loading')}
           </div>
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-xl border bg-muted/20 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">Entries</p>
-                <p className="mt-1 text-lg font-bold">{stats.totalEntries.toLocaleString()}</p>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {t('admin.cacheStats.entries')}
+                </p>
+                <p className="mt-1 text-lg font-bold">
+                  {stats.totalEntries.toLocaleString(locale)}
+                </p>
               </div>
               <div className="rounded-xl border bg-muted/20 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">Total Hits</p>
-                <p className="mt-1 text-lg font-bold">{stats.totalHits.toLocaleString()}</p>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {t('admin.cacheStats.totalHits')}
+                </p>
+                <p className="mt-1 text-lg font-bold">{stats.totalHits.toLocaleString(locale)}</p>
               </div>
               <div className="rounded-xl border bg-muted/20 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">Hits / Entry</p>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {t('admin.cacheStats.hitsPerEntry')}
+                </p>
                 <p className="mt-1 text-lg font-bold">{avgHitsPerEntry}</p>
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Current Mode</span>
-              <Badge variant="teal">{CACHE_MODE_SHORT_LABELS[stats.mode]}</Badge>
+              <span>{t('admin.cacheStats.currentMode')}</span>
+              <Badge variant="teal">{modeShortLabels[stats.mode]}</Badge>
             </div>
 
             <Separator />
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-foreground">By Query Category</p>
+              <p className="text-xs font-semibold text-foreground">
+                {t('admin.cacheStats.byCategory')}
+              </p>
               <div className="space-y-2">
                 {stats.byCategory.map((item) => (
                   <div
@@ -144,10 +167,13 @@ export function SemanticCacheStatsPanel({
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-foreground">
-                        {CATEGORY_LABELS[item.category]}
+                        {categoryLabels[item.category]}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {item.entryCount} entries • {item.totalHits} hits
+                        {t('admin.cacheStats.categoryBreakdown', {
+                          entries: item.entryCount,
+                          hits: item.totalHits,
+                        })}
                       </p>
                     </div>
                     <Button
@@ -155,10 +181,12 @@ export function SemanticCacheStatsPanel({
                       variant="outline"
                       size="sm"
                       disabled={isMutating || item.entryCount === 0}
-                      aria-label={`Invalidate ${CATEGORY_LABELS[item.category]}`}
+                      aria-label={t('admin.cacheStats.invalidateCategoryAriaLabel', {
+                        category: categoryLabels[item.category],
+                      })}
                       onClick={() => void handleInvalidateCategory(item.category)}
                     >
-                      Invalidate
+                      {t('admin.cacheStats.invalidate')}
                     </Button>
                   </div>
                 ))}
@@ -169,17 +197,17 @@ export function SemanticCacheStatsPanel({
 
             <div className="space-y-2">
               <Label htmlFor="cache-invalidate-source-select" className="text-xs">
-                Invalidate by Knowledge Base Source
+                {t('admin.cacheStats.invalidateBySource')}
               </Label>
               <div className="flex gap-2">
                 <select
                   id="cache-invalidate-source-select"
-                  aria-label="Select Knowledge Base document"
+                  aria-label={t('admin.cacheStats.selectDocumentAriaLabel')}
                   value={selectedDocId}
                   onChange={(e) => setSelectedDocId(e.target.value)}
                   className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-xs"
                 >
-                  <option value="">Select a document...</option>
+                  <option value="">{t('admin.cacheStats.selectDocumentPlaceholder')}</option>
                   {documents.map((doc) => (
                     <option key={doc.id} value={doc.id}>
                       {doc.title}
@@ -193,7 +221,7 @@ export function SemanticCacheStatsPanel({
                   disabled={isMutating || !selectedDocId}
                   onClick={() => void handleInvalidateSource()}
                 >
-                  Invalidate Linked
+                  {t('admin.cacheStats.invalidateLinked')}
                 </Button>
               </div>
             </div>
@@ -209,7 +237,7 @@ export function SemanticCacheStatsPanel({
               onClick={() => setConfirmClearOpen(true)}
             >
               <Trash2 className="size-3.5" />
-              Clear All Cache Entries
+              {t('admin.cacheStats.clearAllButton')}
             </Button>
           </>
         )}
@@ -218,11 +246,11 @@ export function SemanticCacheStatsPanel({
       <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Clear Semantic Cache</DialogTitle>
+            <DialogTitle>{t('admin.cacheStats.clearDialogTitle')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete all {stats?.totalEntries ?? 0} cached entries?
-              Subsequent queries will fall back to RAG and LLM generation until the cache warms up
-              again.
+              {t('admin.cacheStats.clearDialogDescription', {
+                count: stats?.totalEntries ?? 0,
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -232,7 +260,7 @@ export function SemanticCacheStatsPanel({
               onClick={() => setConfirmClearOpen(false)}
               disabled={clearAllMutation.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -240,7 +268,9 @@ export function SemanticCacheStatsPanel({
               onClick={() => void handleConfirmClearAll()}
               disabled={clearAllMutation.isPending}
             >
-              {clearAllMutation.isPending ? 'Clearing...' : 'Confirm Clear All'}
+              {clearAllMutation.isPending
+                ? t('admin.cacheStats.clearing')
+                : t('admin.cacheStats.confirmClearAll')}
             </Button>
           </DialogFooter>
         </DialogContent>

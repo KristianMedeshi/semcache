@@ -8,30 +8,37 @@ import {
   KnowledgeDocumentStatus,
   QueryCategory,
 } from '@semcache/shared-types';
+import type { TFunction } from 'i18next';
 
-export const CATEGORY_LABELS: Record<QueryCategory, string> = {
-  [QueryCategory.BILLING]: 'Billing',
-  [QueryCategory.TECHNICAL_SUPPORT]: 'Technical Support',
-  [QueryCategory.ACCOUNT_MANAGEMENT]: 'Account Management',
-  [QueryCategory.PRODUCT_INQUIRY]: 'Product Inquiry',
-  [QueryCategory.GENERAL]: 'General',
-};
+export function getCategoryLabels(t: TFunction): Record<QueryCategory, string> {
+  return {
+    [QueryCategory.BILLING]: t('knowledgeBase.categories.billing'),
+    [QueryCategory.TECHNICAL_SUPPORT]: t('knowledgeBase.categories.technical_support'),
+    [QueryCategory.ACCOUNT_MANAGEMENT]: t('knowledgeBase.categories.account_management'),
+    [QueryCategory.PRODUCT_INQUIRY]: t('knowledgeBase.categories.product_inquiry'),
+    [QueryCategory.GENERAL]: t('knowledgeBase.categories.general'),
+  };
+}
 
-export const FORMAT_LABELS: Record<KnowledgeDocumentFormat, string> = {
-  [KnowledgeDocumentFormat.TEXT]: 'Plain Text',
-  [KnowledgeDocumentFormat.MARKDOWN]: 'Markdown',
-  [KnowledgeDocumentFormat.HTML]: 'HTML',
-  [KnowledgeDocumentFormat.JSON]: 'JSON',
-  [KnowledgeDocumentFormat.PDF]: 'PDF',
-  [KnowledgeDocumentFormat.DOCX]: 'DOCX',
-};
+export function getFormatLabels(t: TFunction): Record<KnowledgeDocumentFormat, string> {
+  return {
+    [KnowledgeDocumentFormat.TEXT]: t('knowledgeBase.formats.text'),
+    [KnowledgeDocumentFormat.MARKDOWN]: t('knowledgeBase.formats.markdown'),
+    [KnowledgeDocumentFormat.HTML]: t('knowledgeBase.formats.html'),
+    [KnowledgeDocumentFormat.JSON]: t('knowledgeBase.formats.json'),
+    [KnowledgeDocumentFormat.PDF]: t('knowledgeBase.formats.pdf'),
+    [KnowledgeDocumentFormat.DOCX]: t('knowledgeBase.formats.docx'),
+  };
+}
 
-export const STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
-  [KnowledgeDocumentStatus.PENDING]: 'Pending',
-  [KnowledgeDocumentStatus.PROCESSING]: 'Processing',
-  [KnowledgeDocumentStatus.READY]: 'Ready',
-  [KnowledgeDocumentStatus.FAILED]: 'Failed',
-};
+export function getStatusLabels(t: TFunction): Record<KnowledgeDocumentStatus, string> {
+  return {
+    [KnowledgeDocumentStatus.PENDING]: t('knowledgeBase.statuses.pending'),
+    [KnowledgeDocumentStatus.PROCESSING]: t('knowledgeBase.statuses.processing'),
+    [KnowledgeDocumentStatus.READY]: t('knowledgeBase.statuses.ready'),
+    [KnowledgeDocumentStatus.FAILED]: t('knowledgeBase.statuses.failed'),
+  };
+}
 
 export function inferFormatFromFileName(fileName: string): KnowledgeDocumentFormat {
   return inferKnowledgeDocumentFormat(fileName);
@@ -116,14 +123,17 @@ export function buildUploadPayloads(params: {
   category: QueryCategory;
   chunkSize: number;
   chunkOverlap: number;
+  t: TFunction;
 }): { payloads?: UploadKnowledgeDocumentRequestDto[]; error?: string } {
+  const { t } = params;
+
   if (params.chunkOverlap >= params.chunkSize) {
-    return { error: 'Chunk overlap must be smaller than chunk size.' };
+    return { error: t('knowledgeBase.upload.validation.overlapSmallerThanSize') };
   }
 
   if (params.mode === 'files') {
     if (params.queuedFiles.length === 0) {
-      return { error: 'Select at least one document file to upload.' };
+      return { error: t('knowledgeBase.upload.validation.selectAtLeastOneFile') };
     }
     return {
       payloads: params.queuedFiles.map((file) => ({
@@ -139,7 +149,7 @@ export function buildUploadPayloads(params: {
   }
 
   if (params.manualTitle.trim().length === 0 || params.manualContent.trim().length === 0) {
-    return { error: 'Document title and content are required.' };
+    return { error: t('knowledgeBase.upload.validation.titleAndContentRequired') };
   }
 
   return {

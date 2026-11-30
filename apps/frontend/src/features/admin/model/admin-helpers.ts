@@ -4,26 +4,32 @@ import {
   type SemanticCacheCategoryWeightsDto,
 } from '@semcache/shared-dtos';
 import { CacheMode, QueryCategory } from '@semcache/shared-types';
+import type { TFunction } from 'i18next';
+import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
 
-export const CACHE_MODE_LABELS: Record<CacheMode, string> = {
-  [CacheMode.DISABLED]: 'No Cache (Disabled)',
-  [CacheMode.FIXED]: 'Fixed Threshold',
-  [CacheMode.ADAPTIVE]: 'Adaptive Threshold',
-};
+export function getCacheModeLabels(t: TFunction): Record<CacheMode, string> {
+  return {
+    [CacheMode.DISABLED]: t('admin.cacheModes.labels.disabled'),
+    [CacheMode.FIXED]: t('admin.cacheModes.labels.fixed'),
+    [CacheMode.ADAPTIVE]: t('admin.cacheModes.labels.adaptive'),
+  };
+}
 
-export const CACHE_MODE_SHORT_LABELS: Record<CacheMode, string> = {
-  [CacheMode.DISABLED]: 'Disabled',
-  [CacheMode.FIXED]: 'Fixed',
-  [CacheMode.ADAPTIVE]: 'Adaptive',
-};
+export function getCacheModeShortLabels(t: TFunction): Record<CacheMode, string> {
+  return {
+    [CacheMode.DISABLED]: t('admin.cacheModes.shortLabels.disabled'),
+    [CacheMode.FIXED]: t('admin.cacheModes.shortLabels.fixed'),
+    [CacheMode.ADAPTIVE]: t('admin.cacheModes.shortLabels.adaptive'),
+  };
+}
 
-export const CACHE_MODE_DESCRIPTIONS: Record<CacheMode, string> = {
-  [CacheMode.DISABLED]: 'Bypasses vector cache lookup; every query goes directly to RAG + LLM.',
-  [CacheMode.FIXED]:
-    'Uses a single static cosine similarity threshold across all query categories.',
-  [CacheMode.ADAPTIVE]:
-    'Computes a dynamic threshold from base threshold, query category weight, and local cluster density.',
-};
+export function getCacheModeDescriptions(t: TFunction): Record<CacheMode, string> {
+  return {
+    [CacheMode.DISABLED]: t('admin.cacheModes.descriptions.disabled'),
+    [CacheMode.FIXED]: t('admin.cacheModes.descriptions.fixed'),
+    [CacheMode.ADAPTIVE]: t('admin.cacheModes.descriptions.adaptive'),
+  };
+}
 
 export interface CacheSettingsFormValues {
   fixedThreshold: number;
@@ -47,11 +53,15 @@ export function getDefaultCacheSettingsFormValues(): CacheSettingsFormValues {
   };
 }
 
-export function formatLatencyMs(value: number | null): string {
+export function formatLatencyMs(
+  value: number | null,
+  unit = 'ms',
+  locale?: string,
+): string {
   if (value === null) {
     return '—';
   }
-  return `${value.toLocaleString()} ms`;
+  return `${value.toLocaleString(locale)} ${unit}`;
 }
 
 export function formatPercent(ratio: number): string {
@@ -62,7 +72,10 @@ function inRange(value: number, min: number, max: number): boolean {
   return Number.isFinite(value) && value >= min && value <= max;
 }
 
-export function validateCacheSettingsForm(values: CacheSettingsFormValues): string | null {
+export function validateCacheSettingsForm(
+  values: CacheSettingsFormValues,
+  t: TFunction,
+): string | null {
   const {
     MIN_THRESHOLD,
     MAX_THRESHOLD,
@@ -74,34 +87,58 @@ export function validateCacheSettingsForm(values: CacheSettingsFormValues): stri
     MAX_CATEGORY_WEIGHT,
   } = SEMANTIC_CACHE_VALIDATION_LIMITS;
 
+  const categoryLabels = getCategoryLabels(t);
+
   if (!inRange(values.fixedThreshold, MIN_THRESHOLD, MAX_THRESHOLD)) {
-    return `Fixed threshold must be between ${MIN_THRESHOLD} and ${MAX_THRESHOLD}.`;
+    return t('admin.cacheSettings.validation.fixedRange', {
+      min: MIN_THRESHOLD,
+      max: MAX_THRESHOLD,
+    });
   }
   if (!inRange(values.adaptiveBaseThreshold, MIN_THRESHOLD, MAX_THRESHOLD)) {
-    return `Adaptive base threshold must be between ${MIN_THRESHOLD} and ${MAX_THRESHOLD}.`;
+    return t('admin.cacheSettings.validation.adaptiveBaseRange', {
+      min: MIN_THRESHOLD,
+      max: MAX_THRESHOLD,
+    });
   }
   if (!inRange(values.minAdaptiveThreshold, MIN_THRESHOLD, MAX_THRESHOLD)) {
-    return `Minimum adaptive threshold must be between ${MIN_THRESHOLD} and ${MAX_THRESHOLD}.`;
+    return t('admin.cacheSettings.validation.minAdaptiveRange', {
+      min: MIN_THRESHOLD,
+      max: MAX_THRESHOLD,
+    });
   }
   if (!inRange(values.maxAdaptiveThreshold, MIN_THRESHOLD, MAX_THRESHOLD)) {
-    return `Maximum adaptive threshold must be between ${MIN_THRESHOLD} and ${MAX_THRESHOLD}.`;
+    return t('admin.cacheSettings.validation.maxAdaptiveRange', {
+      min: MIN_THRESHOLD,
+      max: MAX_THRESHOLD,
+    });
   }
   if (values.minAdaptiveThreshold > values.maxAdaptiveThreshold) {
-    return 'Minimum adaptive threshold must be less than or equal to maximum adaptive threshold.';
+    return t('admin.cacheSettings.validation.minGreaterThanMax');
   }
   if (!inRange(values.densityWeight, MIN_DENSITY_WEIGHT, MAX_DENSITY_WEIGHT)) {
-    return `Density weight must be between ${MIN_DENSITY_WEIGHT} and ${MAX_DENSITY_WEIGHT}.`;
+    return t('admin.cacheSettings.validation.densityWeightRange', {
+      min: MIN_DENSITY_WEIGHT,
+      max: MAX_DENSITY_WEIGHT,
+    });
   }
   if (
     !Number.isInteger(values.densityKNeighbors) ||
     !inRange(values.densityKNeighbors, MIN_DENSITY_K_NEIGHBORS, MAX_DENSITY_K_NEIGHBORS)
   ) {
-    return `Density K neighbors must be an integer between ${MIN_DENSITY_K_NEIGHBORS} and ${MAX_DENSITY_K_NEIGHBORS}.`;
+    return t('admin.cacheSettings.validation.densityKRange', {
+      min: MIN_DENSITY_K_NEIGHBORS,
+      max: MAX_DENSITY_K_NEIGHBORS,
+    });
   }
 
   for (const category of Object.values(QueryCategory)) {
     if (!inRange(values.categoryWeights[category], MIN_CATEGORY_WEIGHT, MAX_CATEGORY_WEIGHT)) {
-      return `Category weight for ${category} must be between ${MIN_CATEGORY_WEIGHT} and ${MAX_CATEGORY_WEIGHT}.`;
+      return t('admin.cacheSettings.validation.categoryWeightRange', {
+        category: categoryLabels[category],
+        min: MIN_CATEGORY_WEIGHT,
+        max: MAX_CATEGORY_WEIGHT,
+      });
     }
   }
 

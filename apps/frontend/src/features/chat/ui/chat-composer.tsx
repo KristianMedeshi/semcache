@@ -1,5 +1,6 @@
 import { Paperclip, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Textarea } from '@/shared/ui/textarea';
@@ -12,6 +13,7 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({ draft, onDraftChange, onSubmit, isSending }: ChatComposerProps) {
+  const { t } = useTranslation();
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -54,7 +56,7 @@ export function ChatComposer({ draft, onDraftChange, onSubmit, isSending }: Chat
               <span className="max-w-48 truncate">{attachmentName}</span>
               <button
                 type="button"
-                aria-label="Remove attachment"
+                aria-label={t('chat.composer.removeAttachmentAriaLabel')}
                 onClick={() => setAttachmentName(null)}
                 className="rounded-full p-0.5 hover:bg-muted-foreground/20"
               >
@@ -71,13 +73,13 @@ export function ChatComposer({ draft, onDraftChange, onSubmit, isSending }: Chat
             className="hidden"
             accept="image/*,.pdf,.txt"
             onChange={handleFileChange}
-            aria-label="File attachment input"
+            aria-label={t('chat.composer.fileInputAriaLabel')}
           />
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Attach file"
+            aria-label={t('chat.composer.attachFileAriaLabel')}
             disabled={isSending}
             onClick={() => fileInputRef.current?.click()}
             className="size-9 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
@@ -90,8 +92,8 @@ export function ChatComposer({ draft, onDraftChange, onSubmit, isSending }: Chat
             value={draft}
             onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask me anything about your mobile services..."
-            aria-label="Message input"
+            placeholder={t('chat.composer.placeholder')}
+            aria-label={t('chat.composer.messageInputAriaLabel')}
             disabled={isSending}
             className="max-h-36 min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-sm shadow-none focus-visible:ring-0"
           />
@@ -99,18 +101,18 @@ export function ChatComposer({ draft, onDraftChange, onSubmit, isSending }: Chat
           <Button
             type="submit"
             size="sm"
-            aria-label="Send message"
+            aria-label={t('chat.composer.sendAriaLabel')}
             disabled={isSending || draft.trim().length === 0}
             className="h-9 shrink-0 rounded-lg px-3.5"
           >
             <Send className="size-4" />
-            <span className="hidden sm:inline">Send</span>
+            <span className="hidden sm:inline">{t('chat.composer.send')}</span>
           </Button>
         </div>
       </form>
 
       <div className="mx-auto mt-2 flex max-w-3xl items-center justify-between px-1 text-[11px] text-muted-foreground">
-        <span>Enter to send · Shift + Enter for a new line</span>
+        <span>{t('chat.composer.keyboardHint')}</span>
       </div>
     </div>
   );

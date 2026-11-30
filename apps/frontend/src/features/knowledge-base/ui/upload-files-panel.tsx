@@ -1,9 +1,11 @@
 import { FileText, Trash2, UploadCloud } from 'lucide-react';
 import type { ChangeEvent, DragEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
-  FORMAT_LABELS,
   type ParsedUploadFile,
+  getFormatLabels,
 } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { getBcp47Locale } from '@/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -32,6 +34,10 @@ export function UploadFilesPanel({
   onUpdateTitle,
   onRemoveFile,
 }: UploadFilesPanelProps) {
+  const { t, i18n } = useTranslation();
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
+  const formatLabels = getFormatLabels(t);
+
   return (
     <div className="space-y-3">
       <div
@@ -48,11 +54,11 @@ export function UploadFilesPanel({
           </div>
           <p className="text-sm font-medium text-foreground">
             {isDragging
-              ? 'Drop documents here to add them'
-              : 'Drag & drop documents here, or choose from your computer'}
+              ? t('knowledgeBase.uploadFilesPanel.dropDragging')
+              : t('knowledgeBase.uploadFilesPanel.dropIdle')}
           </p>
           <p className="text-xs text-muted-foreground">
-            Supported formats: .txt, .md, .html, .json, .pdf, .docx
+            {t('knowledgeBase.uploadFilesPanel.supportedFormats')}
           </p>
         </Label>
         <Input
@@ -74,22 +80,28 @@ export function UploadFilesPanel({
             >
               <FileText className="size-4 shrink-0 text-primary" />
               <Input
-                aria-label={`Title for ${file.fileName}`}
+                aria-label={t('knowledgeBase.uploadFilesPanel.titleForFileAriaLabel', {
+                  fileName: file.fileName,
+                })}
                 value={file.title}
                 onChange={(e) => onUpdateTitle(index, e.target.value)}
                 className="h-8 flex-1 text-sm"
               />
               <Badge variant="secondary" className="shrink-0">
-                {FORMAT_LABELS[file.format]}
+                {formatLabels[file.format]}
               </Badge>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {file.content.length.toLocaleString()} chars
+                {t('knowledgeBase.uploadFilesPanel.charsCount', {
+                  chars: file.content.length.toLocaleString(locale),
+                })}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove ${file.fileName}`}
+                aria-label={t('knowledgeBase.uploadFilesPanel.removeFileAriaLabel', {
+                  fileName: file.fileName,
+                })}
                 onClick={() => onRemoveFile(index)}
               >
                 <Trash2 className="size-4 text-destructive" />

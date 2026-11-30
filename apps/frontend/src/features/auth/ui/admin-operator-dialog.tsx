@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { BookOpen, Loader2, ShieldAlert, SlidersHorizontal, Users } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { listUsers, revokeUserSessions } from '@/features/auth/api/auth.client';
+import { getBcp47Locale, resolveLanguage } from '@/i18n';
 import { queryKeys } from '@/shared/api/query-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -20,6 +22,9 @@ export interface AdminOperatorDialogProps {
 }
 
 export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogProps) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
   const client = useQueryClient();
 
   const usersQuery = useQuery({
@@ -31,11 +36,11 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
   const revokeMutation = useMutation({
     mutationFn: revokeUserSessions,
     onSuccess: (result) => {
-      toast.success(`Revoked ${result.revokedCount} active session(s)`);
+      toast.success(t('auth.operatorDirectory.revokedToast', { count: result.revokedCount }));
       void client.invalidateQueries({ queryKey: queryKeys.users.list() });
     },
     onError: () => {
-      toast.error('Failed to revoke user sessions');
+      toast.error(t('auth.operatorDirectory.revokeErrorToast'));
     },
   });
 
@@ -47,29 +52,26 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="size-5 text-primary" />
-            Operator Subscriber Directory
+            {t('auth.operatorDirectory.title')}
           </DialogTitle>
-          <DialogDescription>
-            Manage active telecom customer accounts, revoke compromised sessions, or open Knowledge
-            Base management.
-          </DialogDescription>
+          <DialogDescription>{t('auth.operatorDirectory.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-accent/40 px-3 py-2">
           <span className="text-xs text-muted-foreground">
-            Manage RAG documents and Semantic Cache controls
+            {t('auth.operatorDirectory.manageBanner')}
           </span>
           <div className="flex items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/admin">
+              <Link to="/$lang/admin" params={{ lang }}>
                 <SlidersHorizontal className="size-3.5 text-primary" />
-                Admin Panel
+                {t('common.adminPanel')}
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link to="/knowledge-base">
+              <Link to="/$lang/knowledge-base" params={{ lang }}>
                 <BookOpen className="size-3.5 text-primary" />
-                Knowledge Base
+                {t('common.knowledgeBase')}
               </Link>
             </Button>
           </div>
@@ -79,11 +81,11 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
           {usersQuery.isPending ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
-              Loading subscribers...
+              {t('auth.operatorDirectory.loadingSubscribers')}
             </div>
           ) : users.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              No subscriber accounts found.
+              {t('auth.operatorDirectory.emptySubscribers')}
             </p>
           ) : (
             users.map((account) => (
@@ -95,10 +97,12 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
                   <p className="truncate text-sm font-medium text-foreground">{account.email}</p>
                   <div className="mt-1 flex items-center gap-2">
                     <Badge variant={account.role === 'admin' ? 'teal' : 'secondary'}>
-                      {account.role}
+                      {account.role === 'admin' ? t('auth.roles.admin') : t('auth.roles.customer')}
                     </Badge>
                     <span className="text-xs text-muted-foreground">
-                      Joined {new Date(account.createdAt).toLocaleDateString()}
+                      {t('auth.operatorDirectory.joinedDate', {
+                        date: new Date(account.createdAt).toLocaleDateString(locale),
+                      })}
                     </span>
                   </div>
                 </div>
@@ -111,7 +115,7 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
                   disabled={revokeMutation.isPending}
                 >
                   <ShieldAlert className="size-3.5" />
-                  Revoke sessions
+                  {t('auth.operatorDirectory.revokeSessions')}
                 </Button>
               </div>
             ))

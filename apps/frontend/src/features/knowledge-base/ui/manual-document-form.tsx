@@ -1,5 +1,6 @@
 import { KnowledgeDocumentFormat } from '@semcache/shared-types';
-import { FORMAT_LABELS } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { useTranslation } from 'react-i18next';
+import { getFormatLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
@@ -25,24 +26,29 @@ export function ManualDocumentForm({
   content,
   onContentChange,
 }: ManualDocumentFormProps) {
+  const { t } = useTranslation();
+  const formatLabels = getFormatLabels(t);
+
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="kb-manual-title">Document Title</Label>
+          <Label htmlFor="kb-manual-title">{t('knowledgeBase.manualForm.documentTitle')}</Label>
           <Input
             id="kb-manual-title"
-            placeholder="e.g. 5G Unlimited Plan Policy"
+            placeholder={t('knowledgeBase.manualForm.titlePlaceholder')}
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
             required
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="kb-manual-filename">Reference Filename (optional)</Label>
+          <Label htmlFor="kb-manual-filename">
+            {t('knowledgeBase.manualForm.referenceFilename')}
+          </Label>
           <Input
             id="kb-manual-filename"
-            placeholder="e.g. 5g-unlimited.md"
+            placeholder={t('knowledgeBase.manualForm.filenamePlaceholder')}
             value={fileName}
             onChange={(e) => onFileNameChange(e.target.value)}
           />
@@ -50,7 +56,7 @@ export function ManualDocumentForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="kb-manual-format">Content Format</Label>
+        <Label htmlFor="kb-manual-format">{t('knowledgeBase.manualForm.contentFormat')}</Label>
         <select
           id="kb-manual-format"
           value={format}
@@ -59,18 +65,18 @@ export function ManualDocumentForm({
         >
           {Object.values(KnowledgeDocumentFormat).map((fmt) => (
             <option key={fmt} value={fmt}>
-              {FORMAT_LABELS[fmt]}
+              {formatLabels[fmt]}
             </option>
           ))}
         </select>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="kb-manual-content">Document Content</Label>
+        <Label htmlFor="kb-manual-content">{t('knowledgeBase.manualForm.documentContent')}</Label>
         <Textarea
           id="kb-manual-content"
           rows={6}
-          placeholder="Paste company policy, FAQ, troubleshooting steps, or tariff details..."
+          placeholder={t('knowledgeBase.manualForm.contentPlaceholder')}
           value={content}
           onChange={(e) => onContentChange(e.target.value)}
           required

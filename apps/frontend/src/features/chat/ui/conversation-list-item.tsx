@@ -1,6 +1,8 @@
 import type { DialogResponseDto } from '@semcache/shared-dtos';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, type Locale } from 'date-fns';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { getDateFnsLocale } from '@/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import {
@@ -20,9 +22,9 @@ export interface ConversationListItemProps {
   onStartDelete?: () => void;
 }
 
-function formatRelativeTime(isoDate: string): string {
+function formatRelativeTime(isoDate: string, locale: Locale): string {
   try {
-    return formatDistanceToNow(new Date(isoDate), { addSuffix: true });
+    return formatDistanceToNow(new Date(isoDate), { addSuffix: true, locale });
   } catch {
     return '';
   }
@@ -37,6 +39,9 @@ export function ConversationListItem({
   onStartRename,
   onStartDelete,
 }: ConversationListItemProps) {
+  const { t, i18n } = useTranslation();
+  const dateLocale = getDateFnsLocale(i18n.resolvedLanguage ?? i18n.language);
+
   return (
     <div
       className={cn(
@@ -69,7 +74,7 @@ export function ConversationListItem({
             {dialog.title}
           </span>
           <span className="shrink-0 text-[10px] text-muted-foreground">
-            {formatRelativeTime(dialog.updatedAt)}
+            {formatRelativeTime(dialog.updatedAt, dateLocale)}
           </span>
         </div>
 
@@ -83,7 +88,7 @@ export function ConversationListItem({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={`Actions for ${dialog.title}`}
+              aria-label={t('chat.sidebar.actionsForDialog', { title: dialog.title })}
               disabled={isBusy}
               className="size-7 shrink-0 rounded-md text-muted-foreground opacity-80 transition-opacity hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100"
             >
@@ -94,7 +99,7 @@ export function ConversationListItem({
             {onStartRename ? (
               <DropdownMenuItem onSelect={onStartRename}>
                 <Pencil className="size-4 text-muted-foreground" />
-                Rename
+                {t('chat.sidebar.rename')}
               </DropdownMenuItem>
             ) : null}
             {onStartDelete ? (
@@ -103,7 +108,7 @@ export function ConversationListItem({
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="size-4" />
-                Delete
+                {t('chat.sidebar.delete')}
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

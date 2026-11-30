@@ -1,4 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { AUTH_VALIDATION_LIMITS } from '@/features/auth/model/auth-schemas';
 
 const LOWERCASE_REGEX = /[a-z]/;
@@ -10,17 +11,22 @@ export interface PasswordChecklistProps {
 }
 
 export function PasswordChecklist({ password }: PasswordChecklistProps) {
+  const { t } = useTranslation();
+
   const checks = [
     {
-      label: `At least ${AUTH_VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters`,
+      id: 'min-length',
+      label: t('auth.checklist.minLength', { min: AUTH_VALIDATION_LIMITS.PASSWORD_MIN_LENGTH }),
       valid: password.length >= AUTH_VALIDATION_LIMITS.PASSWORD_MIN_LENGTH,
     },
     {
-      label: 'Uppercase & lowercase letters',
+      id: 'upper-lower',
+      label: t('auth.checklist.upperAndLower'),
       valid: LOWERCASE_REGEX.test(password) && UPPERCASE_REGEX.test(password),
     },
     {
-      label: 'Number or special character',
+      id: 'number-symbol',
+      label: t('auth.checklist.numberOrSymbol'),
       valid: NUMBER_OR_SYMBOL_REGEX.test(password),
     },
   ];
@@ -29,7 +35,7 @@ export function PasswordChecklist({ password }: PasswordChecklistProps) {
     <ul className="space-y-1 pt-1">
       {checks.map((check) => (
         <li
-          key={check.label}
+          key={check.id}
           className={`flex items-center gap-1.5 text-xs transition-colors ${
             check.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
           }`}

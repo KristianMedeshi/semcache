@@ -1,5 +1,6 @@
 import type { DialogResponseDto } from '@semcache/shared-dtos';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -34,6 +35,8 @@ export function ConversationActionDialogs({
   onConfirmDelete,
   isBusy,
 }: ConversationActionDialogsProps) {
+  const { t } = useTranslation();
+
   return (
     <>
       <Dialog
@@ -46,24 +49,24 @@ export function ConversationActionDialogs({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rename Conversation</DialogTitle>
-            <DialogDescription>Update the title for this support conversation.</DialogDescription>
+            <DialogTitle>{t('chat.dialogs.renameTitle')}</DialogTitle>
+            <DialogDescription>{t('chat.dialogs.renameDescription')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={onRenameSubmit} className="space-y-4">
             <Input
               value={renameTitle}
               onChange={(event) => onRenameTitleChange(event.target.value)}
-              aria-label="Conversation title"
-              placeholder="Enter conversation title"
+              aria-label={t('chat.dialogs.titleAriaLabel')}
+              placeholder={t('chat.dialogs.titlePlaceholder')}
               maxLength={120}
               autoFocus
             />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onCloseRename}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={isBusy || renameTitle.trim().length === 0}>
-                Save
+                {t('common.save')}
               </Button>
             </DialogFooter>
           </form>
@@ -80,18 +83,17 @@ export function ConversationActionDialogs({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete Conversation</DialogTitle>
+            <DialogTitle>{t('chat.dialogs.deleteTitle')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to permanently delete &ldquo;{deletingDialog?.title}&rdquo; and
-              all of its messages? This action cannot be undone.
+              {t('chat.dialogs.deleteDescription', { title: deletingDialog?.title ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCloseDelete}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="button" variant="destructive" disabled={isBusy} onClick={onConfirmDelete}>
-              Delete
+              {t('common.delete')}
             </Button>
           </DialogFooter>
         </DialogContent>

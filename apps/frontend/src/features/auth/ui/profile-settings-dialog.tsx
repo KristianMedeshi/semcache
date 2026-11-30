@@ -1,21 +1,18 @@
-import {
-  AUTH_VALIDATION_LIMITS,
-  PASSWORD_COMPLEXITY_REGEX,
-  type UserResponseDto,
-} from '@semcache/shared-dtos';
+import type { UserResponseDto } from '@semcache/shared-dtos';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { z } from 'zod';
 import { updateUserProfile } from '@/features/auth/api/auth.client';
+import { createProfileSchema, type ProfileFormValues } from '@/features/auth/model/auth-schemas';
 import { AuthEmailField } from '@/features/auth/ui/auth-email-field';
 import { AuthErrorAlert } from '@/features/auth/ui/auth-error-alert';
 import { AuthPasswordField } from '@/features/auth/ui/auth-password-field';
 import { PasswordChecklist } from '@/features/auth/ui/password-checklist';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { queryKeys } from '@/shared/api/query-client';
-import { authFieldSchemas, useZodForm } from '@/shared/lib/forms';
+import { useZodForm } from '@/shared/lib/forms';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -26,19 +23,6 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 
-const profileSchema = z.object({
-  email: authFieldSchemas.email.max(AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH),
-  password: z
-    .string()
-    .optional()
-    .refine(
-      (val) => !val || val.length === 0 || PASSWORD_COMPLEXITY_REGEX.test(val),
-      'Include 8+ characters with uppercase, lowercase, and a number or special character',
-    ),
-});
-
-type ProfileFormValues = z.infer<typeof profileSchema>;
-
 export interface ProfileSettingsDialogProps {
   user: UserResponseDto;
   open: boolean;
@@ -46,7 +30,9 @@ export interface ProfileSettingsDialogProps {
 }
 
 export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSettingsDialogProps) {
+  const { t } = useTranslation();
   const client = useQueryClient();
+  const schema = useMemo(() => createProfileSchema(t), [t]);
 
   const updateMutation = useMutation({
     mutationFn: (values: ProfileFormValues) =>
@@ -56,7 +42,7 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
       }),
     onSuccess: (updated) => {
       client.setQueryData(queryKeys.auth.me(), updated);
-      toast.success('Account settings updated');
+      toast.success(t('auth.profile.updatedToast'));
       onOpenChange(false);
     },
   });
@@ -67,7 +53,7 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
     watch,
     reset,
     formState: { errors },
-  } = useZodForm(profileSchema, {
+  } = useZodForm(schema, {
     defaultValues: {
       email: user.email,
       password: '',
@@ -84,7 +70,7 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
   const passwordValue = watch('password') ?? '';
   const serverError = getAuthServerError(
     updateMutation.error,
-    'Unable to update your account settings.',
+    t('auth.profile.serverErrorFallback'),
   );
 
   const onSubmit = async (values: ProfileFormValues) => {
@@ -101,10 +87,8 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Account Settings</DialogTitle>
-          <DialogDescription>
-            Update your SemCache Telecom subscriber email or security password.
-          </DialogDescription>
+          <DialogTitle>{t('auth.profile.title')}</DialogTitle>
+          <DialogDescription>{t('auth.profile.description')}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -114,9 +98,9 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
 
           <AuthPasswordField
             id="profile-password"
-            label="New password (optional)"
+            label={t('auth.profile.newPasswordLabel')}
             autoComplete="new-password"
-            placeholder="Leave blank to keep current password"
+            placeholder={t('auth.profile.newPasswordPlaceholder')}
             error={errors.password?.message}
             {...register('password')}
           >
@@ -125,16 +109,16 @@ export function ProfileSettingsDialog({ user, open, onOpenChange }: ProfileSetti
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={updateMutation.isPending}>
               {updateMutation.isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Saving...
+                  {t('common.saving')}
                 </>
               ) : (
-                'Save changes'
+                t('auth.profile.saveChanges')
               )}
             </Button>
           </DialogFooter>

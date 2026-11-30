@@ -13,10 +13,11 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  STATUS_LABELS,
   filterKnowledgeDocuments,
+  getStatusLabels,
 } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import {
   useDeleteKnowledgeDocumentMutation,
@@ -29,6 +30,7 @@ import { KnowledgeBaseRetrievalTester } from '@/features/knowledge-base/ui/knowl
 import { KnowledgeBaseStats } from '@/features/knowledge-base/ui/knowledge-base-stats';
 import { KnowledgeBaseUploadDialog } from '@/features/knowledge-base/ui/knowledge-base-upload-dialog';
 import { QueryCategorySelect } from '@/features/knowledge-base/ui/query-category-select';
+import { resolveLanguage } from '@/i18n';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { useFileDropZone } from '@/shared/lib/use-file-drop-zone';
 import { Badge } from '@/shared/ui/badge';
@@ -52,6 +54,9 @@ export interface KnowledgeBaseWorkspaceProps {
 }
 
 export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const statusLabels = getStatusLabels(t);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<QueryCategory | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<KnowledgeDocumentStatus | 'all'>('all');
@@ -88,12 +93,14 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
     try {
       const updated = await reprocessMutation.mutateAsync(documentId);
       if (updated.status === KnowledgeDocumentStatus.FAILED) {
-        toast.error(updated.errorMessage || 'Document reprocessing failed.');
+        toast.error(updated.errorMessage || t('knowledgeBase.workspace.reprocessFailedToast'));
       } else {
-        toast.success(`Reprocessed "${updated.title}" successfully.`);
+        toast.success(
+          t('knowledgeBase.workspace.reprocessSuccessToast', { title: updated.title }),
+        );
       }
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to retry document processing.'));
+      toast.error(getAuthServerError(error as Error, t('knowledgeBase.workspace.retryErrorToast')));
     }
   };
 
@@ -104,14 +111,17 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
     try {
       const result = await deleteMutation.mutateAsync(deleteTarget.id);
       toast.success(
-        `Deleted "${deleteTarget.title}" and ${result.deletedChunksCount} indexed chunk(s).`,
+        t('knowledgeBase.workspace.deletedToast', {
+          title: deleteTarget.title,
+          count: result.deletedChunksCount,
+        }),
       );
       if (selectedDoc?.id === deleteTarget.id) {
         setSelectedDoc(null);
       }
       setDeleteTarget(null);
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to delete document.'));
+      toast.error(getAuthServerError(error as Error, t('knowledgeBase.workspace.deleteErrorToast')));
     }
   };
 
@@ -126,9 +136,11 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
             <div className="mb-3 flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
               <UploadCloud className="size-7" />
             </div>
-            <p className="text-base font-semibold text-foreground">Drop documents to upload</p>
+            <p className="text-base font-semibold text-foreground">
+              {t('knowledgeBase.workspace.dropOverlayTitle')}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Supported formats: .txt, .md, .html, .json, .pdf, .docx
+              {t('knowledgeBase.workspace.supportedFormats')}
             </p>
           </div>
         </div>
@@ -138,18 +150,18 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
         <AppHeader.Left>
           <AppHeader.Brand to="/">
             <BrandLogo compact className="sm:hidden" />
-            <BrandLogo subtitle="Operator Dashboard" className="hidden sm:flex" />
+            <BrandLogo subtitle={t('common.operatorDashboard')} className="hidden sm:flex" />
           </AppHeader.Brand>
           <AppHeader.Divider />
           <AppHeader.Title
-            title="Knowledge Base Management"
+            title={t('knowledgeBase.pageTitle')}
             badge={
               <Badge variant="teal" className="hidden sm:inline-flex">
                 <BookOpen className="size-3" />
-                RAG Corpus
+                {t('knowledgeBase.ragCorpusBadge')}
               </Badge>
             }
-            subtitle={`Signed in as ${user.email}`}
+            subtitle={t('common.signedInAs', { email: user.email })}
           />
         </AppHeader.Left>
       </AppHeader>
@@ -158,21 +170,21 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/">
+              <Link to="/$lang" params={{ lang }}>
                 <ArrowLeft className="size-4" />
-                <span>Support Chat</span>
+                <span>{t('common.supportChat')}</span>
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link to="/admin">
+              <Link to="/$lang/admin" params={{ lang }}>
                 <SlidersHorizontal className="size-4 text-primary" />
-                <span>Admin Panel</span>
+                <span>{t('common.adminPanel')}</span>
               </Link>
             </Button>
           </div>
           <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
             <Plus className="size-4" />
-            Upload Documents
+            {t('knowledgeBase.uploadDocuments')}
           </Button>
         </div>
 
@@ -186,8 +198,8 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                   <div className="relative min-w-52 flex-1">
                     <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      aria-label="Search documents"
-                      placeholder="Search by title, filename, or error..."
+                      aria-label={t('knowledgeBase.workspace.searchAriaLabel')}
+                      placeholder={t('knowledgeBase.workspace.searchPlaceholder')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="pl-9"
@@ -195,7 +207,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                   </div>
 
                   <QueryCategorySelect
-                    ariaLabel="Filter by category"
+                    ariaLabel={t('knowledgeBase.workspace.filterCategoryAriaLabel')}
                     value={categoryFilter}
                     onChange={setCategoryFilter}
                     includeAllOption
@@ -203,17 +215,17 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                   />
 
                   <select
-                    aria-label="Filter by status"
+                    aria-label={t('knowledgeBase.workspace.filterStatusAriaLabel')}
                     value={statusFilter}
                     onChange={(e) =>
                       setStatusFilter(e.target.value as KnowledgeDocumentStatus | 'all')
                     }
                     className="h-9 rounded-md border border-input bg-background px-3 text-xs"
                   >
-                    <option value="all">All statuses</option>
+                    <option value="all">{t('knowledgeBase.statuses.all')}</option>
                     {Object.values(KnowledgeDocumentStatus).map((status) => (
                       <option key={status} value={status}>
-                        {STATUS_LABELS[status]}
+                        {statusLabels[status]}
                       </option>
                     ))}
                   </select>
@@ -224,7 +236,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                     size="sm"
                     onClick={() => void documentsQuery.refetch()}
                     disabled={documentsQuery.isFetching}
-                    aria-label="Refresh documents"
+                    aria-label={t('knowledgeBase.workspace.refreshAriaLabel')}
                   >
                     <RefreshCw
                       className={`size-4 ${documentsQuery.isFetching ? 'animate-spin' : ''}`}
@@ -235,20 +247,20 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                 {documentsQuery.isPending ? (
                   <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" />
-                    Loading knowledge base documents...
+                    {t('knowledgeBase.workspace.loadingDocuments')}
                   </div>
                 ) : filteredDocuments.length === 0 ? (
                   <div className="rounded-xl border border-dashed py-12 text-center">
                     <FileText className="mx-auto size-8 text-muted-foreground/60" />
                     <p className="mt-2 text-sm font-medium text-foreground">
                       {documents.length === 0
-                        ? 'No knowledge documents uploaded yet'
-                        : 'No documents match your current filters'}
+                        ? t('knowledgeBase.workspace.emptyNoDocsTitle')
+                        : t('knowledgeBase.workspace.emptyFilteredTitle')}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {documents.length === 0
-                        ? 'Drag and drop files onto this page or click Upload Documents to ground the AI Support Service.'
-                        : 'Try clearing the search query or changing the category/status filter.'}
+                        ? t('knowledgeBase.workspace.emptyNoDocsDescription')
+                        : t('knowledgeBase.workspace.emptyFilteredDescription')}
                     </p>
                   </div>
                 ) : (
@@ -303,11 +315,16 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete Knowledge Document</DialogTitle>
+            <DialogTitle>{t('knowledgeBase.workspace.deleteDialogTitle')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete <strong>{deleteTarget?.title}</strong>? This will
-              permanently remove the document and all {deleteTarget?.chunkCount ?? 0} associated
-              chunks and embeddings from the RAG index.
+              <Trans
+                i18nKey="knowledgeBase.workspace.deleteDialogDescription"
+                values={{
+                  title: deleteTarget?.title ?? '',
+                  count: deleteTarget?.chunkCount ?? 0,
+                }}
+                components={{ strong: <strong /> }}
+              />
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -317,7 +334,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
               onClick={() => setDeleteTarget(null)}
               disabled={deleteMutation.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -325,7 +342,9 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
               onClick={() => void handleConfirmDelete()}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? 'Deleting...' : 'Delete Document'}
+              {deleteMutation.isPending
+                ? t('common.deleting')
+                : t('knowledgeBase.workspace.deleteDocumentButton')}
             </Button>
           </DialogFooter>
         </DialogContent>

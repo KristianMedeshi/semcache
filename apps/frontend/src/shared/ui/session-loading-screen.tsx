@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Card } from '@/shared/ui/card';
 import { CardContent } from '@/shared/ui/card-content';
@@ -12,6 +13,8 @@ export interface SessionLoadingScreenProps {
 }
 
 export function SessionLoadingScreen({ subtitle, title, description }: SessionLoadingScreenProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md shadow-sm">
@@ -21,7 +24,7 @@ export function SessionLoadingScreen({ subtitle, title, description }: SessionLo
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="text-center">
-          <p className="text-sm text-muted-foreground">Checking session...</p>
+          <p className="text-sm text-muted-foreground">{t('common.checkingSession')}</p>
         </CardContent>
       </Card>
     </div>

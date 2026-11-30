@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useSignOutMutation } from '@/features/auth/model/use-auth';
 import {
@@ -26,6 +27,7 @@ import {
 import { getAuthServerError } from '@/shared/api/api-client';
 
 export function useChatWorkspace() {
+  const { t } = useTranslation();
   const [selectedDialogId, setSelectedDialogId] = useState<string | null>(null);
   const [isNewChatPending, setIsNewChatPending] = useState(false);
   const [draft, setDraft] = useState('');
@@ -98,13 +100,13 @@ export function useChatWorkspace() {
       const created = await createDialogMutation.mutateAsync({});
       setIsNewChatPending(false);
       setSelectedDialogId(created.id);
-    }, 'Failed to start a new conversation');
+    }, t('chat.toasts.newConversationError'));
 
   const handleRenameDialog = (dialogId: string, title: string) =>
     runWithErrorToast(async () => {
       await updateDialogMutation.mutateAsync({ dialogId, dto: { title } });
-      toast.success('Conversation renamed');
-    }, 'Failed to rename conversation');
+      toast.success(t('chat.toasts.renamedSuccess'));
+    }, t('chat.toasts.renameError'));
 
   const handleDeleteDialog = (dialogId: string) =>
     runWithErrorToast(async () => {
@@ -113,8 +115,8 @@ export function useChatWorkspace() {
         setSelectedDialogId(null);
       }
       removeDialogBranchSelections(setSelectedBranchesByDialog, dialogId);
-      toast.success('Conversation deleted');
-    }, 'Failed to delete conversation');
+      toast.success(t('chat.toasts.deletedSuccess'));
+    }, t('chat.toasts.deleteError'));
 
   const handleDeleteAllDialogs = () =>
     runWithErrorToast(async () => {
@@ -123,8 +125,8 @@ export function useChatWorkspace() {
       setSelectedDialogId(null);
       setSelectedBranchesByDialog({});
       setLastMessagesByDialog({});
-      toast.success('All conversations deleted');
-    }, 'Failed to delete all conversations');
+      toast.success(t('chat.toasts.deletedAllSuccess'));
+    }, t('chat.toasts.deleteAllError'));
 
   const handleSelectBranch = (node: ActiveGraphNode, direction: 'prev' | 'next') =>
     applyAdjacentBranchSelection(setSelectedBranchesByDialog, activeDialogId, node, direction);
@@ -150,7 +152,7 @@ export function useChatWorkspace() {
             createdMessageId,
           ),
       });
-    }, 'Unable to edit message. Please try again.');
+    }, t('chat.toasts.editError'));
   };
 
   const submitMessage = async (rawContent: string) => {
@@ -177,7 +179,7 @@ export function useChatWorkspace() {
       });
     } catch (error) {
       setDraft(content);
-      toast.error(getAuthServerError(error as Error, 'Unable to send message. Please try again.'));
+      toast.error(getAuthServerError(error as Error, t('chat.toasts.sendError')));
     }
   };
 
@@ -185,7 +187,7 @@ export function useChatWorkspace() {
     try {
       await signOutMutation.mutateAsync();
     } catch {
-      toast.error('Failed to sign out');
+      toast.error(t('chat.toasts.signOutError'));
     }
   };
 

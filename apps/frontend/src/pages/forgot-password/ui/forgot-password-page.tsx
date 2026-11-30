@@ -1,31 +1,29 @@
-import { AUTH_VALIDATION_LIMITS } from '@semcache/shared-dtos';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
-import { z } from 'zod';
+import { useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import {
+  type ForgotPasswordFormValues,
+  createForgotPasswordSchema,
+} from '@/features/auth/model/auth-schemas';
 import { AuthEmailField } from '@/features/auth/ui/auth-email-field';
 import { AuthSubmitButton } from '@/features/auth/ui/auth-submit-button';
-import { authFieldSchemas, useZodForm } from '@/shared/lib/forms';
+import { resolveLanguage } from '@/i18n';
+import { useZodForm } from '@/shared/lib/forms';
 import { Button } from '@/shared/ui/button';
 import { AuthShell } from '@/widgets/auth-shell/ui/auth-shell';
 
-const forgotPasswordSchema = z.object({
-  email: authFieldSchemas.email.max(
-    AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
-    `Email must be at most ${AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH} characters`,
-  ),
-});
-
-type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
-
 export function ForgotPasswordPage() {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const schema = useMemo(() => createForgotPasswordSchema(t), [t]);
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useZodForm(forgotPasswordSchema, {
+  } = useZodForm(schema, {
     defaultValues: { email: '' },
   });
 
@@ -35,15 +33,16 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Reset your password"
-      description="Enter your subscriber email address to receive password recovery instructions."
+      title={t('auth.forgotPassword.title')}
+      description={t('auth.forgotPassword.description')}
       footer={
         <Link
-          to="/sign-in"
+          to="/$lang/sign-in"
+          params={{ lang }}
           className="inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
         >
           <ArrowLeft className="size-3.5" />
-          Back to sign in
+          {t('auth.forgotPassword.backToSignIn')}
         </Link>
       }
     >
@@ -53,15 +52,23 @@ export function ForgotPasswordPage() {
             <CheckCircle2 className="size-6" />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-base font-semibold text-foreground">Check your inbox</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              {t('auth.forgotPassword.sentTitle')}
+            </h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              If an account exists for{' '}
-              <span className="font-medium text-foreground">{submittedEmail}</span>, we&apos;ve sent
-              instructions to reset your SemCache Telecom password.
+              <Trans
+                i18nKey="auth.forgotPassword.sentDescription"
+                values={{ email: submittedEmail }}
+                components={{
+                  strong: <span className="font-medium text-foreground" />,
+                }}
+              />
             </p>
           </div>
           <Button asChild variant="outline" className="w-full">
-            <Link to="/sign-in">Return to Sign in</Link>
+            <Link to="/$lang/sign-in" params={{ lang }}>
+              {t('auth.forgotPassword.returnToSignIn')}
+            </Link>
           </Button>
         </div>
       ) : (
@@ -72,8 +79,11 @@ export function ForgotPasswordPage() {
             {...register('email')}
           />
 
-          <AuthSubmitButton isPending={isSubmitting} pendingText="Sending instructions...">
-            Send recovery link
+          <AuthSubmitButton
+            isPending={isSubmitting}
+            pendingText={t('auth.forgotPassword.submitting')}
+          >
+            {t('auth.forgotPassword.submit')}
           </AuthSubmitButton>
         </form>
       )}

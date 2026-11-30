@@ -1,4 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Copy, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -16,6 +17,8 @@ export function BranchControls({
   isBusy,
   onSelectBranch,
 }: BranchControlsProps) {
+  const { t } = useTranslation();
+
   if (siblingCount <= 1 || !onSelectBranch) {
     return null;
   }
@@ -26,7 +29,7 @@ export function BranchControls({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Previous branch"
+        aria-label={t('chat.message.previousBranchAriaLabel')}
         disabled={isBusy || siblingIndex <= 0}
         onClick={() => onSelectBranch('prev')}
         className="size-6 rounded-md text-muted-foreground hover:text-foreground"
@@ -40,7 +43,7 @@ export function BranchControls({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Next branch"
+        aria-label={t('chat.message.nextBranchAriaLabel')}
         disabled={isBusy || siblingIndex >= siblingCount - 1}
         onClick={() => onSelectBranch('next')}
         className="size-6 rounded-md text-muted-foreground hover:text-foreground"
@@ -65,6 +68,8 @@ export function AssistantMessageActions({
   onCopy,
   ...branchProps
 }: AssistantMessageActionsProps) {
+  const { t } = useTranslation();
+
   return (
     <TooltipProvider>
       <div className="flex items-center gap-1 px-1 pt-0.5">
@@ -75,7 +80,7 @@ export function AssistantMessageActions({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Helpful response"
+              aria-label={t('chat.message.helpfulAriaLabel')}
               aria-pressed={feedback === 'up'}
               onClick={() => onFeedback('up')}
               className={cn(
@@ -86,7 +91,7 @@ export function AssistantMessageActions({
               <ThumbsUp className="size-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Helpful</TooltipContent>
+          <TooltipContent>{t('chat.message.helpfulTooltip')}</TooltipContent>
         </Tooltip>
 
         <Tooltip>
@@ -95,7 +100,7 @@ export function AssistantMessageActions({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Not helpful response"
+              aria-label={t('chat.message.notHelpfulAriaLabel')}
               aria-pressed={feedback === 'down'}
               onClick={() => onFeedback('down')}
               className={cn(
@@ -106,7 +111,7 @@ export function AssistantMessageActions({
               <ThumbsDown className="size-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Not helpful</TooltipContent>
+          <TooltipContent>{t('chat.message.notHelpfulTooltip')}</TooltipContent>
         </Tooltip>
 
         <Tooltip>
@@ -115,7 +120,7 @@ export function AssistantMessageActions({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Copy response"
+              aria-label={t('chat.message.copyAriaLabel')}
               onClick={onCopy}
               className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
             >
@@ -126,7 +131,9 @@ export function AssistantMessageActions({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{copied ? 'Copied' : 'Copy response'}</TooltipContent>
+          <TooltipContent>
+            {copied ? t('chat.message.copiedTooltip') : t('chat.message.copyTooltip')}
+          </TooltipContent>
         </Tooltip>
       </div>
     </TooltipProvider>

@@ -1,17 +1,19 @@
 import { KnowledgeDocumentFormat, KnowledgeDocumentStatus } from '@semcache/shared-types';
 import { AlertTriangle, FileText, Loader2, Pencil, RefreshCw, Save, X } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
-  CATEGORY_LABELS,
-  FORMAT_LABELS,
-  STATUS_LABELS,
+  getCategoryLabels,
+  getFormatLabels,
+  getStatusLabels,
   readUploadedFile,
 } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import {
   useKnowledgeDocumentDetailQuery,
   useReprocessKnowledgeDocumentMutation,
 } from '@/features/knowledge-base/model/use-knowledge-base';
+import { getBcp47Locale } from '@/i18n';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -42,6 +44,11 @@ export function KnowledgeBaseDetailDialog({
   initialEditMode = false,
   onOpenChange,
 }: KnowledgeBaseDetailDialogProps) {
+  const { t, i18n } = useTranslation();
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
+  const categoryLabels = getCategoryLabels(t);
+  const formatLabels = getFormatLabels(t);
+  const statusLabels = getStatusLabels(t);
   const detailQuery = useKnowledgeDocumentDetailQuery(documentId);
   const reprocessMutation = useReprocessKnowledgeDocumentMutation();
   const doc = detailQuery.data;
@@ -95,7 +102,7 @@ export function KnowledgeBaseDetailDialog({
       setReplacementContent(parsed.content);
       setReplacementFileName(parsed.fileName);
     } catch {
-      toast.error('Failed to read replacement file.');
+      toast.error(t('knowledgeBase.detail.readReplacementErrorToast'));
     }
   };
 
@@ -107,13 +114,13 @@ export function KnowledgeBaseDetailDialog({
 
     const trimmedTitle = titleDraft.trim();
     if (trimmedTitle.length === 0) {
-      toast.error('Document title is required.');
+      toast.error(t('knowledgeBase.detail.titleRequiredToast'));
       return;
     }
 
     const binary = isBinaryFormat(doc.format);
     if (!binary && contentDraft.trim().length === 0) {
-      toast.error('Document content cannot be empty.');
+      toast.error(t('knowledgeBase.detail.contentEmptyToast'));
       return;
     }
 
@@ -130,14 +137,12 @@ export function KnowledgeBaseDetailDialog({
           includeChunks: true,
         },
       });
-      toast.success(
-        `Updated and reprocessed "${updated.title}". Linked semantic cache entries were invalidated.`,
-      );
+      toast.success(t('knowledgeBase.detail.updatedToast', { title: updated.title }));
       setReplacementContent(null);
       setReplacementFileName(null);
       setIsEditing(false);
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, 'Failed to update and reprocess document.'));
+      toast.error(getAuthServerError(error as Error, t('knowledgeBase.detail.updateErrorToast')));
     }
   };
 
@@ -149,19 +154,19 @@ export function KnowledgeBaseDetailDialog({
             <div>
               <DialogTitle className="flex items-center gap-2">
                 <FileText className="size-5 text-primary" />
-                {doc ? doc.title : 'Document Details'}
+                {doc ? doc.title : t('knowledgeBase.detail.fallbackTitle')}
               </DialogTitle>
               <DialogDescription className="mt-1">
                 {doc?.fileName
-                  ? `Source file: ${doc.fileName}`
-                  : 'Extracted document metadata, processing status, and indexed chunks.'}
+                  ? t('knowledgeBase.detail.sourceFile', { fileName: doc.fileName })
+                  : t('knowledgeBase.detail.defaultDescription')}
               </DialogDescription>
             </div>
 
             {doc && !isEditing ? (
               <Button type="button" variant="outline" size="sm" onClick={handleEnterEditMode}>
                 <Pencil className="size-3.5" />
-                Edit &amp; Reprocess
+                {t('knowledgeBase.detail.editAndReprocess')}
               </Button>
             ) : null}
           </div>
@@ -170,11 +175,11 @@ export function KnowledgeBaseDetailDialog({
         {detailQuery.isPending ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Loading document details...
+            {t('knowledgeBase.detail.loading')}
           </div>
         ) : !doc ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            Document details could not be loaded.
+            {t('knowledgeBase.detail.loadError')}
           </p>
         ) : (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
@@ -188,15 +193,20 @@ export function KnowledgeBaseDetailDialog({
                       : 'teal'
                 }
               >
-                {STATUS_LABELS[doc.status]}
+                {statusLabels[doc.status]}
               </Badge>
-              <Badge variant="secondary">{CATEGORY_LABELS[doc.category]}</Badge>
-              <Badge variant="outline">{FORMAT_LABELS[doc.format]}</Badge>
+              <Badge variant="secondary">{categoryLabels[doc.category]}</Badge>
+              <Badge variant="outline">{formatLabels[doc.format]}</Badge>
               <span className="text-xs text-muted-foreground">
-                {doc.chunkCount} chunk(s) • {doc.characterCount.toLocaleString()} chars
+                {t('knowledgeBase.detail.chunksAndChars', {
+                  chunks: doc.chunkCount,
+                  chars: doc.characterCount.toLocaleString(locale),
+                })}
               </span>
               <span className="text-xs text-muted-foreground">
-                Updated {new Date(doc.updatedAt).toLocaleString()}
+                {t('knowledgeBase.detail.updatedAt', {
+                  date: new Date(doc.updatedAt).toLocaleString(locale),
+                })}
               </span>
             </div>
 
@@ -207,7 +217,7 @@ export function KnowledgeBaseDetailDialog({
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span>{doc.errorMessage || 'Document processing failed.'}</span>
+                  <span>{doc.errorMessage || t('knowledgeBase.detail.processingFailedFallback')}</span>
                 </div>
                 <Button
                   type="button"
@@ -219,7 +229,7 @@ export function KnowledgeBaseDetailDialog({
                   <RefreshCw
                     className={`size-3.5 ${reprocessMutation.isPending ? 'animate-spin' : ''}`}
                   />
-                  Retry processing
+                  {t('knowledgeBase.detail.retryProcessing')}
                 </Button>
               </div>
             ) : null}
@@ -230,7 +240,7 @@ export function KnowledgeBaseDetailDialog({
                 className="space-y-3 rounded-xl border bg-muted/20 p-4"
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="kb-edit-title">Document Title</Label>
+                  <Label htmlFor="kb-edit-title">{t('knowledgeBase.detail.documentTitle')}</Label>
                   <Input
                     id="kb-edit-title"
                     value={titleDraft}
@@ -242,7 +252,9 @@ export function KnowledgeBaseDetailDialog({
                 {isBinaryFormat(doc.format) ? (
                   <div className="space-y-1.5">
                     <Label htmlFor="kb-edit-replacement-file">
-                      Replace {FORMAT_LABELS[doc.format]} File (optional)
+                      {t('knowledgeBase.detail.replaceBinaryFile', {
+                        format: formatLabels[doc.format],
+                      })}
                     </Label>
                     <Input
                       id="kb-edit-replacement-file"
@@ -253,13 +265,17 @@ export function KnowledgeBaseDetailDialog({
                     />
                     <p className="text-xs text-muted-foreground">
                       {replacementFileName
-                        ? `Selected replacement: ${replacementFileName}`
-                        : 'Leave empty to reprocess the existing file with the updated title.'}
+                        ? t('knowledgeBase.detail.selectedReplacement', {
+                            fileName: replacementFileName,
+                          })
+                        : t('knowledgeBase.detail.replaceBinaryHint')}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <Label htmlFor="kb-edit-content">Document Content</Label>
+                    <Label htmlFor="kb-edit-content">
+                      {t('knowledgeBase.detail.documentContent')}
+                    </Label>
                     <Textarea
                       id="kb-edit-content"
                       rows={10}
@@ -272,8 +288,7 @@ export function KnowledgeBaseDetailDialog({
                 )}
 
                 <p className="text-xs text-muted-foreground">
-                  Saving updates the document, regenerates vector chunks, and automatically
-                  invalidates linked semantic cache entries.
+                  {t('knowledgeBase.detail.reprocessHint')}
                 </p>
 
                 <div className="flex flex-wrap justify-end gap-2">
@@ -285,18 +300,18 @@ export function KnowledgeBaseDetailDialog({
                     disabled={reprocessMutation.isPending}
                   >
                     <X className="size-3.5" />
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <Button type="submit" size="sm" disabled={reprocessMutation.isPending}>
                     {reprocessMutation.isPending ? (
                       <>
                         <Loader2 className="size-3.5 animate-spin" />
-                        Saving &amp; Reprocessing...
+                        {t('knowledgeBase.detail.savingAndReprocessing')}
                       </>
                     ) : (
                       <>
                         <Save className="size-3.5" />
-                        Save &amp; Reprocess
+                        {t('knowledgeBase.detail.saveAndReprocess')}
                       </>
                     )}
                   </Button>
@@ -308,25 +323,30 @@ export function KnowledgeBaseDetailDialog({
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">
-                Indexed Chunks ({doc.chunks?.length ?? 0})
+                {t('knowledgeBase.detail.indexedChunksTitle', {
+                  count: doc.chunks?.length ?? 0,
+                })}
               </h3>
               {!doc.chunks || doc.chunks.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No indexed chunks available for this document yet.
-                </p>
+                <p className="text-xs text-muted-foreground">{t('knowledgeBase.detail.noChunks')}</p>
               ) : (
                 <div className="space-y-2.5">
                   {doc.chunks.map((chunk) => (
                     <div key={chunk.id} className="rounded-xl border bg-muted/25 p-3">
                       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          Chunk #{chunk.chunkIndex + 1}
+                          {t('knowledgeBase.detail.chunkHeader', {
+                            index: chunk.chunkIndex + 1,
+                          })}
                           {typeof chunk.metadata?.section === 'string'
                             ? ` — ${chunk.metadata.section}`
                             : ''}
                         </span>
                         <span>
-                          ~{chunk.tokenCount} tokens • {chunk.characterCount} chars
+                          {t('knowledgeBase.detail.chunkMeta', {
+                            tokens: chunk.tokenCount,
+                            chars: chunk.characterCount,
+                          })}
                         </span>
                       </div>
                       <p className="whitespace-pre-wrap text-xs leading-relaxed text-foreground">

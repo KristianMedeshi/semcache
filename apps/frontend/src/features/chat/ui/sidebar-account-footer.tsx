@@ -1,9 +1,10 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import {
   BookOpen,
   Check,
   ChevronsUpDown,
+  Languages,
   LogOut,
   Monitor,
   Moon,
@@ -15,8 +16,10 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { isAdmin } from '@/features/auth/api/auth.client';
 import { type ThemeMode, useTheme } from '@/features/theme/model/ui.store';
+import { type SupportedLanguage, replacePathLanguage, resolveLanguage } from '@/i18n';
 import { Avatar, AvatarFallback } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -78,7 +81,32 @@ export function SidebarAccountFooter({
 }: SidebarAccountFooterProps) {
   const adminUser = isAdmin(user);
   const { theme, setTheme } = useTheme();
+  const { t, i18n } = useTranslation();
+  const router = useRouter({ warn: false });
+  const activeLanguage = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [confirmDeleteAllOpen, setConfirmDeleteAllOpen] = useState(false);
+
+  const handleSelectLanguage = async (nextLang: SupportedLanguage) => {
+    await i18n.changeLanguage(nextLang);
+    if (router && typeof router.navigate === 'function') {
+      const { pathname, searchStr, hash } = router.state.location;
+      const nextPath = replacePathLanguage(pathname, nextLang);
+      if (nextPath !== pathname) {
+        await router.navigate({ href: `${nextPath}${searchStr}${hash}`, replace: true });
+      }
+    }
+  };
+
+  const themeLabels: Record<ThemeMode, string> = {
+    light: t('theme.light'),
+    dark: t('theme.dark'),
+    system: t('theme.system'),
+  };
+
+  const languageOptions: ReadonlyArray<{ value: SupportedLanguage; label: string }> = [
+    { value: 'en', label: t('common.languages.en') },
+    { value: 'uk', label: t('common.languages.uk') },
+  ];
 
   const handleConfirmDeleteAll = async () => {
     if (!onDeleteAllActivity) {
@@ -88,6 +116,8 @@ export function SidebarAccountFooter({
     await onDeleteAllActivity();
   };
 
+  const roleLabel = adminUser ? t('common.operator') : t('common.subscriber');
+
   return (
     <div className="shrink-0 border-t bg-card/70 px-3 py-2.5">
       <DropdownMenu>
@@ -96,7 +126,7 @@ export function SidebarAccountFooter({
             type="button"
             variant="ghost"
             size="sm"
-            aria-label="Customer account menu"
+            aria-label={t('chat.accountFooter.menuAriaLabel')}
             className="h-auto w-full justify-between gap-2 rounded-xl px-2 py-1.5"
           >
             <span className="flex min-w-0 items-center gap-2.5">
@@ -109,9 +139,7 @@ export function SidebarAccountFooter({
                 <span className="block truncate text-xs font-medium text-foreground">
                   {user.email}
                 </span>
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {adminUser ? 'Operator' : 'Subscriber'}
-                </span>
+                <span className="block truncate text-[11px] text-muted-foreground">{roleLabel}</span>
               </span>
             </span>
             <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -127,11 +155,11 @@ export function SidebarAccountFooter({
               <p className="truncate text-sm font-medium text-foreground">{user.email}</p>
               <div className="flex items-center gap-1.5">
                 <Badge variant="teal" className="text-[10px] uppercase">
-                  {adminUser ? 'Operator' : 'Subscriber'}
+                  {roleLabel}
                 </Badge>
                 <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                   <ShieldCheck className="size-3 text-emerald-600" />
-                  Verified
+                  {t('common.verified')}
                 </span>
               </div>
             </div>
@@ -139,7 +167,7 @@ export function SidebarAccountFooter({
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onOpenProfileSettings}>
             <Settings className="size-4 text-muted-foreground" />
-            Account settings
+            {t('chat.accountFooter.accountSettings')}
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
@@ -148,14 +176,28 @@ export function SidebarAccountFooter({
                   THEME_OPTIONS.find((option) => option.value === theme)?.icon ?? Monitor;
                 return <ActiveThemeIcon className="size-4 text-muted-foreground" />;
               })()}
-              <span>Theme</span>
+              <span>{t('theme.title')}</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+              {THEME_OPTIONS.map(({ value, icon: Icon }) => (
                 <DropdownMenuItem key={value} onSelect={() => setTheme(value)}>
                   <Icon className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">{themeLabels[value]}</span>
                   {theme === value ? <Check className="size-4 text-primary" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <Languages className="size-4 text-muted-foreground" />
+              <span>{t('common.language')}</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {languageOptions.map(({ value, label }) => (
+                <DropdownMenuItem key={value} onSelect={() => void handleSelectLanguage(value)}>
+                  <span className="flex-1">{label}</span>
+                  {activeLanguage === value ? <Check className="size-4 text-primary" /> : null}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>
@@ -167,25 +209,25 @@ export function SidebarAccountFooter({
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="size-4" />
-              Delete all activity
+              {t('chat.accountFooter.deleteAllActivity')}
             </DropdownMenuItem>
           ) : null}
           {adminUser ? (
             <>
               <DropdownMenuItem onSelect={onOpenAdminDirectory}>
                 <Users className="size-4 text-muted-foreground" />
-                Operator directory
+                {t('chat.accountFooter.operatorDirectory')}
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/admin">
+                <Link to="/$lang/admin" params={{ lang: activeLanguage }}>
                   <SlidersHorizontal className="size-4 text-muted-foreground" />
-                  Admin Panel
+                  {t('common.adminPanel')}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/knowledge-base">
+                <Link to="/$lang/knowledge-base" params={{ lang: activeLanguage }}>
                   <BookOpen className="size-4 text-muted-foreground" />
-                  Knowledge Base
+                  {t('common.knowledgeBase')}
                 </Link>
               </DropdownMenuItem>
             </>
@@ -197,7 +239,7 @@ export function SidebarAccountFooter({
             className="text-destructive focus:text-destructive"
           >
             <LogOut className="size-4" />
-            Sign out
+            {t('common.signOut')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -205,15 +247,12 @@ export function SidebarAccountFooter({
       <Dialog open={confirmDeleteAllOpen} onOpenChange={setConfirmDeleteAllOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete All Activity</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to permanently delete all conversations and their messages? This
-              action cannot be undone.
-            </DialogDescription>
+            <DialogTitle>{t('chat.accountFooter.deleteAllTitle')}</DialogTitle>
+            <DialogDescription>{t('chat.accountFooter.deleteAllDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirmDeleteAllOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -221,7 +260,7 @@ export function SidebarAccountFooter({
               disabled={isDeletingAllActivity}
               onClick={() => void handleConfirmDeleteAll()}
             >
-              Delete all
+              {t('chat.accountFooter.deleteAllConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

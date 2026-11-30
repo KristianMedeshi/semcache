@@ -1,5 +1,6 @@
 import { QueryCategory } from '@semcache/shared-types';
-import { CATEGORY_LABELS } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { useTranslation } from 'react-i18next';
+import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import { cn } from '@/shared/lib/utils';
 
 export interface QueryCategorySelectProps {
@@ -19,6 +20,9 @@ export function QueryCategorySelect({
   includeAllOption = false,
   className,
 }: QueryCategorySelectProps) {
+  const { t } = useTranslation();
+  const categoryLabels = getCategoryLabels(t);
+
   return (
     <select
       id={id}
@@ -30,10 +34,10 @@ export function QueryCategorySelect({
         className,
       )}
     >
-      {includeAllOption ? <option value="all">All categories</option> : null}
+      {includeAllOption ? <option value="all">{t('knowledgeBase.categories.all')}</option> : null}
       {Object.values(QueryCategory).map((cat) => (
         <option key={cat} value={cat}>
-          {CATEGORY_LABELS[cat]}
+          {categoryLabels[cat]}
         </option>
       ))}
     </select>

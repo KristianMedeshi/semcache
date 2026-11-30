@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRouter } from '@/app/router';
 import * as authClient from '@/features/auth/api/auth.client';
+import { uk } from '@/locales/uk';
 import { createAppQueryClient } from '@/shared/api/query-client';
 
 vi.mock('@/features/auth/api/auth.client', () => ({
@@ -116,6 +117,29 @@ describe('Auth Pages', () => {
     await user.click(screen.getByRole('button', { name: /send recovery link/i }));
 
     expect(await screen.findByText('Check your inbox')).toBeVisible();
+    expect(screen.getByText('subscriber@telecom.com')).toBeVisible();
+  });
+
+  it('renders Sign In, Sign Up, and Forgot Password pages in Ukrainian via /uk URL prefix', async () => {
+    const user = userEvent.setup();
+
+    const signInView = renderAtRoute('/uk/sign-in');
+    expect(await screen.findByText(uk.auth.signIn.title)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: uk.auth.signIn.submit }));
+    expect(await screen.findByText(uk.auth.validation.invalidEmail)).toBeVisible();
+    expect(screen.getByText(uk.auth.validation.passwordRequired)).toBeVisible();
+    signInView.unmount();
+
+    const signUpView = renderAtRoute('/uk/sign-up');
+    expect(await screen.findByText(uk.auth.signUp.title)).toBeVisible();
+    expect(screen.getByRole('button', { name: uk.auth.signUp.submit })).toBeVisible();
+    signUpView.unmount();
+
+    renderAtRoute('/uk/forgot-password');
+    expect(await screen.findByText(uk.auth.forgotPassword.title)).toBeVisible();
+    await user.type(screen.getByLabelText(uk.auth.fields.emailLabel), 'subscriber@telecom.com');
+    await user.click(screen.getByRole('button', { name: uk.auth.forgotPassword.submit }));
+    expect(await screen.findByText(uk.auth.forgotPassword.sentTitle)).toBeVisible();
     expect(screen.getByText('subscriber@telecom.com')).toBeVisible();
   });
 });

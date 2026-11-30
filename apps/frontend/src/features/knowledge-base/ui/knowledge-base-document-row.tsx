@@ -1,11 +1,13 @@
 import type { KnowledgeDocumentResponseDto } from '@semcache/shared-dtos';
 import { KnowledgeDocumentStatus } from '@semcache/shared-types';
 import { AlertTriangle, CheckCircle2, Eye, Loader2, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
-  CATEGORY_LABELS,
-  FORMAT_LABELS,
-  STATUS_LABELS,
+  getCategoryLabels,
+  getFormatLabels,
+  getStatusLabels,
 } from '@/features/knowledge-base/model/knowledge-base-helpers';
+import { getBcp47Locale } from '@/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 
@@ -19,11 +21,14 @@ export interface KnowledgeBaseDocumentRowProps {
 }
 
 function DocumentStatusBadge({ status }: { status: KnowledgeDocumentStatus }) {
+  const { t } = useTranslation();
+  const statusLabels = getStatusLabels(t);
+
   if (status === KnowledgeDocumentStatus.READY) {
     return (
       <Badge variant="success">
         <CheckCircle2 className="size-3" />
-        Ready
+        {statusLabels[status]}
       </Badge>
     );
   }
@@ -31,14 +36,14 @@ function DocumentStatusBadge({ status }: { status: KnowledgeDocumentStatus }) {
     return (
       <Badge variant="outline" className="border-destructive/50 text-destructive">
         <AlertTriangle className="size-3" />
-        Failed
+        {statusLabels[status]}
       </Badge>
     );
   }
   return (
     <Badge variant="teal">
       <Loader2 className="size-3 animate-spin" />
-      {STATUS_LABELS[status]}
+      {statusLabels[status]}
     </Badge>
   );
 }
@@ -51,6 +56,11 @@ export function KnowledgeBaseDocumentRow({
   onRetry,
   onDelete,
 }: KnowledgeBaseDocumentRowProps) {
+  const { t, i18n } = useTranslation();
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
+  const categoryLabels = getCategoryLabels(t);
+  const formatLabels = getFormatLabels(t);
+
   return (
     <div className="flex flex-col justify-between gap-3 rounded-xl border bg-background p-3.5 sm:flex-row sm:items-center">
       <div className="min-w-0 space-y-1.5">
@@ -61,12 +71,17 @@ export function KnowledgeBaseDocumentRow({
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="secondary" className="text-[11px]">
-            {CATEGORY_LABELS[doc.category]}
+            {categoryLabels[doc.category]}
           </Badge>
-          <span>{FORMAT_LABELS[doc.format]}</span>
+          <span>{formatLabels[doc.format]}</span>
           {doc.fileName ? <span>• {doc.fileName}</span> : null}
-          <span>• {doc.chunkCount} chunks</span>
-          <span>• {doc.characterCount.toLocaleString()} chars</span>
+          <span>• {t('knowledgeBase.row.chunksCount', { count: doc.chunkCount })}</span>
+          <span>
+            •{' '}
+            {t('knowledgeBase.row.charsCount', {
+              chars: doc.characterCount.toLocaleString(locale),
+            })}
+          </span>
         </div>
 
         {doc.status === KnowledgeDocumentStatus.FAILED && doc.errorMessage ? (
@@ -77,18 +92,18 @@ export function KnowledgeBaseDocumentRow({
       <div className="flex shrink-0 items-center gap-1.5">
         <Button type="button" variant="outline" size="sm" onClick={onSelect}>
           <Eye className="size-3.5" />
-          Details
+          {t('knowledgeBase.row.details')}
         </Button>
 
         <Button
           type="button"
           variant="outline"
           size="sm"
-          aria-label={`Edit ${doc.title}`}
+          aria-label={t('knowledgeBase.row.editAriaLabel', { title: doc.title })}
           onClick={onEdit}
         >
           <Pencil className="size-3.5" />
-          Edit
+          {t('common.edit')}
         </Button>
 
         {doc.status === KnowledgeDocumentStatus.FAILED ? (
@@ -100,7 +115,7 @@ export function KnowledgeBaseDocumentRow({
             disabled={isReprocessing}
           >
             <RefreshCw className={`size-3.5 ${isReprocessing ? 'animate-spin' : ''}`} />
-            Retry
+            {t('common.retry')}
           </Button>
         ) : null}
 
@@ -108,7 +123,7 @@ export function KnowledgeBaseDocumentRow({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={`Delete ${doc.title}`}
+          aria-label={t('knowledgeBase.row.deleteAriaLabel', { title: doc.title })}
           onClick={onDelete}
         >
           <Trash2 className="size-4 text-destructive" />

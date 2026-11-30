@@ -1,4 +1,5 @@
 import type { UserResponseDto } from '@semcache/shared-dtos';
+import { useTranslation } from 'react-i18next';
 import { AdminOperatorDialog } from '@/features/auth/ui/admin-operator-dialog';
 import { ProfileSettingsDialog } from '@/features/auth/ui/profile-settings-dialog';
 import { useChatWorkspace } from '@/features/chat/model/use-chat-workspace';
@@ -24,6 +25,7 @@ export interface ChatWorkspaceProps {
 }
 
 export function ChatWorkspace({ user }: ChatWorkspaceProps) {
+  const { t } = useTranslation();
   const { sidebarWidth, isResizing, handleResizeStart, handleResizeKeyDown } =
     useResizableSidebar();
   const ws = useChatWorkspace();
@@ -83,7 +85,7 @@ export function ChatWorkspace({ user }: ChatWorkspaceProps) {
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize conversation sidebar"
+            aria-label={t('chat.workspace.resizeSidebarAriaLabel')}
             aria-valuemin={MIN_SIDEBAR_WIDTH}
             aria-valuemax={MAX_SIDEBAR_WIDTH}
             aria-valuenow={sidebarWidth}
@@ -102,7 +104,7 @@ export function ChatWorkspace({ user }: ChatWorkspaceProps) {
             <div className="mx-auto flex w-full max-w-3xl flex-col space-y-5">
               {ws.activeDialogId && ws.messagesQuery.isPending ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  Loading conversation...
+                  {t('chat.workspace.loadingConversation')}
                 </div>
               ) : ws.showWelcomeState ? (
                 <ChatWelcomeState

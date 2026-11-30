@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -17,6 +18,8 @@ export function ChatMessageEditor({
   onCancel,
   onSubmit,
 }: ChatMessageEditorProps) {
+  const { t } = useTranslation();
+
   return (
     <form
       onSubmit={onSubmit}
@@ -31,7 +34,7 @@ export function ChatMessageEditor({
             onCancel();
           }
         }}
-        aria-label="Edit message"
+        aria-label={t('chat.message.editAriaLabel')}
         autoFocus
         className="min-h-18 resize-y text-sm"
       />
@@ -43,7 +46,7 @@ export function ChatMessageEditor({
           onClick={onCancel}
           className="h-8 rounded-lg px-3 text-xs"
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           type="submit"
@@ -51,7 +54,7 @@ export function ChatMessageEditor({
           disabled={isBusy || draft.trim().length === 0}
           className="h-8 rounded-lg px-3 text-xs"
         >
-          Save &amp; Submit
+          {t('chat.message.saveAndSubmit')}
         </Button>
       </div>
     </form>

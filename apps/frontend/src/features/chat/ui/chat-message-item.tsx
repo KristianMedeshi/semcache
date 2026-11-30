@@ -3,6 +3,7 @@ import { ChatMessageRole } from '@semcache/shared-types';
 import { format } from 'date-fns';
 import { Headset, Pencil, User } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AssistantMessageActions, BranchControls } from '@/features/chat/ui/chat-message-actions';
 import { ChatMessageEditor } from '@/features/chat/ui/chat-message-editor';
@@ -35,6 +36,7 @@ export function ChatMessageItem({
   onEditMessage,
   isBusy = false,
 }: ChatMessageItemProps) {
+  const { t } = useTranslation();
   const isUser = message.role === ChatMessageRole.USER;
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
   const [copied, setCopied] = useState(false);
@@ -53,10 +55,10 @@ export function ChatMessageItem({
         await navigator.clipboard.writeText(message.content);
       }
       setCopied(true);
-      toast.success('Response copied to clipboard');
+      toast.success(t('chat.message.copiedToast'));
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('Unable to copy response');
+      toast.error(t('chat.message.copyErrorToast'));
     }
   };
 
@@ -64,9 +66,9 @@ export function ChatMessageItem({
     const next = feedback === type ? null : type;
     setFeedback(next);
     if (next === 'up') {
-      toast.success('Thanks for your feedback!');
+      toast.success(t('chat.message.feedbackThanksToast'));
     } else if (next === 'down') {
-      toast('Feedback recorded.');
+      toast(t('chat.message.feedbackRecordedToast'));
     }
   };
 
@@ -101,7 +103,7 @@ export function ChatMessageItem({
           )}
         >
           <span className="font-medium text-foreground/80">
-            {isUser ? 'You' : 'Telecom Assistant'}
+            {isUser ? t('chat.message.you') : t('chat.message.assistant')}
           </span>
           <span>{formatMessageTime(message.createdAt)}</span>
         </div>
@@ -142,7 +144,7 @@ export function ChatMessageItem({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Edit message"
+                aria-label={t('chat.message.editAriaLabel')}
                 disabled={isBusy}
                 onClick={() => {
                   setEditDraft(message.content);

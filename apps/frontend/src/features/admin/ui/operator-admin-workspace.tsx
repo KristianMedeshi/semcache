@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import { ArrowLeft, BookOpen, RefreshCw, SlidersHorizontal, Users } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   useAdminDialogStatsQuery,
   useSemanticCacheSettingsQuery,
@@ -12,6 +13,7 @@ import { SemanticCacheSettingsPanel } from '@/features/admin/ui/semantic-cache-s
 import { SemanticCacheStatsPanel } from '@/features/admin/ui/semantic-cache-stats-panel';
 import { AdminOperatorDialog } from '@/features/auth/ui/admin-operator-dialog';
 import { useKnowledgeDocumentsQuery } from '@/features/knowledge-base/model/use-knowledge-base';
+import { resolveLanguage } from '@/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Button } from '@/shared/ui/button';
@@ -22,6 +24,8 @@ export interface OperatorAdminWorkspaceProps {
 }
 
 export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [subscribersOpen, setSubscribersOpen] = useState(false);
 
   const dialogStatsQuery = useAdminDialogStatsQuery();
@@ -48,18 +52,18 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
         <AppHeader.Left>
           <AppHeader.Brand to="/">
             <BrandLogo compact className="sm:hidden" />
-            <BrandLogo subtitle="Operator Dashboard" className="hidden sm:flex" />
+            <BrandLogo subtitle={t('common.operatorDashboard')} className="hidden sm:flex" />
           </AppHeader.Brand>
           <AppHeader.Divider />
           <AppHeader.Title
-            title="Operator Admin Panel"
+            title={t('admin.pageTitle')}
             badge={
               <Badge variant="teal" className="hidden sm:inline-flex">
                 <SlidersHorizontal className="size-3" />
-                Admin
+                {t('admin.adminBadge')}
               </Badge>
             }
-            subtitle={`Signed in as ${user.email}`}
+            subtitle={t('common.signedInAs', { email: user.email })}
           />
         </AppHeader.Left>
       </AppHeader>
@@ -68,15 +72,15 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/">
+              <Link to="/$lang" params={{ lang }}>
                 <ArrowLeft className="size-4" />
-                <span>Support Chat</span>
+                <span>{t('common.supportChat')}</span>
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link to="/knowledge-base">
+              <Link to="/$lang/knowledge-base" params={{ lang }}>
                 <BookOpen className="size-4 text-primary" />
-                <span>Knowledge Base</span>
+                <span>{t('common.knowledgeBase')}</span>
               </Link>
             </Button>
             <Button
@@ -86,7 +90,7 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
               onClick={() => setSubscribersOpen(true)}
             >
               <Users className="size-4 text-primary" />
-              <span>Subscribers</span>
+              <span>{t('admin.subscribers')}</span>
             </Button>
           </div>
 
@@ -98,7 +102,7 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
             disabled={isRefreshing}
           >
             <RefreshCw className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('common.refresh')}</span>
           </Button>
         </div>
 

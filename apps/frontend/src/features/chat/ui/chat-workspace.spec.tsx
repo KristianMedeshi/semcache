@@ -1,4 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
 import type {
   DialogMessageResponseDto,
   DialogResponseDto,
@@ -10,6 +18,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as chatClient from '@/features/chat/api/chat.client';
 import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
+import i18n, { LANGUAGE_STORAGE_KEY } from '@/i18n';
+import { uk } from '@/locales/uk';
 import { createAppQueryClient } from '@/shared/api/query-client';
 
 vi.mock('@/features/chat/api/chat.client', () => ({
@@ -405,5 +415,63 @@ describe('ChatWorkspace', () => {
     expect(
       screen.getAllByText('Our Prepaid Starter plan is $25/month.').length,
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('switches language between English and Ukrainian from the sidebar footer language dropdown and updates URL prefix', async () => {
+    const user = userEvent.setup();
+    vi.mocked(chatClient.listDialogs).mockResolvedValueOnce([]);
+
+    const client = createAppQueryClient();
+    const rootRoute = createRootRoute({ component: Outlet });
+    const langRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '$lang',
+      beforeLoad: async ({ params }) => {
+        if (params.lang === 'en' || params.lang === 'uk') {
+          await i18n.changeLanguage(params.lang);
+        }
+      },
+      component: () => <ChatWorkspace user={testUser} />,
+    });
+    const testRouter = createRouter({
+      routeTree: rootRoute.addChildren([langRoute]),
+      history: createMemoryHistory({ initialEntries: ['/en'] }),
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={testRouter} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Customer account menu' }));
+    await user.hover(await screen.findByRole('menuitem', { name: 'Language' }));
+    const ukMenuItem = await screen.findByRole('menuitem', { name: 'Українська' });
+    ukMenuItem.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText(uk.chat.welcome.heading)).toBeVisible();
+    expect(screen.getByText(uk.chat.header.title)).toBeVisible();
+    expect(screen.getByText(uk.chat.suggestions.plans.prompt)).toBeVisible();
+    expect(screen.getByText(uk.chat.sidebar.newConversation)).toBeVisible();
+    expect(screen.getByPlaceholderText(uk.chat.composer.placeholder)).toBeVisible();
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('uk');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/uk');
+    });
+
+    await user.click(screen.getByRole('button', { name: uk.chat.accountFooter.menuAriaLabel }));
+    await user.hover(await screen.findByRole('menuitem', { name: uk.common.language }));
+    const enMenuItem = await screen.findByRole('menuitem', { name: 'English' });
+    enMenuItem.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/en');
+    });
   });
 });

@@ -2,6 +2,7 @@ import { KNOWLEDGE_BASE_VALIDATION_LIMITS } from '@semcache/shared-dtos';
 import { KnowledgeDocumentFormat, QueryCategory } from '@semcache/shared-types';
 import { Loader2, UploadCloud } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   type ParsedUploadFile,
@@ -41,10 +42,12 @@ function UploadChunkingSettings({
   chunkOverlap: number;
   onChunkOverlapChange: (value: number) => void;
 }) {
+  const { t } = useTranslation();
+
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1.5">
-        <Label htmlFor="kb-upload-category">Domain Category</Label>
+        <Label htmlFor="kb-upload-category">{t('knowledgeBase.upload.domainCategory')}</Label>
         <QueryCategorySelect
           id="kb-upload-category"
           value={category}
@@ -52,7 +55,7 @@ function UploadChunkingSettings({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="kb-chunk-size">Chunk Size (chars)</Label>
+        <Label htmlFor="kb-chunk-size">{t('knowledgeBase.upload.chunkSize')}</Label>
         <Input
           id="kb-chunk-size"
           type="number"
@@ -63,7 +66,7 @@ function UploadChunkingSettings({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="kb-chunk-overlap">Chunk Overlap (chars)</Label>
+        <Label htmlFor="kb-chunk-overlap">{t('knowledgeBase.upload.chunkOverlap')}</Label>
         <Input
           id="kb-chunk-overlap"
           type="number"
@@ -92,6 +95,7 @@ export function KnowledgeBaseUploadDialog({
   pendingFiles,
   onPendingFilesConsumed,
 }: KnowledgeBaseUploadDialogProps) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<UploadMode>('files');
   const [queuedFiles, setQueuedFiles] = useState<ParsedUploadFile[]>([]);
   const [category, setCategory] = useState<QueryCategory>(QueryCategory.GENERAL);
@@ -119,24 +123,27 @@ export function KnowledgeBaseUploadDialog({
     setProgress(null);
   };
 
-  const enqueueFiles = useCallback(async (files: File[]) => {
-    if (files.length === 0) {
-      return;
-    }
+  const enqueueFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) {
+        return;
+      }
 
-    try {
-      const parsed = await Promise.all(files.map((file) => readUploadedFile(file)));
-      const nonEmpty = parsed.filter((item) => item.content.trim().length > 0);
-      if (nonEmpty.length < parsed.length) {
-        toast.error('Some selected files were empty and skipped.');
+      try {
+        const parsed = await Promise.all(files.map((file) => readUploadedFile(file)));
+        const nonEmpty = parsed.filter((item) => item.content.trim().length > 0);
+        if (nonEmpty.length < parsed.length) {
+          toast.error(t('knowledgeBase.upload.emptyFilesSkippedToast'));
+        }
+        if (nonEmpty.length > 0) {
+          setQueuedFiles((prev) => [...prev, ...nonEmpty]);
+        }
+      } catch {
+        toast.error(t('knowledgeBase.upload.readFilesErrorToast'));
       }
-      if (nonEmpty.length > 0) {
-        setQueuedFiles((prev) => [...prev, ...nonEmpty]);
-      }
-    } catch {
-      toast.error('Failed to read one or more selected files.');
-    }
-  }, []);
+    },
+    [t],
+  );
 
   useEffect(() => {
     if (open && pendingFiles && pendingFiles.length > 0) {
@@ -184,9 +191,10 @@ export function KnowledgeBaseUploadDialog({
       category,
       chunkSize,
       chunkOverlap,
+      t,
     });
     if (error || !payloads) {
-      toast.error(error ?? 'Invalid upload input.');
+      toast.error(error ?? t('knowledgeBase.upload.invalidInputToast'));
       return;
     }
 
@@ -200,24 +208,31 @@ export function KnowledgeBaseUploadDialog({
       const failedCount = uploaded.filter((doc) => doc.status === 'failed').length;
       if (failedCount > 0) {
         toast.warning(
-          `Uploaded ${uploaded.length} document(s), ${failedCount} failed processing. You can retry failed documents from the list.`,
+          t('knowledgeBase.upload.uploadedPartialToast', {
+            total: uploaded.length,
+            failed: failedCount,
+          }),
         );
       } else {
-        toast.success(`Successfully uploaded and indexed ${uploaded.length} document(s).`);
+        toast.success(
+          t('knowledgeBase.upload.uploadedSuccessToast', { count: uploaded.length }),
+        );
       }
 
       resetForm();
       onOpenChange(false);
     } catch (err) {
-      toast.error(getAuthServerError(err as Error, 'Failed to upload knowledge documents.'));
+      toast.error(getAuthServerError(err as Error, t('knowledgeBase.upload.uploadErrorToast')));
       setProgress(null);
     }
   };
 
   const submitLabel =
     mode === 'files'
-      ? `Upload ${queuedFiles.length || ''} Document${queuedFiles.length === 1 ? '' : 's'}`
-      : 'Upload Document';
+      ? queuedFiles.length === 0
+        ? t('knowledgeBase.upload.uploadFilesEmpty')
+        : t('knowledgeBase.upload.uploadFiles', { count: queuedFiles.length })
+      : t('knowledgeBase.upload.uploadManualButton');
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
@@ -225,12 +240,9 @@ export function KnowledgeBaseUploadDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UploadCloud className="size-5 text-primary" />
-            Upload Knowledge Documents
+            {t('knowledgeBase.upload.title')}
           </DialogTitle>
-          <DialogDescription>
-            Add one or multiple company documents to extract, chunk, and index for the AI Support
-            Service.
-          </DialogDescription>
+          <DialogDescription>{t('knowledgeBase.upload.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="flex gap-2 border-b pb-3">
@@ -240,7 +252,7 @@ export function KnowledgeBaseUploadDialog({
             size="sm"
             onClick={() => setMode('files')}
           >
-            Upload Files
+            {t('knowledgeBase.upload.tabFiles')}
           </Button>
           <Button
             type="button"
@@ -248,7 +260,7 @@ export function KnowledgeBaseUploadDialog({
             size="sm"
             onClick={() => setMode('manual')}
           >
-            Paste / Write Content
+            {t('knowledgeBase.upload.tabManual')}
           </Button>
         </div>
 
@@ -297,8 +309,10 @@ export function KnowledgeBaseUploadDialog({
             >
               <Loader2 className="size-4 animate-spin" />
               <span>
-                Uploading and indexing document {Math.min(progress.completed + 1, progress.total)}{' '}
-                of {progress.total}...
+                {t('knowledgeBase.upload.uploadingProgress', {
+                  current: Math.min(progress.completed + 1, progress.total),
+                  total: progress.total,
+                })}
               </span>
             </div>
           ) : null}
@@ -310,13 +324,13 @@ export function KnowledgeBaseUploadDialog({
               onClick={() => onOpenChange(false)}
               disabled={uploadMutation.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={uploadMutation.isPending}>
               {uploadMutation.isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  Uploading...
+                  {t('knowledgeBase.upload.uploading')}
                 </>
               ) : (
                 submitLabel

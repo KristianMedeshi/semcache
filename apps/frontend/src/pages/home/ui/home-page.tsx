@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useCurrentUserQuery } from '@/features/auth/model/use-auth';
-import { TELECOM_SUGGESTIONS } from '@/features/chat/model/telecom-suggestions';
+import { getTelecomSuggestions } from '@/features/chat/model/telecom-suggestions';
 import { ChatWorkspace } from '@/features/chat/ui/chat-workspace';
+import { resolveLanguage } from '@/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
@@ -11,13 +13,16 @@ import { AppHeader } from '@/widgets/app-header/ui/app-header';
 
 export function HomePage() {
   const { data: user, isPending } = useCurrentUserQuery();
+  const { t, i18n } = useTranslation();
+  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const suggestions = getTelecomSuggestions(t);
 
   if (isPending) {
     return (
       <SessionLoadingScreen
-        subtitle="Telecom Customer Support"
-        title="SemCache Telecom Support"
-        description="Connecting to your support workspace..."
+        subtitle={t('common.telecomCustomerSupport')}
+        title={t('home.loadingTitle')}
+        description={t('home.loadingDescription')}
       />
     );
   }
@@ -30,14 +35,18 @@ export function HomePage() {
     <div className="flex min-h-screen flex-col justify-between bg-background">
       <AppHeader containerClassName="mx-auto max-w-6xl px-4 sm:px-6">
         <AppHeader.Left>
-          <AppHeader.Brand subtitle="Telecom Customer Support" />
+          <AppHeader.Brand subtitle={t('common.telecomCustomerSupport')} />
         </AppHeader.Left>
         <AppHeader.Right>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/sign-in">Sign in</Link>
+            <Link to="/$lang/sign-in" params={{ lang }}>
+              {t('common.signIn')}
+            </Link>
           </Button>
           <Button asChild size="sm">
-            <Link to="/sign-up">Sign up</Link>
+            <Link to="/$lang/sign-up" params={{ lang }}>
+              {t('common.signUp')}
+            </Link>
           </Button>
         </AppHeader.Right>
       </AppHeader>
@@ -46,30 +55,29 @@ export function HomePage() {
         <div className="mx-auto max-w-2xl text-center">
           <Badge variant="teal" className="mb-4">
             <span className="size-1.5 rounded-full bg-cyan-500" />
-            24/7 Telecom Assistant Online
+            {t('home.badge')}
           </Badge>
 
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Instant support for your mobile services
+            {t('home.heading')}
           </h1>
 
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-            Get clear answers about mobile plans, data usage, billing, international roaming, eSIM
-            activation, and network troubleshooting anytime.
+            {t('home.subheading')}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button asChild size="lg" className="rounded-xl">
-              <Link to="/sign-in">
+              <Link to="/$lang/sign-in" params={{ lang }}>
                 <LogIn className="size-4" />
-                Sign in to Support Chat
+                {t('home.signInCta')}
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="rounded-xl">
-              <Link to="/sign-up">
+              <Link to="/$lang/sign-up" params={{ lang }}>
                 <UserPlus className="size-4" />
-                Create account
+                {t('home.createAccountCta')}
               </Link>
             </Button>
           </div>
@@ -77,13 +85,13 @@ export function HomePage() {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-cyan-600 dark:text-cyan-400" />
-              Encrypted subscriber session
+              {t('home.encryptedSession')}
             </span>
           </div>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {TELECOM_SUGGESTIONS.map((item) => {
+          {suggestions.map((item) => {
             const Icon = item.icon;
             return (
               <Card key={item.id} className="gap-3 p-4 shadow-xs transition-shadow hover:shadow-sm">
@@ -106,7 +114,7 @@ export function HomePage() {
       </main>
 
       <footer className="border-t bg-card py-4 text-center text-xs text-muted-foreground">
-        SemCache Telecom Customer Support Platform
+        {t('home.footer')}
       </footer>
     </div>
   );
