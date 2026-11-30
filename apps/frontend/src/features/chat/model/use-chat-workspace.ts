@@ -37,7 +37,6 @@ export function useChatWorkspace(routeDialogId?: string) {
   const hasRouter = Boolean(router && typeof router.navigate === 'function');
   const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [selectedDialogId, setSelectedDialogId] = useState<string | null>(null);
-  const [isNewChatPending, setIsNewChatPending] = useState(false);
   const [draft, setDraft] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
@@ -68,9 +67,7 @@ export function useChatWorkspace(routeDialogId?: string) {
     ? isRouteDialogOwned
       ? routeDialogId
       : null
-    : isNewChatPending
-      ? null
-      : (selectedDialogId ?? dialogs[0]?.id ?? null);
+    : selectedDialogId;
 
   const navigateToDialog = useCallback(
     (dialogId: string | null, options?: { replace?: boolean }) => {
@@ -137,7 +134,10 @@ export function useChatWorkspace(routeDialogId?: string) {
 
     if (deletingDialogIdsRef.current.has(routeDialogId)) {
       notifiedUnauthorizedDialogIdRef.current = routeDialogId;
-    } else if (notifiedUnauthorizedDialogIdRef.current !== routeDialogId) {
+      return;
+    }
+
+    if (notifiedUnauthorizedDialogIdRef.current !== routeDialogId) {
       notifiedUnauthorizedDialogIdRef.current = routeDialogId;
       toast.error(t('chat.toasts.dialogAccessDenied'));
     }
@@ -158,7 +158,10 @@ export function useChatWorkspace(routeDialogId?: string) {
 
     if (deletingDialogIdsRef.current.has(activeDialogId)) {
       notifiedUnauthorizedDialogIdRef.current = activeDialogId;
-    } else if (notifiedUnauthorizedDialogIdRef.current !== activeDialogId) {
+      return;
+    }
+
+    if (notifiedUnauthorizedDialogIdRef.current !== activeDialogId) {
       notifiedUnauthorizedDialogIdRef.current = activeDialogId;
       toast.error(t('chat.toasts.dialogAccessDenied'));
     }
@@ -176,31 +179,10 @@ export function useChatWorkspace(routeDialogId?: string) {
   ]);
 
   useEffect(() => {
-    if (
-      !hasRouter ||
-      !router ||
-      routeDialogId ||
-      isNewChatPending ||
-      !dialogsQuery.isSuccess ||
-      !activeDialogId
-    ) {
-      return;
+    if (hasRouter) {
+      setSelectedDialogId(routeDialogId ?? null);
     }
-
-    const currentPath = router.state.location.pathname;
-    if (currentPath === `/${lang}` || currentPath === `/${lang}/`) {
-      navigateToDialog(activeDialogId, { replace: true });
-    }
-  }, [
-    hasRouter,
-    router,
-    routeDialogId,
-    isNewChatPending,
-    dialogsQuery.isSuccess,
-    activeDialogId,
-    lang,
-    navigateToDialog,
-  ]);
+  }, [hasRouter, routeDialogId]);
 
   useEffect(() => {
     if (activeDialogId && activeGraphNodes.length > 0) {
@@ -216,18 +198,14 @@ export function useChatWorkspace(routeDialogId?: string) {
   }, [activeGraphNodes.length, lastMessageContent, isStreaming]);
 
   const handleSelectDialog = (dialogId: string) => {
-    setIsNewChatPending(false);
     setSelectedDialogId(dialogId);
     navigateToDialog(dialogId);
   };
 
-  const handleNewConversation = () =>
-    runWithErrorToast(async () => {
-      const created = await createDialogMutation.mutateAsync({});
-      setIsNewChatPending(false);
-      setSelectedDialogId(created.id);
-      navigateToDialog(created.id);
-    }, t('chat.toasts.newConversationError'));
+  const handleNewConversation = () => {
+    setSelectedDialogId(null);
+    navigateToDialog(null);
+  };
 
   const handleRenameDialog = (dialogId: string, title: string) =>
     runWithErrorToast(async () => {
@@ -275,7 +253,6 @@ export function useChatWorkspace(routeDialogId?: string) {
         throw error;
       }
 
-      setIsNewChatPending(false);
       setSelectedDialogId(null);
       setSelectedBranchesByDialog({});
       setLastMessagesByDialog({});
@@ -323,9 +300,8 @@ export function useChatWorkspace(routeDialogId?: string) {
         const created = await createDialogMutation.mutateAsync({});
         targetDialogId = created.id;
         parentMessageId = null;
-        setIsNewChatPending(false);
         setSelectedDialogId(created.id);
-        navigateToDialog(created.id, { replace: true });
+        navigateToDialog(created.id);
       }
 
       setDraft('');

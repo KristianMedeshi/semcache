@@ -44,11 +44,11 @@ const testUser: UserResponseDto = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-function renderChatWorkspace() {
+function renderChatWorkspace(routeDialogId?: string) {
   const client = createAppQueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <ChatWorkspace user={testUser} />
+      <ChatWorkspace user={testUser} routeDialogId={routeDialogId} />
     </QueryClientProvider>,
   );
 }
@@ -194,8 +194,9 @@ describe('ChatWorkspace', () => {
       },
     });
 
-    renderChatWorkspace();
+    renderChatWorkspace(existingDialog.id);
 
+    expect(await screen.findByText('Roaming Inquiry')).toBeVisible();
     const input = await screen.findByLabelText('Message input');
     await user.type(input, 'Line 1{Shift>}{Enter}{/Shift}Line 2{Enter}');
 
@@ -376,7 +377,7 @@ describe('ChatWorkspace', () => {
       },
     );
 
-    renderChatWorkspace();
+    renderChatWorkspace(dialog.id);
 
     expect(await screen.findByText('Tell me about 5G plans')).toBeVisible();
     expect(
@@ -518,7 +519,89 @@ describe('ChatWorkspace', () => {
     return { ...view, testRouter };
   }
 
-  it('updates URL with dialog UUID on select/create, preserves dialog on reload and language switch, and handles deletion', async () => {
+  it('shows suggestions page by default at /$lang even with existing dialogs, and creates a dialog with UUID in URL on first message', async () => {
+    const user = userEvent.setup();
+    const existingDialog: DialogResponseDto = {
+      id: '22222222-2222-4222-8222-222222222222',
+      userId: testUser.id,
+      title: 'Previous Dialog',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const createdDialog: DialogResponseDto = {
+      id: '66666666-6666-4666-8666-666666666666',
+      userId: testUser.id,
+      title: 'New Conversation',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const userMsg: DialogMessageResponseDto = {
+      id: 'm-first-1',
+      dialogId: createdDialog.id,
+      parentMessageId: null,
+      role: ChatMessageRole.USER,
+      content: 'What mobile plans, offers and discounts are available?',
+      model: null,
+      latencyMs: null,
+      usage: null,
+      createdAt: '2026-01-01T00:00:01.000Z',
+    };
+    const assistantMsg: DialogMessageResponseDto = {
+      id: 'm-first-2',
+      dialogId: createdDialog.id,
+      parentMessageId: userMsg.id,
+      role: ChatMessageRole.ASSISTANT,
+      content: 'Here are our current mobile plans.',
+      model: 'openrouter/free',
+      latencyMs: 90,
+      usage: null,
+      createdAt: '2026-01-01T00:00:02.000Z',
+    };
+
+    vi.mocked(chatClient.listDialogs).mockResolvedValueOnce([existingDialog]);
+    vi.mocked(chatClient.createDialog).mockResolvedValueOnce(createdDialog);
+    vi.mocked(chatClient.getDialogMessages).mockResolvedValue([]);
+    vi.mocked(chatClient.streamDialogMessage).mockImplementationOnce(
+      async (_dialogId, _dto, callbacks) => {
+        callbacks?.onUserMessage?.(userMsg);
+        callbacks?.onDelta?.(assistantMsg.content, assistantMsg.content);
+        const turn = {
+          dialog: { ...createdDialog, title: userMsg.content },
+          userMessage: userMsg,
+          assistantMessage: assistantMsg,
+        };
+        callbacks?.onDone?.(turn);
+        return turn;
+      },
+    );
+
+    const { testRouter } = renderWithDialogRouter('/en');
+
+    // Shows suggestions page by default and stays on /en without redirecting to existingDialog
+    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Previous Dialog')).toBeVisible();
+    expect(testRouter.state.location.pathname).toBe('/en');
+    expect(chatClient.createDialog).not.toHaveBeenCalled();
+
+    // Clicking a suggestion creates the dialog, appends its ID to the URL, and streams the message
+    await user.click(
+      screen.getByRole('button', {
+        name: /what mobile plans, offers and discounts are available\?/i,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(chatClient.createDialog).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe(`/en/${createdDialog.id}`);
+    });
+    expect(
+      (await screen.findAllByText('Here are our current mobile plans.')).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('redirects to suggestions page without creating a dialog on New Conversation, creates dialog on first message, and handles language switch & deletion', async () => {
     const user = userEvent.setup();
     const dialog1: DialogResponseDto = {
       id: '22222222-2222-4222-8222-222222222222',
@@ -541,6 +624,28 @@ describe('ChatWorkspace', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
+    const firstUserMsg: DialogMessageResponseDto = {
+      id: 'm-new-1',
+      dialogId: createdDialog.id,
+      parentMessageId: null,
+      role: ChatMessageRole.USER,
+      content: 'Hello support',
+      model: null,
+      latencyMs: null,
+      usage: null,
+      createdAt: '2026-01-01T00:00:01.000Z',
+    };
+    const firstAssistantMsg: DialogMessageResponseDto = {
+      id: 'm-new-2',
+      dialogId: createdDialog.id,
+      parentMessageId: firstUserMsg.id,
+      role: ChatMessageRole.ASSISTANT,
+      content: 'How can I help?',
+      model: 'openrouter/free',
+      latencyMs: 80,
+      usage: null,
+      createdAt: '2026-01-01T00:00:02.000Z',
+    };
 
     vi.mocked(chatClient.listDialogs).mockResolvedValue([dialog1, dialog2]);
     vi.mocked(chatClient.getDialogMessages).mockImplementation(async (dialogId) => {
@@ -562,6 +667,19 @@ describe('ChatWorkspace', () => {
       return [];
     });
     vi.mocked(chatClient.createDialog).mockResolvedValueOnce(createdDialog);
+    vi.mocked(chatClient.streamDialogMessage).mockImplementationOnce(
+      async (_dialogId, _dto, callbacks) => {
+        callbacks?.onUserMessage?.(firstUserMsg);
+        callbacks?.onDelta?.(firstAssistantMsg.content, firstAssistantMsg.content);
+        const turn = {
+          dialog: createdDialog,
+          userMessage: firstUserMsg,
+          assistantMessage: firstAssistantMsg,
+        };
+        callbacks?.onDone?.(turn);
+        return turn;
+      },
+    );
     vi.mocked(chatClient.deleteDialog).mockResolvedValueOnce({
       id: createdDialog.id,
       deleted: true,
@@ -592,11 +710,25 @@ describe('ChatWorkspace', () => {
       expect(testRouter.state.location.pathname).toBe(`/uk/${dialog1.id}`);
     });
 
-    // Creating a new conversation updates the URL to /uk/<created-uuid>
+    // Clicking New Conversation redirects to /uk with suggestions and does NOT create a dialog
     await user.click(screen.getByRole('button', { name: uk.chat.sidebar.newConversation }));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/uk');
+    });
+    expect(chatClient.createDialog).not.toHaveBeenCalled();
+    expect(await screen.findByText(uk.chat.welcome.heading)).toBeVisible();
+
+    // Sending the first message creates a dialog and appends its UUID to /uk/<created-uuid>
+    const input = screen.getByLabelText(uk.chat.composer.messageInputAriaLabel);
+    await user.type(input, 'Hello support{Enter}');
+
+    await waitFor(() => {
+      expect(chatClient.createDialog).toHaveBeenCalledTimes(1);
+    });
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe(`/uk/${createdDialog.id}`);
     });
+    expect((await screen.findAllByText('How can I help?')).length).toBeGreaterThanOrEqual(1);
 
     // Deleting the active conversation updates the URL to /uk/<dialog1-uuid> without false access-denied toast
     await user.click(
@@ -634,8 +766,9 @@ describe('ChatWorkspace', () => {
       );
     });
     await waitFor(() => {
-      expect(testRouter.state.location.pathname).toBe(`/en/${ownedDialog.id}`);
+      expect(testRouter.state.location.pathname).toBe('/en');
     });
+    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
     expect(chatClient.getDialogMessages).not.toHaveBeenCalledWith(foreignDialogId);
     toastErrorSpy.mockRestore();
   });

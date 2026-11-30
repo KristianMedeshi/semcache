@@ -48,7 +48,13 @@ export function useCreateDialogMutation() {
 
   return useMutation({
     mutationFn: (dto: CreateDialogRequestDto = {}) => createDialog(dto),
-    onSuccess: (created) => upsertDialogInListCache(client, created),
+    onSuccess: (created) => {
+      upsertDialogInListCache(client, created);
+      client.setQueryData<DialogMessageResponseDto[]>(
+        queryKeys.dialogs.messages(created.id),
+        (prev) => prev ?? [],
+      );
+    },
   });
 }
 
