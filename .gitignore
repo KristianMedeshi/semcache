@@ -41,3 +41,7 @@ Thumbs.db
 
 # Docker volumes / local data
 postgres_data/
+
+# Load test generated summaries
+tests/load/results/*.json
+tests/load/results/*.csv

@@ -23,7 +23,13 @@
     "infra:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d postgres prometheus grafana",
     "infra:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
     "stack:up": "PROMETHEUS_CONFIG_FILE=../monitoring/prometheus/prometheus.docker.yml docker compose -f infrastructure/docker/docker-compose.yml up -d --build",
-    "stack:down": "docker compose -f infrastructure/docker/docker-compose.yml down"
+    "stack:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
+    "loadtest:dataset": "node tests/load/scripts/generate-dataset.ts",
+    "loadtest:up": "docker compose -f docker-compose.loadtest.yml up -d --build",
+    "loadtest:down": "docker compose -f docker-compose.loadtest.yml down -v",
+    "loadtest:bootstrap": "node tests/load/scripts/bootstrap.mjs",
+    "loadtest:clear-cache": "node tests/load/scripts/clear-cache.mjs",
+    "loadtest:mode": "node tests/load/scripts/set-cache-mode.mjs"
   },
   "engines": {
     "node": ">=20.0.0",

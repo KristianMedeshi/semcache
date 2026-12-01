@@ -95,11 +95,12 @@ semcache/
 
 Each application in `apps/` has its own local `.env` file (see `apps/*/.env.example`) and never reads the root directory. Docker Compose PostgreSQL configuration lives in `infrastructure/docker/.env`.
 
-To keep shared microservice variables (such as `INTERNAL_SERVICE_SECRET`, `DATABASE_URL`, and TCP service hosts/ports) in sync without duplicating them across every service, put them in `packages/shared-config/.env.backend`. Each backend app loads its local `.env` first and falls back to `packages/shared-config/.env.backend`:
+To keep shared microservice variables (such as `INTERNAL_SERVICE_SECRET`, `DATABASE_URL`, and TCP service hosts/ports) in sync without duplicating them across every service, put them in `packages/shared-config/.env.backend`. Each backend app loads its local `.env` first and falls back to `packages/shared-config/.env.backend` (while `NODE_ENV=test` exclusively loads `.env.test` and `packages/shared-config/.env.backend.test`):
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env
 cp packages/shared-config/.env.backend.example packages/shared-config/.env.backend
+cp packages/shared-config/.env.backend.test.example packages/shared-config/.env.backend.test
 for app in apps/*; do cp "$app/.env.example" "$app/.env"; done
 ```
 
@@ -155,7 +156,7 @@ Set `OPENROUTER_API_KEY` in `apps/llm-service/.env` (copied from `apps/llm-servi
 - Authentication, CSRF protection, rate limiting, RBAC policies, API Gateway identity headers, and React integration: [docs/authentication-and-authorization.md](./docs/authentication-and-authorization.md)
 - OpenRouter chat integration (`@nestjs/ai`), LangGraph dialog orchestration (`@langchain/langgraph`), and free-model enforcement: [docs/chat-and-llm-architecture.md](./docs/chat-and-llm-architecture.md)
 - Semantic cache (`pgvector`, HNSW, caching regimes, adaptive threshold, operator API, & KB invalidation): [docs/semantic-cache-architecture.md](./docs/semantic-cache-architecture.md)
-- Benchmark dataset (2,000 labeled UK/EN telecom requests, KB invalidation scenarios) and the k6 load test comparing `no-cache` / `fixed` / `adaptive`: [tests/load/README.md](./tests/load/README.md)
+- Isolated load-testing suite (`docker-compose.loadtest.yml`, 2,000 labeled English telecom queries, Prometheus + Grafana provisioning, and k6 scripts comparing `none` / `fixed` / `adaptive`): [tests/load/README.md](./tests/load/README.md)
 - Interactive API documentation (Swagger UI & OpenAPI 3.0 JSON, served by `api-gateway`): `http://localhost:3000/docs` and `http://localhost:3000/docs-json`
 
 ---

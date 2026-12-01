@@ -9,3 +9,5 @@ pnpm-lock.yaml
 *.min.js
 *.min.css
 datasets/labeled/
+tests/load/data/dataset_2000.jsonl
+tests/load/results/
