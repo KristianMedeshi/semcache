@@ -15,8 +15,8 @@ import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import { LLM_PG_POOL } from '../db/database.module';
 import { LlmConfigRepository } from '../providers/llm-config.repository';
 import { LlmModule } from './llm.module';
-import { LM_STUDIO_PROVIDER, LlmService, OPENROUTER_PROVIDER } from './llm.service';
-import type { LlmProviderClientFactory } from './provider-client.factory';
+import { LM_STUDIO_PROVIDER, LlmService } from './llm.service';
+import { LlmProviderClientFactory } from './provider-client.factory';
 
 describe('LlmService', () => {
   const originalEnv = { ...process.env };
@@ -29,8 +29,9 @@ describe('LlmService', () => {
     fake?: FakeModel,
   ): Promise<{ service: LlmService; moduleRef: TestingModule }> {
     process.env.NODE_ENV = 'test';
-    delete process.env.OPENROUTER_API_KEY;
-    process.env.OPENROUTER_DEFAULT_MODEL ??= 'openrouter/free';
+    delete process.env.BOOTSTRAP_LLM_API_KEY;
+    process.env.BOOTSTRAP_LLM_PROVIDER = 'openrouter';
+    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
 
     const builder = Test.createTestingModule({
       imports: [
@@ -47,7 +48,7 @@ describe('LlmService', () => {
   }
 
   it('generates completion using default free model and FakeModel override', async () => {
-    process.env.OPENROUTER_DEFAULT_MODEL = 'openrouter/free';
+    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
 
     const fake = new FakeModel([
       {
@@ -76,7 +77,7 @@ describe('LlmService', () => {
   });
 
   it('extracts system messages into instructions instead of passing them in messages', async () => {
-    process.env.OPENROUTER_DEFAULT_MODEL = 'openrouter/free';
+    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
 
     const fake = new FakeModel(['Here is how to reset your password.']);
     const { service, moduleRef } = await createLlmTestService(fake);
@@ -118,16 +119,9 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  it('rejects non-free OPENROUTER_DEFAULT_MODEL at startup', () => {
-    process.env.OPENROUTER_DEFAULT_MODEL = 'anthropic/claude-3.5-sonnet';
-    expect(() => createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false })).toThrow(
-      /Only free OpenRouter models/,
-    );
-  });
-
-  it('throws ServiceUnavailableException outside test mode when OPENROUTER_API_KEY is missing', async () => {
+  it('throws ServiceUnavailableException outside test mode when DB has no providers and BOOTSTRAP_LLM_API_KEY is missing', async () => {
     process.env.NODE_ENV = 'development';
-    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.BOOTSTRAP_LLM_API_KEY;
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -136,13 +130,7 @@ describe('LlmService', () => {
           models: { default: new FakeModel(['unused']) },
         }),
       ],
-      providers: [
-        {
-          provide: OPENROUTER_PROVIDER,
-          useValue: { chatModel: jest.fn() },
-        },
-        LlmService,
-      ],
+      providers: [LlmProviderClientFactory, LlmService],
     }).compile();
 
     const service = moduleRef.get(LlmService);
@@ -153,6 +141,50 @@ describe('LlmService', () => {
     ).rejects.toThrow(ServiceUnavailableException);
 
     await moduleRef.close();
+  });
+
+  it('uses bootstrap config directly when DB has no providers', async () => {
+    process.env.NODE_ENV = 'development';
+    process.env.BOOTSTRAP_LLM_PROVIDER = 'gemini';
+    process.env.BOOTSTRAP_LLM_MODEL = 'gemini-2.5-flash';
+    process.env.BOOTSTRAP_LLM_API_KEY = 'AIzaSyBootstrapKey';
+
+    const repo = new InMemoryLlmConfigRepository();
+    const crypto = new ApiKeyCryptoService({ get: () => '' } as never);
+    const bootstrapFake = new FakeModel(['unused-bootstrap']);
+    const createLanguageModel = jest.fn().mockReturnValue(bootstrapFake);
+    const generateTextMock = jest.fn().mockResolvedValue({
+      text: 'Bootstrap Gemini response',
+      finishReason: 'stop',
+      steps: [],
+      usage: { inputTokens: 6, outputTokens: 3, totalTokens: 9 },
+      toolCalls: [],
+      toolResults: [],
+      responseMessages: [],
+      model: { provider: 'google.generative-ai', modelId: 'gemini-2.5-flash' },
+    });
+
+    const service = new LlmService(
+      { generateText: generateTextMock } as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
+      null,
+      repo as never,
+      crypto,
+      { createLanguageModel } as unknown as LlmProviderClientFactory,
+    );
+
+    const result = await service.generateChatCompletion({
+      messages: [{ role: ChatMessageRole.USER, content: 'Hello' }],
+    });
+
+    expect(createLanguageModel).toHaveBeenCalledWith({
+      type: LlmProviderType.GEMINI,
+      apiKey: 'AIzaSyBootstrapKey',
+      baseUrl: null,
+      modelId: 'gemini-2.5-flash',
+    });
+    expect(result.content).toBe('Bootstrap Gemini response');
+    expect(result.model).toBe('gemini-2.5-flash');
   });
 
   it('wraps upstream provider errors into BadGatewayException', async () => {
@@ -170,10 +202,11 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  it('passes selected custom free model directly without falling back to openrouter/free', async () => {
+  it('passes selected custom free model directly via bootstrap config without falling back to openrouter/free', async () => {
     process.env.NODE_ENV = 'test';
-    process.env.OPENROUTER_API_KEY = 'sk-or-test-key';
-    process.env.OPENROUTER_DEFAULT_MODEL = 'openrouter/free';
+    process.env.BOOTSTRAP_LLM_PROVIDER = 'openrouter';
+    process.env.BOOTSTRAP_LLM_API_KEY = 'sk-or-test-key';
+    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
 
     const fakeCustomModel = new FakeModel(['unused']);
     const generateTextMock = jest.fn().mockResolvedValue({
@@ -204,8 +237,8 @@ describe('LlmService', () => {
           useValue: { generateText: generateTextMock },
         },
         {
-          provide: OPENROUTER_PROVIDER,
-          useValue: { chatModel: jest.fn().mockReturnValue(fakeCustomModel) },
+          provide: LlmProviderClientFactory,
+          useValue: { createLanguageModel: jest.fn().mockReturnValue(fakeCustomModel) },
         },
         LlmService,
       ],
@@ -219,33 +252,34 @@ describe('LlmService', () => {
 
     expect(generateTextMock).toHaveBeenCalledWith({
       model: fakeCustomModel,
+      timeout: 180_000,
       messages: [{ role: 'user', content: 'Hello' }],
     });
     expect(result.model).toBe('nvidia/nemotron-3-ultra-550b-a55b:free');
     await moduleRef.close();
   });
 
-  it('defaults requestTimeoutMs to 180000ms and allows OPENROUTER_TIMEOUT_MS override', () => {
-    delete process.env.OPENROUTER_TIMEOUT_MS;
+  it('defaults LLM_TIMEOUT_MS to 180000ms and allows override', () => {
+    delete process.env.LLM_TIMEOUT_MS;
     const defaultConfig = createValidatedConfigService(llmEnvSchema, {
       loadEnvFiles: false,
     });
-    expect(defaultConfig.getOrThrow('OPENROUTER_TIMEOUT_MS')).toBe(180_000);
+    expect(defaultConfig.getOrThrow('LLM_TIMEOUT_MS')).toBe(180_000);
 
-    process.env.OPENROUTER_TIMEOUT_MS = '240000';
+    process.env.LLM_TIMEOUT_MS = '240000';
     const overrideConfig = createValidatedConfigService(llmEnvSchema, {
       loadEnvFiles: false,
     });
-    expect(overrideConfig.getOrThrow('OPENROUTER_TIMEOUT_MS')).toBe(240_000);
+    expect(overrideConfig.getOrThrow('LLM_TIMEOUT_MS')).toBe(240_000);
 
-    process.env.OPENROUTER_TIMEOUT_MS = '0';
+    process.env.LLM_TIMEOUT_MS = '0';
     expect(() => createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false })).toThrow(
-      /OPENROUTER_TIMEOUT_MS must be a positive integer/,
+      /LLM_TIMEOUT_MS must be a positive integer/,
     );
   });
 
   it('streams delta chunks and a final done event via streamChatCompletion', async () => {
-    process.env.OPENROUTER_DEFAULT_MODEL = 'openrouter/free';
+    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
 
     const fake = new FakeModel([
       {
@@ -348,7 +382,6 @@ describe('LlmService', () => {
       imports: [SharedConfigModule.forRoot({ schema: llmEnvSchema, ignoreEnvFile: true })],
       providers: [
         { provide: AiService, useValue: { generateText: generateTextMock } },
-        { provide: OPENROUTER_PROVIDER, useValue: { chatModel: jest.fn() } },
         { provide: LM_STUDIO_PROVIDER, useValue: { chatModel: chatModelMock } },
         LlmService,
       ],
@@ -385,7 +418,7 @@ describe('LlmService', () => {
 
   it('routes explicit local model requests to LM Studio even when LLM_PROVIDER=openrouter', async () => {
     process.env.NODE_ENV = 'development';
-    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.BOOTSTRAP_LLM_API_KEY;
 
     const { result, chatModelMock } = await runLmStudioChatTest({
       providerEnv: 'openrouter',
@@ -477,7 +510,6 @@ describe('LlmService', () => {
     const service = new LlmService(
       { generateText: generateTextMock, streamText: streamTextMock } as unknown as AiService,
       createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
-      { chatModel: jest.fn() } as never,
       null,
       repo as never,
       crypto,

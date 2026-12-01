@@ -7,11 +7,12 @@ import {
   positiveInt,
   z,
 } from '@semcache/shared-config';
+import { LlmProviderType } from '@semcache/shared-types';
 import { parseEncryptionKey } from '../crypto/api-key-crypto.service';
 
 export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
-export const DEFAULT_OPENROUTER_TIMEOUT_MS = 180_000;
+export const DEFAULT_LLM_TIMEOUT_MS = 180_000;
 export const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_LM_STUDIO_BASE_URL = 'http://localhost:1234/v1';
@@ -52,13 +53,16 @@ export function normalizeLocalModelId(modelId: string): string {
   return trimmed;
 }
 
-export const freeOpenRouterModelEnvSchema = defaultString(DEFAULT_OPENROUTER_MODEL).refine(
-  isFreeOpenRouterModel,
-  {
-    message:
-      'Invalid OPENROUTER_DEFAULT_MODEL. Only free OpenRouter models ("openrouter/free" or "<provider>/<model>:free") are allowed.',
-  },
-);
+/**
+ * Resolves the effective bootstrap model ID for a given provider type.
+ */
+export function resolveBootstrapModel(provider: LlmProviderType, model?: string): string {
+  const trimmed = model?.trim();
+  if (trimmed && trimmed.length > 0) {
+    return trimmed;
+  }
+  return provider === LlmProviderType.GEMINI ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENROUTER_MODEL;
+}
 
 export const llmEnvSchema = baseEnvSchema
   .extend({
@@ -66,6 +70,19 @@ export const llmEnvSchema = baseEnvSchema
     LLM_SERVICE_PORT: positiveInt('LLM_SERVICE_PORT').optional(),
     DATABASE_URL: defaultString(''),
     ENCRYPTION_KEY: defaultString(''),
+    BOOTSTRAP_LLM_PROVIDER: z.preprocess(
+      (val) => {
+        const normalized = emptyToUndefined(val);
+        return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
+      },
+      z
+        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI])
+        .default(LlmProviderType.OPENROUTER),
+    ),
+    BOOTSTRAP_LLM_MODEL: optionalString(),
+    BOOTSTRAP_LLM_API_KEY: defaultString(''),
+    BOOTSTRAP_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
+    LLM_TIMEOUT_MS: positiveInt('LLM_TIMEOUT_MS').default(DEFAULT_LLM_TIMEOUT_MS),
     LLM_PROVIDER: z.preprocess(
       emptyToUndefined,
       z.enum(['openrouter', 'lmstudio']).default('openrouter'),
@@ -78,14 +95,6 @@ export const llmEnvSchema = baseEnvSchema
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-    ),
-    OPENROUTER_API_KEY: defaultString(''),
-    OPENROUTER_BASE_URL: defaultString(DEFAULT_OPENROUTER_BASE_URL).transform((val) =>
-      val.replace(/\/+$/, ''),
-    ),
-    OPENROUTER_DEFAULT_MODEL: freeOpenRouterModelEnvSchema,
-    OPENROUTER_TIMEOUT_MS: positiveInt('OPENROUTER_TIMEOUT_MS').default(
-      DEFAULT_OPENROUTER_TIMEOUT_MS,
     ),
     INTERNAL_SERVICE_SECRET: defaultString(''),
   })

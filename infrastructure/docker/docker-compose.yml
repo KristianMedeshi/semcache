@@ -66,9 +66,6 @@ services:
       BOOTSTRAP_LLM_API_KEY: ${BOOTSTRAP_LLM_API_KEY:-}
       INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
       LLM_PROVIDER: ${LLM_PROVIDER:-openrouter}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-replace_with_your_openrouter_api_key}
-      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
-      OPENROUTER_DEFAULT_MODEL: ${OPENROUTER_DEFAULT_MODEL:-openrouter/free}
       LM_STUDIO_BASE_URL: ${LM_STUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
       LM_STUDIO_DEFAULT_MODEL: ${LM_STUDIO_DEFAULT_MODEL:-support-llm}
       LLM_SERVICE_HOST: 0.0.0.0

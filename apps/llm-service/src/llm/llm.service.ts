@@ -23,22 +23,17 @@ import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmProviderRecord } from '../db/schema';
 import { LlmConfigRepository } from '../providers/llm-config.repository';
 import {
+  type PreparedChatCall,
   buildLlmCompletionResponse,
   extractPromptMessages,
   formatProviderErrorLog,
-  prepareLlmChatCall,
+  prepareBootstrapLlmCall,
+  prepareLocalLmStudioCall,
   sanitizeProviderErrorMessage,
 } from './llm-call-builder';
 import { LlmProviderClientFactory } from './provider-client.factory';
 
-export const OPENROUTER_PROVIDER = Symbol('OPENROUTER_PROVIDER');
 export const LM_STUDIO_PROVIDER = Symbol('LM_STUDIO_PROVIDER');
-
-interface ResolvedRuntimeCall {
-  targetModel: string;
-  callOptions: ReturnType<typeof prepareLlmChatCall>['callOptions'];
-  secrets: string[];
-}
 
 @Injectable()
 export class LlmService {
@@ -47,7 +42,6 @@ export class LlmService {
   constructor(
     private readonly aiService: AiService,
     private readonly config: ConfigService<LlmEnv, true>,
-    @Inject(OPENROUTER_PROVIDER) private readonly openRouterProvider: OpenAICompatibleProvider,
     @Optional()
     @Inject(LM_STUDIO_PROVIDER)
     private readonly lmStudioProvider?: OpenAICompatibleProvider | null,
@@ -126,7 +120,7 @@ export class LlmService {
     });
   }
 
-  private async resolveChatCall(dto: LlmChatCompletionRequestDto): Promise<ResolvedRuntimeCall> {
+  private async resolveChatCall(dto: LlmChatCompletionRequestDto): Promise<PreparedChatCall> {
     const providerEnv = this.config.get('LLM_PROVIDER') ?? 'openrouter';
     const lmStudioDefaultModel = this.config.get('LM_STUDIO_DEFAULT_MODEL') ?? 'support-llm';
     const allowedLocalModels = [
@@ -138,40 +132,21 @@ export class LlmService {
       providerEnv === 'lmstudio' ||
       (requestedModel !== undefined && isLocalLlmModel(requestedModel, allowedLocalModels));
 
-    if (
-      useLocalProvider ||
-      !this.llmConfigRepository ||
-      !this.apiKeyCryptoService ||
-      !this.providerClientFactory
-    ) {
-      const prepared = prepareLlmChatCall(
-        dto,
-        this.config,
-        this.openRouterProvider,
-        this.lmStudioProvider,
-      );
-      return { ...prepared, secrets: [] };
+    if (useLocalProvider) {
+      return prepareLocalLmStudioCall(dto, this.config, this.lmStudioProvider);
+    }
+
+    const clientFactory = this.providerClientFactory ?? new LlmProviderClientFactory();
+    if (!this.llmConfigRepository || !this.apiKeyCryptoService) {
+      return prepareBootstrapLlmCall(dto, this.config, clientFactory);
+    }
+
+    const snapshot = await this.llmConfigRepository.getRuntimeResolutionSnapshot();
+    if (!snapshot.hasAnyProvider) {
+      return prepareBootstrapLlmCall(dto, this.config, clientFactory);
     }
 
     const { instructions, messages } = extractPromptMessages(dto);
-    const snapshot = await this.llmConfigRepository.getRuntimeResolutionSnapshot();
-
-    if (!snapshot.hasAnyProvider) {
-      if (this.config.getOrThrow('NODE_ENV') === 'test') {
-        const prepared = prepareLlmChatCall(
-          dto,
-          this.config,
-          this.openRouterProvider,
-          this.lmStudioProvider,
-        );
-        return { ...prepared, secrets: [] };
-      }
-
-      throw new ServiceUnavailableException(
-        'No LLM provider configured in PostgreSQL. Seed an initial provider or configure one in the admin panel.',
-      );
-    }
-
     let primaryProvider: LlmProviderRecord | null = null;
     let targetModel = '';
     let attachFallback = false;
@@ -221,7 +196,7 @@ export class LlmService {
     const primaryApiKey = this.apiKeyCryptoService.decrypt(primaryProvider.encryptedApiKey);
     secrets.push(primaryApiKey);
 
-    const primaryLanguageModel = this.providerClientFactory.createLanguageModel({
+    const primaryLanguageModel = clientFactory.createLanguageModel({
       type: primaryProvider.type as LlmProviderType,
       apiKey: primaryApiKey,
       baseUrl: primaryProvider.baseUrl,
@@ -242,7 +217,7 @@ export class LlmService {
         snapshot.fallbackProvider.encryptedApiKey,
       );
       secrets.push(fallbackApiKey);
-      fallbackLanguageModel = this.providerClientFactory.createLanguageModel({
+      fallbackLanguageModel = clientFactory.createLanguageModel({
         type: snapshot.fallbackProvider.type as LlmProviderType,
         apiKey: fallbackApiKey,
         baseUrl: snapshot.fallbackProvider.baseUrl,
@@ -250,17 +225,19 @@ export class LlmService {
       });
     }
 
-    const callOptions: ReturnType<typeof prepareLlmChatCall>['callOptions'] = {
-      model: primaryLanguageModel,
-      ...(fallbackLanguageModel ? { fallback: fallbackLanguageModel } : {}),
-      timeout: primaryProvider.timeoutMs,
-      ...(instructions !== undefined ? { instructions } : {}),
-      messages,
-      ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
-      ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
+    return {
+      targetModel,
+      callOptions: {
+        model: primaryLanguageModel,
+        ...(fallbackLanguageModel ? { fallback: fallbackLanguageModel } : {}),
+        timeout: primaryProvider.timeoutMs,
+        ...(instructions !== undefined ? { instructions } : {}),
+        messages,
+        ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
+        ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
+      },
+      secrets,
     };
-
-    return { targetModel, callOptions, secrets };
   }
 
   private toProviderException(

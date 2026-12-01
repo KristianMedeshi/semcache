@@ -10,8 +10,8 @@ import { LlmProviderType } from '@semcache/shared-types';
 import { AppModule } from '../app.module';
 import {
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_LLM_TIMEOUT_MS,
   DEFAULT_OPENROUTER_MODEL,
-  DEFAULT_OPENROUTER_TIMEOUT_MS,
 } from '../config/llm.env';
 import { ApiKeyCryptoService, parseEncryptionKey } from '../crypto/api-key-crypto.service';
 import {
@@ -113,7 +113,7 @@ export async function seedInitialLlmProvider(
     type: input.provider,
     baseUrl: input.baseUrl,
     encryptedApiKey,
-    timeoutMs: DEFAULT_OPENROUTER_TIMEOUT_MS,
+    timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
     modelId: input.modelId,
     displayName: input.modelId,
   });

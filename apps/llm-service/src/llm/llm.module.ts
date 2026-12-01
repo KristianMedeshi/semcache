@@ -3,29 +3,19 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '@nestjs/ai';
 import { FakeModel } from '@nestjs/ai/testing';
 import { ConfigService } from '@semcache/shared-config';
-import { DEFAULT_LM_STUDIO_BASE_URL, type LlmEnv } from '../config/llm.env';
+import { DEFAULT_LM_STUDIO_BASE_URL, type LlmEnv, resolveBootstrapModel } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import { DatabaseModule } from '../db/database.module';
 import { LlmConfigRepository } from '../providers/llm-config.repository';
 import { LlmProvidersController } from '../providers/llm-providers.controller';
 import { LlmProvidersService } from '../providers/llm-providers.service';
 import { LlmController } from './llm.controller';
-import { LM_STUDIO_PROVIDER, LlmService, OPENROUTER_PROVIDER } from './llm.service';
+import { LM_STUDIO_PROVIDER, LlmService } from './llm.service';
 import { LlmPolicy } from './policies/llm.policy';
-import { LlmProviderClientFactory } from './provider-client.factory';
-
-export function createOpenRouterProvider(
-  config: ConfigService<LlmEnv, true>,
-): OpenAICompatibleProvider {
-  return createOpenAICompatible({
-    name: 'openrouter',
-    baseURL: config.getOrThrow('OPENROUTER_BASE_URL'),
-    apiKey: config.get('OPENROUTER_API_KEY') || 'unconfigured-api-key',
-    headers: {
-      'X-Title': 'SemCache',
-    },
-  });
-}
+import {
+  LlmProviderClientFactory,
+  createLanguageModelForProvider,
+} from './provider-client.factory';
 
 export function createLmStudioProvider(
   config: ConfigService<LlmEnv, true>,
@@ -57,30 +47,38 @@ export function createLmStudioProvider(
       inject: [ConfigService],
       useFactory: (config: ConfigService<LlmEnv, true>) => {
         const provider = config.get('LLM_PROVIDER') ?? 'openrouter';
-        const openRouterApiKey = config.get('OPENROUTER_API_KEY') ?? '';
-        const hasApiKey =
-          openRouterApiKey.length > 0 &&
-          openRouterApiKey !== 'replace_with_your_openrouter_api_key';
-        const defaultModelName = config.getOrThrow('OPENROUTER_DEFAULT_MODEL');
         const lmStudioDefaultModel = config.getOrThrow('LM_STUDIO_DEFAULT_MODEL');
         const lmStudioProvider = createLmStudioProvider(config);
+
+        const bootstrapProvider = config.getOrThrow('BOOTSTRAP_LLM_PROVIDER');
+        const bootstrapModel = resolveBootstrapModel(
+          bootstrapProvider,
+          config.get('BOOTSTRAP_LLM_MODEL'),
+        );
+        const bootstrapApiKey = (config.get('BOOTSTRAP_LLM_API_KEY') ?? '').trim();
+        const bootstrapBaseUrl = config.get('BOOTSTRAP_LLM_BASE_URL') ?? '';
 
         const defaultModel =
           provider === 'lmstudio' && lmStudioProvider
             ? lmStudioProvider.chatModel(lmStudioDefaultModel)
-            : config.getOrThrow('NODE_ENV') === 'test' && !hasApiKey
-              ? new FakeModel(() => 'Simulated free OpenRouter assistant response', {
-                  provider: 'openrouter',
-                  modelId: defaultModelName,
+            : config.getOrThrow('NODE_ENV') === 'test' && bootstrapApiKey.length === 0
+              ? new FakeModel(() => 'Simulated assistant response', {
+                  provider: bootstrapProvider,
+                  modelId: bootstrapModel,
                 })
-              : createOpenRouterProvider(config).chatModel(defaultModelName);
+              : createLanguageModelForProvider({
+                  type: bootstrapProvider,
+                  apiKey: bootstrapApiKey || 'unconfigured-api-key',
+                  baseUrl: bootstrapBaseUrl || null,
+                  modelId: bootstrapModel,
+                });
 
         return {
           models: {
             default: defaultModel,
           },
           defaults: {
-            timeout: config.getOrThrow('OPENROUTER_TIMEOUT_MS'),
+            timeout: config.getOrThrow('LLM_TIMEOUT_MS'),
             retry: { attempts: 2 },
           },
         };
@@ -89,11 +87,6 @@ export function createLmStudioProvider(
   ],
   controllers: [LlmController, LlmProvidersController],
   providers: [
-    {
-      provide: OPENROUTER_PROVIDER,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<LlmEnv, true>) => createOpenRouterProvider(config),
-    },
     {
       provide: LM_STUDIO_PROVIDER,
       inject: [ConfigService],

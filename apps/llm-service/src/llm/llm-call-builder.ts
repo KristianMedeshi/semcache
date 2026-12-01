@@ -7,73 +7,19 @@ import {
   type LlmChatCompletionRequestDto,
   type LlmChatCompletionResponseDto,
 } from '@semcache/shared-dtos';
-import { ChatMessageRole } from '@semcache/shared-types';
+import { ChatMessageRole, LlmProviderType } from '@semcache/shared-types';
 import {
   type LlmEnv,
   isFreeOpenRouterModel,
-  isLocalLlmModel,
   normalizeLocalModelId,
+  resolveBootstrapModel,
 } from '../config/llm.env';
-
-const PLACEHOLDER_API_KEY = 'replace_with_your_openrouter_api_key';
+import type { LlmProviderClientFactory } from './provider-client.factory';
 
 export interface PreparedChatCall {
   targetModel: string;
   callOptions: AiCallOptions;
-}
-
-function resolveModelOption(
-  dtoModel: string | undefined,
-  config: ConfigService<LlmEnv, true>,
-  openRouterProvider: OpenAICompatibleProvider,
-  lmStudioProvider?: OpenAICompatibleProvider | null,
-): {
-  targetModel: string;
-  customModelOption?: { model: ReturnType<OpenAICompatibleProvider['chatModel']> };
-} {
-  const provider = config.get('LLM_PROVIDER') ?? 'openrouter';
-  const lmStudioDefaultModel = config.get('LM_STUDIO_DEFAULT_MODEL') ?? 'support-llm';
-  const allowedLocalModels = [
-    ...(config.get('LM_STUDIO_ALLOWED_MODELS') ?? ['support-llm', 'qwen/qwen3-1.7b']),
-    lmStudioDefaultModel,
-  ];
-  const requestedModel = dtoModel?.trim();
-
-  const useLocalProvider =
-    provider === 'lmstudio' ||
-    (requestedModel !== undefined && isLocalLlmModel(requestedModel, allowedLocalModels));
-
-  if (useLocalProvider) {
-    const targetModel = normalizeLocalModelId(requestedModel || lmStudioDefaultModel);
-    if (provider !== 'lmstudio' || targetModel !== lmStudioDefaultModel) {
-      if (!lmStudioProvider) {
-        throw new ServiceUnavailableException(
-          'LM_STUDIO_BASE_URL is not configured for local models',
-        );
-      }
-      return { targetModel, customModelOption: { model: lmStudioProvider.chatModel(targetModel) } };
-    }
-    return { targetModel };
-  }
-
-  const defaultModel = config.getOrThrow('OPENROUTER_DEFAULT_MODEL');
-  const targetModel = requestedModel || defaultModel;
-
-  if (!isFreeOpenRouterModel(targetModel)) {
-    throw new BadRequestException(FREE_OPENROUTER_MODEL_MESSAGE);
-  }
-
-  const openRouterApiKey = config.get('OPENROUTER_API_KEY') ?? '';
-  const hasApiKey = openRouterApiKey.length > 0 && openRouterApiKey !== PLACEHOLDER_API_KEY;
-
-  if (config.getOrThrow('NODE_ENV') !== 'test' && !hasApiKey) {
-    throw new ServiceUnavailableException('OPENROUTER_API_KEY is not configured');
-  }
-
-  if (hasApiKey && targetModel !== defaultModel) {
-    return { targetModel, customModelOption: { model: openRouterProvider.chatModel(targetModel) } };
-  }
-  return { targetModel };
+  secrets: string[];
 }
 
 export function extractPromptMessages(dto: LlmChatCompletionRequestDto): {
@@ -103,29 +49,105 @@ export function extractPromptMessages(dto: LlmChatCompletionRequestDto): {
   };
 }
 
-export function prepareLlmChatCall(
+export function prepareLocalLmStudioCall(
   dto: LlmChatCompletionRequestDto,
   config: ConfigService<LlmEnv, true>,
-  openRouterProvider: OpenAICompatibleProvider,
   lmStudioProvider?: OpenAICompatibleProvider | null,
 ): PreparedChatCall {
-  const { targetModel, customModelOption } = resolveModelOption(
-    dto.model,
-    config,
-    openRouterProvider,
-    lmStudioProvider,
-  );
+  const provider = config.get('LLM_PROVIDER') ?? 'openrouter';
+  const lmStudioDefaultModel = config.get('LM_STUDIO_DEFAULT_MODEL') ?? 'support-llm';
+  const requestedModel = dto.model?.trim();
+  const targetModel = normalizeLocalModelId(requestedModel || lmStudioDefaultModel);
   const { instructions, messages } = extractPromptMessages(dto);
 
+  const customModelOption =
+    provider !== 'lmstudio' || targetModel !== lmStudioDefaultModel
+      ? (() => {
+          if (!lmStudioProvider) {
+            throw new ServiceUnavailableException(
+              'LM_STUDIO_BASE_URL is not configured for local models',
+            );
+          }
+          return { model: lmStudioProvider.chatModel(targetModel) };
+        })()
+      : undefined;
+
   const callOptions: AiCallOptions = {
-    ...(customModelOption ?? {}),
+    ...customModelOption,
     ...(instructions !== undefined ? { instructions } : {}),
     messages,
     ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
     ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
   };
 
-  return { targetModel, callOptions };
+  return { targetModel, callOptions, secrets: [] };
+}
+
+export function prepareBootstrapLlmCall(
+  dto: LlmChatCompletionRequestDto,
+  config: ConfigService<LlmEnv, true>,
+  providerClientFactory: LlmProviderClientFactory,
+): PreparedChatCall {
+  const { instructions, messages } = extractPromptMessages(dto);
+  const bootstrapProvider = config.getOrThrow('BOOTSTRAP_LLM_PROVIDER');
+  const bootstrapModel = resolveBootstrapModel(
+    bootstrapProvider,
+    config.get('BOOTSTRAP_LLM_MODEL'),
+  );
+  const requestedModel = dto.model?.trim();
+  const targetModel = requestedModel || bootstrapModel;
+
+  if (
+    requestedModel &&
+    bootstrapProvider === LlmProviderType.OPENROUTER &&
+    !isFreeOpenRouterModel(targetModel)
+  ) {
+    throw new BadRequestException(FREE_OPENROUTER_MODEL_MESSAGE);
+  }
+
+  const bootstrapApiKey = (config.get('BOOTSTRAP_LLM_API_KEY') ?? '').trim();
+  const bootstrapBaseUrl = config.get('BOOTSTRAP_LLM_BASE_URL') ?? '';
+  const timeout = config.getOrThrow('LLM_TIMEOUT_MS');
+
+  if (bootstrapApiKey.length === 0) {
+    if (config.getOrThrow('NODE_ENV') !== 'test') {
+      throw new ServiceUnavailableException(
+        'No LLM provider configured in PostgreSQL and BOOTSTRAP_LLM_API_KEY is not configured',
+      );
+    }
+
+    return {
+      targetModel,
+      callOptions: {
+        timeout,
+        ...(instructions !== undefined ? { instructions } : {}),
+        messages,
+        ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
+        ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
+      },
+      secrets: [],
+    };
+  }
+
+  const languageModel = providerClientFactory.createLanguageModel({
+    type: bootstrapProvider,
+    apiKey: bootstrapApiKey,
+    baseUrl: bootstrapBaseUrl || null,
+    modelId: targetModel,
+  });
+
+  return {
+    targetModel,
+    callOptions: {
+      model: languageModel,
+      timeout,
+      ...(instructions !== undefined ? { instructions } : {}),
+      messages,
+      ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
+      ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
+    },
+    secrets: [bootstrapApiKey],
+  };
 }
 
 export function buildLlmCompletionResponse(

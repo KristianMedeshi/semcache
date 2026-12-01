@@ -137,11 +137,9 @@ In `apps/llm-service/.env`:
 - `ENCRYPTION_KEY=<64-hex-char-or-32-byte-base64-key>`
 - `BOOTSTRAP_LLM_PROVIDER=openrouter` (`openrouter` | `gemini`)
 - `BOOTSTRAP_LLM_MODEL=openrouter/free`
-- `BOOTSTRAP_LLM_API_KEY=<initial-provider-api-key>` (used only by `pnpm --filter @semcache/llm-service db:seed`)
-- `OPENROUTER_API_KEY=<your-openrouter-api-key>`
-- `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1`
-- `OPENROUTER_DEFAULT_MODEL=openrouter/free`
-- `OPENROUTER_TIMEOUT_MS=180000`
+- `BOOTSTRAP_LLM_API_KEY=<initial-provider-api-key>` (used by `db:seed` and directly at runtime when PostgreSQL has no providers)
+- `BOOTSTRAP_LLM_BASE_URL=` (optional custom provider base URL)
+- `LLM_TIMEOUT_MS=180000`
 - `LLM_PROVIDER=openrouter` (set to `lmstudio` for local load testing against LM Studio)
 - `LM_STUDIO_BASE_URL=http://localhost:1234/v1`
 - `LM_STUDIO_DEFAULT_MODEL=support-llm`
