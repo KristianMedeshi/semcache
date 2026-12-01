@@ -27,21 +27,32 @@ function findWorkspaceRoot(startDir: string): string | null {
 
 /**
  * Returns existing env file paths ordered highest-priority-first:
- * 1. The app's local `.env` in `startDir`
- * 2. The optional `packages/shared-config/.env.backend` for variables shared across backend microservices
+ * - When `nodeEnv === 'test'`:
+ *   1. The app's local `.env.test` in `startDir`
+ *   2. The optional `packages/shared-config/.env.backend.test` for backend tests
+ * - Otherwise (`development` / `production`):
+ *   1. The app's local `.env` in `startDir`
+ *   2. The optional `packages/shared-config/.env.backend` for variables shared across backend microservices
  *
  * Root `.env` is intentionally ignored so Docker/root config never leaks into apps.
  */
-export function resolveEnvFilePaths(startDir: string = process.cwd()): string[] {
+export function resolveEnvFilePaths(
+  startDir: string = process.cwd(),
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): string[] {
+  const isTestEnv = nodeEnv === 'test';
+  const localFileName = isTestEnv ? '.env.test' : '.env';
+  const sharedFileName = isTestEnv ? '.env.backend.test' : '.env.backend';
+
   const paths: string[] = [];
-  const localEnvPath = join(resolve(startDir), '.env');
+  const localEnvPath = join(resolve(startDir), localFileName);
   if (existsSync(localEnvPath)) {
     paths.push(localEnvPath);
   }
 
   const workspaceRoot = findWorkspaceRoot(startDir);
   if (workspaceRoot) {
-    const sharedEnvPath = join(workspaceRoot, 'packages', 'shared-config', '.env.backend');
+    const sharedEnvPath = join(workspaceRoot, 'packages', 'shared-config', sharedFileName);
     if (existsSync(sharedEnvPath)) {
       paths.push(sharedEnvPath);
     }
@@ -76,22 +87,8 @@ export const optionalBooleanEnvSchema = () =>
   }, z.boolean().optional());
 
 /**
- * Returns true only when `NODE_ENV === 'test'` and security bypass is enabled.
- * Outside Jest (`JEST_WORKER_ID` unset), `NODE_ENV=test` enables the bypass automatically
- * unless `TEST_BYPASS_SECURITY=false`; inside Jest it requires `TEST_BYPASS_SECURITY=true`.
+ * Preprocesses empty string env vars to `undefined`.
  */
-export function isTestSecurityBypassEnabled(
-  nodeEnv: NodeEnvironment,
-  explicitFlag?: boolean,
-): boolean {
-  if (nodeEnv !== 'test') {
-    return false;
-  }
-  if (explicitFlag !== undefined) {
-    return explicitFlag;
-  }
-  return process.env.JEST_WORKER_ID === undefined;
-}
 
 export const defaultString = (fallback: string) =>
   z.preprocess(emptyToUndefined, z.string().trim().default(fallback));
@@ -189,7 +186,6 @@ export const baseEnvSchema = z.object({
   METRICS_HOST: optionalString(),
   METRICS_PORT: positiveInt('METRICS_PORT').optional(),
   METRICS_ENABLED: optionalBooleanEnvSchema(),
-  TEST_BYPASS_SECURITY: optionalBooleanEnvSchema(),
 });
 
 export const databaseOnlyEnvSchema = z.object({

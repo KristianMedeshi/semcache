@@ -39,7 +39,7 @@ export function loadIntegrationDatabaseUrl(serviceDir: string): string {
     return fromEnv;
   }
 
-  const envPaths = resolveEnvFilePaths(resolve(__dirname, '../..', serviceDir));
+  const envPaths = resolveEnvFilePaths(resolve(__dirname, '../..', serviceDir), 'test');
   for (const envPath of envPaths) {
     const found = readDatabaseUrlFromEnvFile(envPath);
     if (found) {
@@ -47,8 +47,11 @@ export function loadIntegrationDatabaseUrl(serviceDir: string): string {
     }
   }
 
-  const sharedBackendEnv = resolve(__dirname, '../../packages/shared-config/.env.backend');
-  const fallback = readDatabaseUrlFromEnvFile(sharedBackendEnv);
+  const sharedBackendTestEnv = resolve(
+    __dirname,
+    '../../packages/shared-config/.env.backend.test',
+  );
+  const fallback = readDatabaseUrlFromEnvFile(sharedBackendTestEnv);
   if (fallback) {
     return fallback;
   }

@@ -12,7 +12,6 @@ import {
   createValidatedConfigService,
   defaultString,
   durationEnvSchema,
-  isTestSecurityBypassEnabled,
   optionalString,
   positiveInt,
   resolveEnvFilePaths,
@@ -108,7 +107,7 @@ describe('SharedConfigModule & Environment Validation', () => {
     expect(secret).toHaveLength(64);
   });
 
-  it('resolves local .env first, packages/shared-config/.env.backend second, and ignores root .env', () => {
+  it('resolves .env/.env.backend outside test and .env.test/.env.backend.test strictly in test mode, ignoring root .env', () => {
     const rootDir = mkdtempSync(join(tmpdir(), 'semcache-env-test-'));
     try {
       const appDir = join(rootDir, 'apps', 'sample-app');
@@ -118,37 +117,26 @@ describe('SharedConfigModule & Environment Validation', () => {
       writeFileSync(join(rootDir, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*\n');
       writeFileSync(join(rootDir, '.env'), 'ROOT_VAR=should_not_load\n');
 
-      expect(resolveEnvFilePaths(appDir)).toEqual([]);
+      expect(resolveEnvFilePaths(appDir, 'development')).toEqual([]);
+      expect(resolveEnvFilePaths(appDir, 'test')).toEqual([]);
 
       const sharedEnvPath = join(sharedConfigDir, '.env.backend');
+      const sharedTestEnvPath = join(sharedConfigDir, '.env.backend.test');
       writeFileSync(sharedEnvPath, 'INTERNAL_SERVICE_SECRET=shared-secret\n');
-      expect(resolveEnvFilePaths(appDir)).toEqual([sharedEnvPath]);
+      writeFileSync(sharedTestEnvPath, 'INTERNAL_SERVICE_SECRET=shared-test-secret\n');
+
+      expect(resolveEnvFilePaths(appDir, 'development')).toEqual([sharedEnvPath]);
+      expect(resolveEnvFilePaths(appDir, 'test')).toEqual([sharedTestEnvPath]);
 
       const localEnvPath = join(appDir, '.env');
+      const localTestEnvPath = join(appDir, '.env.test');
       writeFileSync(localEnvPath, 'LOCAL_VAR=ok\n');
-      expect(resolveEnvFilePaths(appDir)).toEqual([localEnvPath, sharedEnvPath]);
+      writeFileSync(localTestEnvPath, 'LOCAL_TEST_VAR=ok\n');
+
+      expect(resolveEnvFilePaths(appDir, 'development')).toEqual([localEnvPath, sharedEnvPath]);
+      expect(resolveEnvFilePaths(appDir, 'test')).toEqual([localTestEnvPath, sharedTestEnvPath]);
     } finally {
       rmSync(rootDir, { recursive: true, force: true });
-    }
-  });
-
-  it('enables test security bypass strictly when NODE_ENV=test', () => {
-    expect(isTestSecurityBypassEnabled('production', true)).toBe(false);
-    expect(isTestSecurityBypassEnabled('development', true)).toBe(false);
-    expect(isTestSecurityBypassEnabled('test', true)).toBe(true);
-    expect(isTestSecurityBypassEnabled('test', false)).toBe(false);
-
-    // Inside Jest (`JEST_WORKER_ID` is defined), unset flag keeps security checks active
-    expect(isTestSecurityBypassEnabled('test', undefined)).toBe(false);
-
-    const prevWorkerId = process.env.JEST_WORKER_ID;
-    delete process.env.JEST_WORKER_ID;
-    try {
-      expect(isTestSecurityBypassEnabled('test', undefined)).toBe(true);
-    } finally {
-      if (prevWorkerId !== undefined) {
-        process.env.JEST_WORKER_ID = prevWorkerId;
-      }
     }
   });
 });
