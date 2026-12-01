@@ -1,0 +1,338 @@
+name: semcache-loadtest
+
+x-loadtest-common: &loadtest-common
+  restart: unless-stopped
+  networks:
+    - semcache-loadtest-net
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: semcache-lt-postgres
+    restart: unless-stopped
+    networks:
+      - semcache-loadtest-net
+    environment:
+      POSTGRES_DB: ${LT_POSTGRES_DB:-semcache_loadtest}
+      POSTGRES_USER: ${LT_POSTGRES_USER:-semcache_lt}
+      POSTGRES_PASSWORD: ${LT_POSTGRES_PASSWORD:-semcache_lt_pass}
+    ports:
+      - '${LT_POSTGRES_PORT:-15432}:5432'
+    volumes:
+      - lt_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/01-init-pgvector.sql:ro
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER:-semcache_lt} -d $${POSTGRES_DB:-semcache_loadtest}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  mock-llm:
+    image: node:24-slim
+    container_name: semcache-lt-mock-llm
+    restart: unless-stopped
+    networks:
+      - semcache-loadtest-net
+    environment:
+      HOST: 0.0.0.0
+      PORT: 1234
+      MOCK_MIN_LATENCY_MS: ${MOCK_MIN_LATENCY_MS:-800}
+      MOCK_MAX_LATENCY_MS: ${MOCK_MAX_LATENCY_MS:-1500}
+      MOCK_PROMPT_TOKENS: ${MOCK_PROMPT_TOKENS:-320}
+      MOCK_COMPLETION_TOKENS: ${MOCK_COMPLETION_TOKENS:-160}
+    volumes:
+      - ./tests/load/mock-llm/server.mjs:/app/server.mjs:ro
+    command: ['node', '/app/server.mjs']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:1234/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  embedding-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/embedding-service/Dockerfile
+    container_name: semcache-lt-embedding-service
+    environment:
+      NODE_ENV: production
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/paraphrase-multilingual-MiniLM-L12-v2}
+      EMBEDDING_SERVICE_HOST: 0.0.0.0
+      EMBEDDING_SERVICE_PORT: 3006
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9106
+    volumes:
+      - lt_huggingface_cache:/app/.cache/huggingface
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9106/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  llm-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/llm-service/Dockerfile
+    container_name: semcache-lt-llm-service
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      LLM_PROVIDER: ${LLM_PROVIDER:-lmstudio}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_DEFAULT_MODEL: ${OPENROUTER_DEFAULT_MODEL:-openrouter/free}
+      LM_STUDIO_BASE_URL: ${LM_STUDIO_BASE_URL:-http://mock-llm:1234/v1}
+      LM_STUDIO_DEFAULT_MODEL: ${LM_STUDIO_DEFAULT_MODEL:-support-llm}
+      LLM_SERVICE_HOST: 0.0.0.0
+      LLM_SERVICE_PORT: 3004
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9104
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9104/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  auth-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+    container_name: semcache-lt-auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${LT_POSTGRES_USER:-semcache_lt}:${LT_POSTGRES_PASSWORD:-semcache_lt_pass}@postgres:5432/${LT_POSTGRES_DB:-semcache_loadtest}
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      SESSION_COOKIE_NAME: semcache_lt_sid
+      CORS_ORIGIN: http://localhost:13000,http://127.0.0.1:13000,http://localhost:13100
+      SECURE_COOKIES: 'false'
+      RATE_LIMIT_TTL_MS: ${LT_RATE_LIMIT_TTL_MS:-60000}
+      RATE_LIMIT_MAX_REQUESTS: ${LT_RATE_LIMIT_MAX_REQUESTS:-100000}
+      LOGIN_RATE_LIMIT_WINDOW_MS: ${LT_LOGIN_RATE_LIMIT_WINDOW_MS:-60000}
+      LOGIN_RATE_LIMIT_MAX_ATTEMPTS: ${LT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS:-1000}
+      AUTH_SERVICE_HOST: 0.0.0.0
+      AUTH_SERVICE_PORT: 3001
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9101
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9101/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  semantic-cache-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/semantic-cache-service/Dockerfile
+    container_name: semcache-lt-semantic-cache-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${LT_POSTGRES_USER:-semcache_lt}:${LT_POSTGRES_PASSWORD:-semcache_lt_pass}@postgres:5432/${LT_POSTGRES_DB:-semcache_loadtest}
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      CACHE_MODE: ${CACHE_MODE:-adaptive}
+      FIXED_THRESHOLD: ${FIXED_THRESHOLD:-0.9}
+      SEMANTIC_CACHE_SERVICE_HOST: 0.0.0.0
+      SEMANTIC_CACHE_SERVICE_PORT: 3003
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9103
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9103/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  knowledge-base-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/knowledge-base-service/Dockerfile
+    container_name: semcache-lt-knowledge-base-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+      semantic-cache-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${LT_POSTGRES_USER:-semcache_lt}:${LT_POSTGRES_PASSWORD:-semcache_lt_pass}@postgres:5432/${LT_POSTGRES_DB:-semcache_loadtest}
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      EMBEDDING_SERVICE_HOST: embedding-service
+      EMBEDDING_SERVICE_PORT: 3006
+      SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
+      SEMANTIC_CACHE_SERVICE_PORT: 3003
+      KNOWLEDGE_BASE_SERVICE_HOST: 0.0.0.0
+      KNOWLEDGE_BASE_SERVICE_PORT: 3005
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9105
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9105/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  dialog-service:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/dialog-service/Dockerfile
+    container_name: semcache-lt-dialog-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      llm-service:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+      knowledge-base-service:
+        condition: service_healthy
+      semantic-cache-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${LT_POSTGRES_USER:-semcache_lt}:${LT_POSTGRES_PASSWORD:-semcache_lt_pass}@postgres:5432/${LT_POSTGRES_DB:-semcache_loadtest}
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      LLM_SERVICE_HOST: llm-service
+      LLM_SERVICE_PORT: 3004
+      EMBEDDING_SERVICE_HOST: embedding-service
+      EMBEDDING_SERVICE_PORT: 3006
+      KNOWLEDGE_BASE_SERVICE_HOST: knowledge-base-service
+      KNOWLEDGE_BASE_SERVICE_PORT: 3005
+      SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
+      SEMANTIC_CACHE_SERVICE_PORT: 3003
+      DIALOG_SERVICE_HOST: 0.0.0.0
+      DIALOG_SERVICE_PORT: 3002
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9102
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9102/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  api-gateway:
+    <<: *loadtest-common
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    container_name: semcache-lt-api-gateway
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      dialog-service:
+        condition: service_healthy
+      knowledge-base-service:
+        condition: service_healthy
+      semantic-cache-service:
+        condition: service_healthy
+    ports:
+      - '${LT_API_GATEWAY_PORT:-13000}:3000'
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
+      SESSION_COOKIE_NAME: semcache_lt_sid
+      CORS_ORIGIN: http://localhost:13000,http://127.0.0.1:13000,http://localhost:13100
+      AUTH_SERVICE_HOST: auth-service
+      AUTH_SERVICE_PORT: 3001
+      DIALOG_SERVICE_HOST: dialog-service
+      DIALOG_SERVICE_PORT: 3002
+      SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
+      SEMANTIC_CACHE_SERVICE_PORT: 3003
+      KNOWLEDGE_BASE_SERVICE_HOST: knowledge-base-service
+      KNOWLEDGE_BASE_SERVICE_PORT: 3005
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: semcache-lt-prometheus
+    restart: unless-stopped
+    networks:
+      - semcache-loadtest-net
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-remote-write-receiver'
+    ports:
+      - '${LT_PROMETHEUS_PORT:-19090}:9090'
+    volumes:
+      - ./tests/load/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - lt_prometheus_data:/prometheus
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://127.0.0.1:9090/-/healthy']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: semcache-lt-grafana
+    restart: unless-stopped
+    networks:
+      - semcache-loadtest-net
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${LT_GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${LT_GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    ports:
+      - '${LT_GRAFANA_PORT:-13100}:3000'
+    volumes:
+      - ./tests/load/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./tests/load/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - lt_grafana_data:/var/lib/grafana
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', '-q', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+networks:
+  semcache-loadtest-net:
+    name: semcache-loadtest-net
+    driver: bridge
+
+volumes:
+  lt_postgres_data:
+    name: semcache_lt_postgres_data
+  lt_prometheus_data:
+    name: semcache_lt_prometheus_data
+  lt_grafana_data:
+    name: semcache_lt_grafana_data
+  lt_huggingface_cache:
+    name: semcache_lt_huggingface_cache

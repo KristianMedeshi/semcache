@@ -1,0 +1,275 @@
+{
+  "title": "SemCache Load Testing & Benchmark",
+  "uid": "semcache-loadtest",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "cache_mode",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(k6_http_reqs_total, cache_mode)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "k6 Cache Hit Rate",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_cache_hit_rate_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "k6 False-Hit Rate",
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_cache_false_hit_rate_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Response Accuracy",
+      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_response_accuracy_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Tokens Saved",
+      "gridPos": { "h": 5, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (cache_mode) (k6_tokens_saved_total{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Estimated Cost (USD)",
+      "gridPos": { "h": 5, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (cache_mode) (k6_estimated_cost_usd_total{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 4 } }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Estimated Cost Saved (USD)",
+      "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (cache_mode) (k6_estimated_cost_saved_usd_total{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 4 } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "k6 Query Latency (p50 / p95 / p99 by cache_mode)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_query_latency_ms_p50{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}} p50"
+        },
+        {
+          "expr": "avg by (cache_mode) (k6_query_latency_ms_p95{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}} p95"
+        },
+        {
+          "expr": "avg by (cache_mode) (k6_query_latency_ms_p99{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "{{cache_mode}} p99"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "API Gateway HTTP Latency (p50 / p95 / p99)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(semcache_http_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(semcache_http_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(semcache_http_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "p99"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Throughput (RPS) by cache_mode & Gateway",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (cache_mode) (rate(k6_http_reqs_total{cache_mode=~\"$cache_mode\"}[30s]))",
+          "legendFormat": "k6 {{cache_mode}}"
+        },
+        {
+          "expr": "sum(rate(semcache_http_requests_total[30s]))",
+          "legendFormat": "gateway total"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Error Rate (k6 & Gateway 4xx/5xx)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_http_req_failed_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "k6 failed ({{cache_mode}})"
+        },
+        {
+          "expr": "sum(rate(semcache_http_requests_total{status_code=~\"4..|5..\"}[30s])) / clamp_min(sum(rate(semcache_http_requests_total[30s])), 1e-9)",
+          "legendFormat": "gateway 4xx/5xx"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Cache Hit Rate & False-Hit Rate Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "avg by (cache_mode) (k6_cache_hit_rate_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "hit rate ({{cache_mode}})"
+        },
+        {
+          "expr": "avg by (cache_mode) (k6_cache_false_hit_rate_rate{cache_mode=~\"$cache_mode\"})",
+          "legendFormat": "false-hit rate ({{cache_mode}})"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Cache Lookups by Status (HIT / MISS / BYPASS)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (status, mode) (rate(semcache_cache_lookups_total[30s]))",
+          "legendFormat": "{{mode}} {{status}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Microservice CPU Utilization (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 29 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(process_cpu_seconds_total{job=~\"semcache-.*\"}[1m])) * 100",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent" } }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Microservice Resident Memory (RSS)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 29 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "max by (job) (process_resident_memory_bytes{job=~\"semcache-.*\"})",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "PostgreSQL / pgvector DB Query Latency (p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 37 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(semcache_db_query_duration_seconds_bucket[1m])))",
+          "legendFormat": "{{service}} p95"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Internal TCP RPC p95 Latency by Service",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 37 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(semcache_rpc_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "{{service}} p95"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    }
+  ]
+}
