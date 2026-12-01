@@ -147,16 +147,7 @@ export class InMemoryLlmConfigRepository {
         this.models.delete(modelId);
       }
     }
-    if (this.routingConfig) {
-      if (this.routingConfig.activeProviderId === id) {
-        this.routingConfig.activeProviderId = null;
-        this.routingConfig.activeModelId = null;
-      }
-      if (this.routingConfig.fallbackProviderId === id) {
-        this.routingConfig.fallbackProviderId = null;
-        this.routingConfig.fallbackModelId = null;
-      }
-    }
+    this.clearRoutingForDeleted({ providerId: id });
     return true;
   }
 
@@ -206,14 +197,7 @@ export class InMemoryLlmConfigRepository {
       return false;
     }
     this.models.delete(modelId);
-    if (this.routingConfig) {
-      if (this.routingConfig.activeModelId === modelId) {
-        this.routingConfig.activeModelId = null;
-      }
-      if (this.routingConfig.fallbackModelId === modelId) {
-        this.routingConfig.fallbackModelId = null;
-      }
-    }
+    this.clearRoutingForDeleted({ modelId });
     return true;
   }
 
@@ -272,14 +256,10 @@ export class InMemoryLlmConfigRepository {
     return {
       hasAnyProvider: true,
       routingConfig: rc,
-      activeProvider: rc?.activeProviderId
-        ? (this.providers.get(rc.activeProviderId) ?? null)
-        : null,
-      activeModel: rc?.activeModelId ? (this.models.get(rc.activeModelId) ?? null) : null,
-      fallbackProvider: rc?.fallbackProviderId
-        ? (this.providers.get(rc.fallbackProviderId) ?? null)
-        : null,
-      fallbackModel: rc?.fallbackModelId ? (this.models.get(rc.fallbackModelId) ?? null) : null,
+      activeProvider: this.lookupById(this.providers, rc?.activeProviderId),
+      activeModel: this.lookupById(this.models, rc?.activeModelId),
+      fallbackProvider: this.lookupById(this.providers, rc?.fallbackProviderId),
+      fallbackModel: this.lookupById(this.models, rc?.fallbackModelId),
     };
   }
 
@@ -319,6 +299,30 @@ export class InMemoryLlmConfigRepository {
       provider: created,
       routingConfig,
     };
+  }
+
+  private lookupById<T>(map: Map<string, T>, id?: string | null): T | null {
+    return id ? (map.get(id) ?? null) : null;
+  }
+
+  private clearRoutingForDeleted(target: { providerId?: string; modelId?: string }): void {
+    if (!this.routingConfig) {
+      return;
+    }
+    if (target.providerId && this.routingConfig.activeProviderId === target.providerId) {
+      this.routingConfig.activeProviderId = null;
+      this.routingConfig.activeModelId = null;
+    }
+    if (target.providerId && this.routingConfig.fallbackProviderId === target.providerId) {
+      this.routingConfig.fallbackProviderId = null;
+      this.routingConfig.fallbackModelId = null;
+    }
+    if (target.modelId && this.routingConfig.activeModelId === target.modelId) {
+      this.routingConfig.activeModelId = null;
+    }
+    if (target.modelId && this.routingConfig.fallbackModelId === target.modelId) {
+      this.routingConfig.fallbackModelId = null;
+    }
   }
 
   private assertUniqueProviderName(name: string, excludeId?: string): void {
