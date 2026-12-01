@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { createValidatedConfigService } from '@semcache/shared-config';
 import { DEFAULT_SEMANTIC_CACHE_CATEGORY_WEIGHTS } from '@semcache/shared-dtos';
 import { CacheHitStatus, CacheMode, QueryCategory } from '@semcache/shared-types';
+import { semanticCacheEnvSchema } from '../config/semantic-cache.env';
 import type { SemanticCacheRepository } from './semantic-cache.repository';
 import { SemanticCacheService } from './semantic-cache.service';
 import {
@@ -179,5 +181,30 @@ describe('SemanticCacheService', () => {
     });
     expect(entries.size).toBe(1);
     expect(entries.has(linked.id)).toBe(true);
+  });
+
+  it('syncs CACHE_MODE=none|fixed|adaptive and FIXED_THRESHOLD on module init', async () => {
+    const prevEnv = { ...process.env };
+    try {
+      process.env.NODE_ENV = 'test';
+      process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test';
+      process.env.CACHE_MODE = 'none';
+      process.env.FIXED_THRESHOLD = '0.9';
+
+      const config = createValidatedConfigService(semanticCacheEnvSchema, { loadEnvFiles: false });
+      const mockRepo = new InMemorySemanticCacheRepository();
+      const service = new SemanticCacheService(
+        mockRepo as unknown as SemanticCacheRepository,
+        new ThresholdCalculatorService(),
+        config,
+      );
+
+      await service.onModuleInit();
+      const settings = await service.getSettings();
+      expect(settings.mode).toBe(CacheMode.DISABLED);
+      expect(settings.fixedThreshold).toBe(0.9);
+    } finally {
+      process.env = prevEnv;
+    }
   });
 });

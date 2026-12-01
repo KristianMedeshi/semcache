@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import {
   type CacheInvalidationResponseDto,
@@ -26,12 +26,39 @@ import {
 import { ThresholdCalculatorService } from './threshold-calculator.service';
 
 @Injectable()
-export class SemanticCacheService {
+export class SemanticCacheService implements OnModuleInit {
+  private readonly logger = new Logger(SemanticCacheService.name);
+
   constructor(
     private readonly repository: SemanticCacheRepository,
     private readonly thresholdCalculator: ThresholdCalculatorService,
     @Optional() private readonly config?: ConfigService<SemanticCacheEnv, true>,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    const modeOverride = this.config?.get('CACHE_MODE');
+    const fixedThresholdOverride = this.config?.get('FIXED_THRESHOLD');
+    const databaseUrl = this.config?.get('DATABASE_URL') ?? '';
+    if (
+      (modeOverride === undefined && fixedThresholdOverride === undefined) ||
+      databaseUrl.length === 0
+    ) {
+      return;
+    }
+
+    try {
+      await this.updateSettings({
+        ...(modeOverride !== undefined ? { mode: modeOverride } : {}),
+        ...(fixedThresholdOverride !== undefined ? { fixedThreshold: fixedThresholdOverride } : {}),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Skipping CACHE_MODE/FIXED_THRESHOLD startup sync (migrations may not have run yet): ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
+      );
+    }
+  }
 
   async lookup(dto: SemanticCacheLookupRequestDto): Promise<SemanticCacheLookupResponseDto> {
     const settingsRecord = await this.repository.getOrCreateSettings(this.getDefaultSettingsSeed());
@@ -212,8 +239,12 @@ export class SemanticCacheService {
 
   private getDefaultSettingsSeed(): DefaultSettingsSeed {
     return {
-      mode: this.config?.get('SEMANTIC_CACHE_DEFAULT_MODE') ?? CacheMode.ADAPTIVE,
+      mode:
+        this.config?.get('CACHE_MODE') ??
+        this.config?.get('SEMANTIC_CACHE_DEFAULT_MODE') ??
+        CacheMode.ADAPTIVE,
       fixedThreshold:
+        this.config?.get('FIXED_THRESHOLD') ??
         this.config?.get('SEMANTIC_CACHE_FIXED_THRESHOLD') ??
         SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
       adaptiveBaseThreshold:

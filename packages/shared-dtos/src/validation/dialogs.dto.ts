@@ -49,7 +49,7 @@ export const normalizeCacheMode = ({ value }: { value: unknown }): unknown => {
     return value;
   }
   const normalized = value.trim().toLowerCase();
-  return normalized === 'no-cache' ? CacheMode.DISABLED : normalized;
+  return normalized === 'none' || normalized === 'no-cache' ? CacheMode.DISABLED : normalized;
 };
 
 export class CreateDialogDto implements CreateDialogRequestDto {

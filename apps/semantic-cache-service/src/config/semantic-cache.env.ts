@@ -3,6 +3,7 @@ import {
   checkDatabaseUrl,
   checkInternalSecret,
   defaultString,
+  emptyToUndefined,
   optionalString,
   positiveInt,
   z,
@@ -17,12 +18,37 @@ const thresholdNumber = (fieldName: string, defaultValue: number) =>
     .max(SEMANTIC_CACHE_VALIDATION_LIMITS.MAX_THRESHOLD, `${fieldName} must be between 0 and 1`)
     .default(defaultValue);
 
+const optionalThresholdNumber = (fieldName: string) =>
+  z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .min(SEMANTIC_CACHE_VALIDATION_LIMITS.MIN_THRESHOLD, `${fieldName} must be between 0 and 1`)
+      .max(SEMANTIC_CACHE_VALIDATION_LIMITS.MAX_THRESHOLD, `${fieldName} must be between 0 and 1`)
+      .optional(),
+  );
+
+const optionalCacheModeSchema = () =>
+  z.preprocess((val) => {
+    const cleaned = emptyToUndefined(val);
+    if (typeof cleaned === 'string') {
+      const normalized = cleaned.trim().toLowerCase();
+      if (normalized === 'none' || normalized === 'no-cache') {
+        return CacheMode.DISABLED;
+      }
+      return normalized;
+    }
+    return cleaned;
+  }, z.nativeEnum(CacheMode).optional());
+
 export const semanticCacheEnvSchema = baseEnvSchema
   .extend({
     SEMANTIC_CACHE_SERVICE_HOST: optionalString(),
     SEMANTIC_CACHE_SERVICE_PORT: positiveInt('SEMANTIC_CACHE_SERVICE_PORT').optional(),
     DATABASE_URL: defaultString(''),
     INTERNAL_SERVICE_SECRET: defaultString(''),
+    CACHE_MODE: optionalCacheModeSchema(),
+    FIXED_THRESHOLD: optionalThresholdNumber('FIXED_THRESHOLD'),
     SEMANTIC_CACHE_DEFAULT_MODE: z.nativeEnum(CacheMode).default(CacheMode.ADAPTIVE),
     SEMANTIC_CACHE_FIXED_THRESHOLD: thresholdNumber(
       'SEMANTIC_CACHE_FIXED_THRESHOLD',
