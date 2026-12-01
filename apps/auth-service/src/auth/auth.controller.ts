@@ -8,7 +8,7 @@ import {
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { SkipThrottle, Throttle, hours, minutes } from '@nestjs/throttler';
+import { SkipThrottle, Throttle, hours } from '@nestjs/throttler';
 import type { AuthTcpResponseDto, LogoutResponseDto, UserResponseDto } from '@semcache/shared-dtos';
 import { SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
 import { CredentialsService } from './credentials.service';
@@ -40,10 +40,6 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({
-    default: { limit: 30, ttl: minutes(15) },
-    account: { limit: 5, ttl: minutes(15) },
-  })
   @MessagePattern(SERVICE_TCP_PATTERNS.AUTH_LOGIN)
   async login(
     @Payload('body') body: LoginDto,

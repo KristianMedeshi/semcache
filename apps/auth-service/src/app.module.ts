@@ -2,13 +2,12 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { ThrottlerModule, minutes, normalizeIp } from '@nestjs/throttler';
+import { ThrottlerModule, normalizeIp } from '@nestjs/throttler';
 import {
   ConfigService,
   SharedConfigModule,
   createRpcGlobalProviders,
   durationToMs,
-  isTestSecurityBypassEnabled,
 } from '@semcache/shared-config';
 import { ServiceName } from '@semcache/shared-types';
 import { AppController } from './app.controller';
@@ -27,40 +26,30 @@ import { UsersModule } from './users/users.module';
     DatabaseModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<AuthEnv, true>) => {
-        const skipInTest = isTestSecurityBypassEnabled(
-          config.getOrThrow('NODE_ENV'),
-          config.get('TEST_BYPASS_SECURITY'),
-        );
-        return [
-          {
-            name: 'default',
-            ttl: minutes(1),
-            limit: 100,
-            skipIf: () => skipInTest,
+      useFactory: (config: ConfigService<AuthEnv, true>) => [
+        {
+          name: 'default',
+          ttl: config.getOrThrow('RATE_LIMIT_TTL_MS'),
+          limit: config.getOrThrow('RATE_LIMIT_MAX_REQUESTS'),
+        },
+        {
+          name: 'account',
+          ttl: config.getOrThrow('LOGIN_RATE_LIMIT_WINDOW_MS'),
+          limit: config.getOrThrow('LOGIN_RATE_LIMIT_MAX_ATTEMPTS'),
+          skipIf: (context) => {
+            const req =
+              context.getType() === 'rpc'
+                ? context.switchToRpc().getData<{ body?: { email?: unknown }; email?: unknown }>()
+                : context.switchToHttp().getRequest<{ body?: { email?: unknown } }>();
+            return !accountEmail(req);
           },
-          {
-            name: 'account',
-            ttl: config.getOrThrow('LOGIN_RATE_LIMIT_WINDOW_MS'),
-            limit: config.getOrThrow('LOGIN_RATE_LIMIT_MAX_ATTEMPTS'),
-            skipIf: (context) => {
-              if (skipInTest) {
-                return true;
-              }
-              const req =
-                context.getType() === 'rpc'
-                  ? context.switchToRpc().getData<{ body?: { email?: unknown }; email?: unknown }>()
-                  : context.switchToHttp().getRequest<{ body?: { email?: unknown } }>();
-              return !accountEmail(req);
-            },
-            getTracker: (req: Record<string, unknown>) => {
-              const ip =
-                typeof req.ip === 'string' && req.ip.length > 0 ? normalizeIp(req.ip) : '127.0.0.1';
-              return `${accountEmail(req as { body?: { email?: unknown }; email?: unknown })}|${ip}`;
-            },
+          getTracker: (req: Record<string, unknown>) => {
+            const ip =
+              typeof req.ip === 'string' && req.ip.length > 0 ? normalizeIp(req.ip) : '127.0.0.1';
+            return `${accountEmail(req as { body?: { email?: unknown }; email?: unknown })}|${ip}`;
           },
-        ];
-      },
+        },
+      ],
     }),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
