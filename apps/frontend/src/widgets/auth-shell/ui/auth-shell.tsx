@@ -1,12 +1,16 @@
+import { Link } from '@tanstack/react-router';
 import { Headset, ShieldCheck, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import { CardDescription } from '@/shared/ui/card-description';
-import { CardFooter } from '@/shared/ui/card-footer';
-import { CardHeader } from '@/shared/ui/card-header';
-import { CardTitle } from '@/shared/ui/card-title';
+import { Trans, useTranslation } from 'react-i18next';
+import type { SupportedLanguage } from '@/i18n';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/ui/card';
 import { AppHeader } from '@/widgets/app-header/ui/app-header';
 
 interface AuthShellProps {
@@ -59,5 +63,32 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
         {t('auth.shell.footer')}
       </footer>
     </div>
+  );
+}
+
+export function AuthFooterLink({
+  i18nKey,
+  to,
+  lang,
+}: {
+  i18nKey: 'auth.signIn.footer' | 'auth.signUp.footer';
+  to: '/$lang/sign-in' | '/$lang/sign-up';
+  lang: SupportedLanguage;
+}) {
+  return (
+    <span>
+      <Trans
+        i18nKey={i18nKey}
+        components={{
+          link: (
+            <Link
+              to={to}
+              params={{ lang }}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            />
+          ),
+        }}
+      />
+    </span>
   );
 }

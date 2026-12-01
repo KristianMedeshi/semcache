@@ -1,21 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { toast } from 'sonner';
 import type { ActiveGraphNode } from '@/features/chat/model/message-graph';
 import { getAdjacentBranchId } from '@/features/chat/model/message-graph';
-import { getAuthServerError } from '@/shared/api/api-client';
+
+export { runWithErrorToast } from '@/shared/lib/toast';
 
 export type BranchSelectionsByDialog = Record<string, Record<string, string>>;
-
-export async function runWithErrorToast(
-  action: () => Promise<void>,
-  fallbackMessage: string,
-): Promise<void> {
-  try {
-    await action();
-  } catch (error) {
-    toast.error(getAuthServerError(error as Error, fallbackMessage));
-  }
-}
 
 export function setBranchSelection(
   setSelectedBranchesByDialog: Dispatch<SetStateAction<BranchSelectionsByDialog>>,

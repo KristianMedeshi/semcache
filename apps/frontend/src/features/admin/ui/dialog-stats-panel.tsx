@@ -4,11 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatLatencyMs, formatPercent } from '@/features/admin/model/admin-helpers';
 import { getBcp47Locale } from '@/i18n';
 import { Badge } from '@/shared/ui/badge';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import { CardDescription } from '@/shared/ui/card-description';
-import { CardHeader } from '@/shared/ui/card-header';
-import { CardTitle } from '@/shared/ui/card-title';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 
 export interface DialogStatsPanelProps {
   stats?: DialogStatsResponseDto;

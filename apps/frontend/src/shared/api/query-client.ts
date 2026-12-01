@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/api-client';
 
 export const queryKeys = {
@@ -59,3 +59,17 @@ export function createAppQueryClient(): QueryClient {
 }
 
 export const queryClient = createAppQueryClient();
+
+export function useInvalidatingMutation<TData, TVariables>(
+  mutationFn: (variables: TVariables) => Promise<TData>,
+  invalidateKey: QueryKey,
+) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: invalidateKey });
+    },
+  });
+}

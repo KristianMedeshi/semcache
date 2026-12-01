@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { UserResponseDto } from '@semcache/shared-dtos';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCurrentUser, login, logout, registerCustomer } from '@/features/auth/api/auth.client';
 import { queryKeys } from '@/shared/api/query-client';
+
+function resetAuthSessionCache(client: QueryClient, user: UserResponseDto | null): void {
+  client.removeQueries({ queryKey: queryKeys.users.all });
+  client.removeQueries({ queryKey: queryKeys.dialogs.all });
+  client.setQueryData(queryKeys.auth.me(), user);
+}
 
 export function useCurrentUserQuery() {
   return useQuery({
@@ -14,11 +21,7 @@ export function useSignInMutation() {
 
   return useMutation({
     mutationFn: login,
-    onSuccess: (user) => {
-      client.removeQueries({ queryKey: queryKeys.users.all });
-      client.removeQueries({ queryKey: queryKeys.dialogs.all });
-      client.setQueryData(queryKeys.auth.me(), user);
-    },
+    onSuccess: (user) => resetAuthSessionCache(client, user),
   });
 }
 
@@ -27,11 +30,7 @@ export function useSignUpMutation() {
 
   return useMutation({
     mutationFn: registerCustomer,
-    onSuccess: (user) => {
-      client.removeQueries({ queryKey: queryKeys.users.all });
-      client.removeQueries({ queryKey: queryKeys.dialogs.all });
-      client.setQueryData(queryKeys.auth.me(), user);
-    },
+    onSuccess: (user) => resetAuthSessionCache(client, user),
   });
 }
 
@@ -40,10 +39,6 @@ export function useSignOutMutation() {
 
   return useMutation({
     mutationFn: logout,
-    onSuccess: () => {
-      client.setQueryData(queryKeys.auth.me(), null);
-      client.removeQueries({ queryKey: queryKeys.users.all });
-      client.removeQueries({ queryKey: queryKeys.dialogs.all });
-    },
+    onSuccess: () => resetAuthSessionCache(client, null),
   });
 }

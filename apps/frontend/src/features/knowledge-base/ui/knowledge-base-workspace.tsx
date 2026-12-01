@@ -31,23 +31,13 @@ import { KnowledgeBaseStats } from '@/features/knowledge-base/ui/knowledge-base-
 import { KnowledgeBaseUploadDialog } from '@/features/knowledge-base/ui/knowledge-base-upload-dialog';
 import { QueryCategorySelect } from '@/features/knowledge-base/ui/query-category-select';
 import { resolveLanguage } from '@/i18n';
-import { getAuthServerError } from '@/shared/api/api-client';
+import { runWithErrorToast } from '@/shared/lib/toast';
 import { useFileDropZone } from '@/shared/lib/use-file-drop-zone';
-import { Badge } from '@/shared/ui/badge';
-import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+import { Card, CardContent } from '@/shared/ui/card';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Input } from '@/shared/ui/input';
-import { AppHeader } from '@/widgets/app-header/ui/app-header';
+import { OperatorWorkspaceShell } from '@/widgets/operator-workspace-shell/ui/operator-workspace-shell';
 
 export interface KnowledgeBaseWorkspaceProps {
   user: UserResponseDto;
@@ -89,8 +79,8 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
     [documents, searchQuery, categoryFilter, statusFilter],
   );
 
-  const handleRetry = async (documentId: string) => {
-    try {
+  const handleRetry = (documentId: string) =>
+    runWithErrorToast(async () => {
       const updated = await reprocessMutation.mutateAsync(documentId);
       if (updated.status === KnowledgeDocumentStatus.FAILED) {
         toast.error(updated.errorMessage || t('knowledgeBase.workspace.reprocessFailedToast'));
@@ -99,16 +89,13 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
           t('knowledgeBase.workspace.reprocessSuccessToast', { title: updated.title }),
         );
       }
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('knowledgeBase.workspace.retryErrorToast')));
-    }
-  };
+    }, t('knowledgeBase.workspace.retryErrorToast'));
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = () => {
     if (!deleteTarget) {
       return;
     }
-    try {
+    void runWithErrorToast(async () => {
       const result = await deleteMutation.mutateAsync(deleteTarget.id);
       toast.success(
         t('knowledgeBase.workspace.deletedToast', {
@@ -120,55 +107,40 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
         setSelectedDoc(null);
       }
       setDeleteTarget(null);
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('knowledgeBase.workspace.deleteErrorToast')));
-    }
+    }, t('knowledgeBase.workspace.deleteErrorToast'));
   };
 
-  return (
-    <div {...dropZoneProps} className="relative min-h-screen bg-background text-foreground">
-      {isDragging ? (
-        <div
-          data-testid="kb-page-drop-overlay"
-          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80 p-6 backdrop-blur-xs"
-        >
-          <div className="flex max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-primary bg-card/95 px-8 py-10 text-center shadow-xl">
-            <div className="mb-3 flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <UploadCloud className="size-7" />
-            </div>
-            <p className="text-base font-semibold text-foreground">
-              {t('knowledgeBase.workspace.dropOverlayTitle')}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t('knowledgeBase.workspace.supportedFormats')}
-            </p>
-          </div>
+  const dropOverlay = isDragging ? (
+    <div
+      data-testid="kb-page-drop-overlay"
+      className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80 p-6 backdrop-blur-xs"
+    >
+      <div className="flex max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-primary bg-card/95 px-8 py-10 text-center shadow-xl">
+        <div className="mb-3 flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <UploadCloud className="size-7" />
         </div>
-      ) : null}
+        <p className="text-base font-semibold text-foreground">
+          {t('knowledgeBase.workspace.dropOverlayTitle')}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t('knowledgeBase.workspace.supportedFormats')}
+        </p>
+      </div>
+    </div>
+  ) : null;
 
-      <AppHeader containerClassName="mx-auto max-w-7xl px-4 sm:px-6">
-        <AppHeader.Left>
-          <AppHeader.Brand to="/">
-            <BrandLogo compact className="sm:hidden" />
-            <BrandLogo subtitle={t('common.operatorDashboard')} className="hidden sm:flex" />
-          </AppHeader.Brand>
-          <AppHeader.Divider />
-          <AppHeader.Title
-            title={t('knowledgeBase.pageTitle')}
-            badge={
-              <Badge variant="teal" className="hidden sm:inline-flex">
-                <BookOpen className="size-3" />
-                {t('knowledgeBase.ragCorpusBadge')}
-              </Badge>
-            }
-            subtitle={t('common.signedInAs', { email: user.email })}
-          />
-        </AppHeader.Left>
-      </AppHeader>
-
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+  return (
+    <>
+      <OperatorWorkspaceShell
+        title={t('knowledgeBase.pageTitle')}
+        badgeIcon={<BookOpen className="size-3" />}
+        badgeLabel={t('knowledgeBase.ragCorpusBadge')}
+        userEmail={user.email}
+        containerProps={dropZoneProps}
+        containerClassName="relative"
+        overlay={dropOverlay}
+        toolbarLeft={
+          <>
             <Button asChild variant="outline" size="sm">
               <Link to="/$lang" params={{ lang }}>
                 <ArrowLeft className="size-4" />
@@ -181,13 +153,15 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
                 <span>{t('common.adminPanel')}</span>
               </Link>
             </Button>
-          </div>
+          </>
+        }
+        toolbarRight={
           <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
             <Plus className="size-4" />
             {t('knowledgeBase.uploadDocuments')}
           </Button>
-        </div>
-
+        }
+      >
         <KnowledgeBaseStats documents={documents} />
 
         <div className="grid gap-6 lg:grid-cols-12">
@@ -286,7 +260,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
             <KnowledgeBaseRetrievalTester />
           </aside>
         </div>
-      </main>
+      </OperatorWorkspaceShell>
 
       <KnowledgeBaseUploadDialog
         open={uploadOpen}
@@ -305,50 +279,30 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
         }}
       />
 
-      <Dialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open) {
             setDeleteTarget(null);
           }
         }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('knowledgeBase.workspace.deleteDialogTitle')}</DialogTitle>
-            <DialogDescription>
-              <Trans
-                i18nKey="knowledgeBase.workspace.deleteDialogDescription"
-                values={{
-                  title: deleteTarget?.title ?? '',
-                  count: deleteTarget?.chunkCount ?? 0,
-                }}
-                components={{ strong: <strong /> }}
-              />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deleteMutation.isPending}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void handleConfirmDelete()}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending
-                ? t('common.deleting')
-                : t('knowledgeBase.workspace.deleteDocumentButton')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        title={t('knowledgeBase.workspace.deleteDialogTitle')}
+        description={
+          <Trans
+            i18nKey="knowledgeBase.workspace.deleteDialogDescription"
+            values={{
+              title: deleteTarget?.title ?? '',
+              count: deleteTarget?.chunkCount ?? 0,
+            }}
+            components={{ strong: <strong /> }}
+          />
+        }
+        confirmLabel={t('knowledgeBase.workspace.deleteDocumentButton')}
+        pendingLabel={t('common.deleting')}
+        isPending={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+        contentClassName="max-w-md"
+      />
+    </>
   );
 }

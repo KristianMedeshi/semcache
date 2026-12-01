@@ -18,19 +18,8 @@ import { getBcp47Locale } from '@/i18n';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import { CardDescription } from '@/shared/ui/card-description';
-import { CardHeader } from '@/shared/ui/card-header';
-import { CardTitle } from '@/shared/ui/card-title';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Label } from '@/shared/ui/label';
 import { Separator } from '@/shared/ui/separator';
 
@@ -243,38 +232,19 @@ export function SemanticCacheStatsPanel({
         )}
       </CardContent>
 
-      <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('admin.cacheStats.clearDialogTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('admin.cacheStats.clearDialogDescription', {
-                count: stats?.totalEntries ?? 0,
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmClearOpen(false)}
-              disabled={clearAllMutation.isPending}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void handleConfirmClearAll()}
-              disabled={clearAllMutation.isPending}
-            >
-              {clearAllMutation.isPending
-                ? t('admin.cacheStats.clearing')
-                : t('admin.cacheStats.confirmClearAll')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmClearOpen}
+        onOpenChange={setConfirmClearOpen}
+        title={t('admin.cacheStats.clearDialogTitle')}
+        description={t('admin.cacheStats.clearDialogDescription', {
+          count: stats?.totalEntries ?? 0,
+        })}
+        confirmLabel={t('admin.cacheStats.confirmClearAll')}
+        pendingLabel={t('admin.cacheStats.clearing')}
+        isPending={clearAllMutation.isPending}
+        onConfirm={() => void handleConfirmClearAll()}
+        contentClassName="max-w-md"
+      />
     </Card>
   );
 }

@@ -14,10 +14,8 @@ import { SemanticCacheStatsPanel } from '@/features/admin/ui/semantic-cache-stat
 import { AdminOperatorDialog } from '@/features/auth/ui/admin-operator-dialog';
 import { useKnowledgeDocumentsQuery } from '@/features/knowledge-base/model/use-knowledge-base';
 import { resolveLanguage } from '@/i18n';
-import { Badge } from '@/shared/ui/badge';
-import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Button } from '@/shared/ui/button';
-import { AppHeader } from '@/widgets/app-header/ui/app-header';
+import { OperatorWorkspaceShell } from '@/widgets/operator-workspace-shell/ui/operator-workspace-shell';
 
 export interface OperatorAdminWorkspaceProps {
   user: UserResponseDto;
@@ -47,30 +45,14 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <AppHeader containerClassName="mx-auto max-w-7xl px-4 sm:px-6">
-        <AppHeader.Left>
-          <AppHeader.Brand to="/">
-            <BrandLogo compact className="sm:hidden" />
-            <BrandLogo subtitle={t('common.operatorDashboard')} className="hidden sm:flex" />
-          </AppHeader.Brand>
-          <AppHeader.Divider />
-          <AppHeader.Title
-            title={t('admin.pageTitle')}
-            badge={
-              <Badge variant="teal" className="hidden sm:inline-flex">
-                <SlidersHorizontal className="size-3" />
-                {t('admin.adminBadge')}
-              </Badge>
-            }
-            subtitle={t('common.signedInAs', { email: user.email })}
-          />
-        </AppHeader.Left>
-      </AppHeader>
-
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+    <>
+      <OperatorWorkspaceShell
+        title={t('admin.pageTitle')}
+        badgeIcon={<SlidersHorizontal className="size-3" />}
+        badgeLabel={t('admin.adminBadge')}
+        userEmail={user.email}
+        toolbarLeft={
+          <>
             <Button asChild variant="outline" size="sm">
               <Link to="/$lang" params={{ lang }}>
                 <ArrowLeft className="size-4" />
@@ -98,8 +80,9 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
               <Users className="size-4 text-primary" />
               <span>{t('admin.subscribers')}</span>
             </Button>
-          </div>
-
+          </>
+        }
+        toolbarRight={
           <Button
             type="button"
             variant="outline"
@@ -110,8 +93,8 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
             <RefreshCw className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>{t('common.refresh')}</span>
           </Button>
-        </div>
-
+        }
+      >
         <DialogStatsPanel
           stats={dialogStatsQuery.data}
           isPending={dialogStatsQuery.isPending}
@@ -133,9 +116,9 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
             />
           </div>
         </div>
-      </main>
+      </OperatorWorkspaceShell>
 
       <AdminOperatorDialog open={subscribersOpen} onOpenChange={setSubscribersOpen} />
-    </div>
+    </>
   );
 }

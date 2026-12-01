@@ -7,11 +7,7 @@ import { isAdmin } from '@/features/auth/api/auth.client';
 import { useCurrentUserQuery } from '@/features/auth/model/use-auth';
 import { resolveLanguage } from '@/i18n';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import { CardDescription } from '@/shared/ui/card-description';
-import { CardHeader } from '@/shared/ui/card-header';
-import { CardTitle } from '@/shared/ui/card-title';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { SessionLoadingScreen } from '@/shared/ui/session-loading-screen';
 
 export interface AdminAccessGuardProps {

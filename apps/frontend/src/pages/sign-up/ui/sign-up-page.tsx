@@ -1,6 +1,6 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { createSignUpSchema, type SignUpFormValues } from '@/features/auth/model/auth-schemas';
 import { useSignUpMutation } from '@/features/auth/model/use-auth';
 import { AuthEmailField } from '@/features/auth/ui/auth-email-field';
@@ -11,7 +11,7 @@ import { PasswordChecklist } from '@/features/auth/ui/password-checklist';
 import { resolveLanguage } from '@/i18n';
 import { getAuthServerError } from '@/shared/api/api-client';
 import { useZodForm } from '@/shared/lib/forms';
-import { AuthShell } from '@/widgets/auth-shell/ui/auth-shell';
+import { AuthFooterLink, AuthShell } from '@/widgets/auth-shell/ui/auth-shell';
 
 export function SignUpPage() {
   const { t, i18n } = useTranslation();
@@ -57,22 +57,7 @@ export function SignUpPage() {
     <AuthShell
       title={t('auth.signUp.title')}
       description={t('auth.signUp.description')}
-      footer={
-        <span>
-          <Trans
-            i18nKey="auth.signUp.footer"
-            components={{
-              link: (
-                <Link
-                  to="/$lang/sign-in"
-                  params={{ lang }}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                />
-              ),
-            }}
-          />
-        </span>
-      }
+      footer={<AuthFooterLink i18nKey="auth.signUp.footer" to="/$lang/sign-in" lang={lang} />}
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <AuthErrorAlert message={serverError} />

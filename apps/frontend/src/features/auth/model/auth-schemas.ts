@@ -6,12 +6,9 @@ import { createAuthFieldSchemas } from '@/shared/lib/forms';
 export { AUTH_VALIDATION_LIMITS, PASSWORD_COMPLEXITY_REGEX };
 
 export function createSignInSchema(t: TFunction) {
-  const fieldSchemas = createAuthFieldSchemas(t);
+  const { email } = createAuthFieldSchemas(t);
   return z.object({
-    email: fieldSchemas.email.max(
-      AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
-      t('auth.validation.emailMaxLength', { max: AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH }),
-    ),
+    email,
     password: z
       .string()
       .min(AUTH_VALIDATION_LIMITS.PASSWORD_LOGIN_MIN_LENGTH, t('auth.validation.passwordRequired'))
@@ -23,13 +20,10 @@ export function createSignInSchema(t: TFunction) {
 }
 
 export function createSignUpSchema(t: TFunction) {
-  const fieldSchemas = createAuthFieldSchemas(t);
+  const { email } = createAuthFieldSchemas(t);
   return z
     .object({
-      email: fieldSchemas.email.max(
-        AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
-        t('auth.validation.emailMaxLength', { max: AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH }),
-      ),
+      email,
       password: z
         .string()
         .min(
@@ -54,22 +48,14 @@ export function createSignUpSchema(t: TFunction) {
 }
 
 export function createForgotPasswordSchema(t: TFunction) {
-  const fieldSchemas = createAuthFieldSchemas(t);
-  return z.object({
-    email: fieldSchemas.email.max(
-      AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
-      t('auth.validation.emailMaxLength', { max: AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH }),
-    ),
-  });
+  const { email } = createAuthFieldSchemas(t);
+  return z.object({ email });
 }
 
 export function createProfileSchema(t: TFunction) {
-  const fieldSchemas = createAuthFieldSchemas(t);
+  const { email } = createAuthFieldSchemas(t);
   return z.object({
-    email: fieldSchemas.email.max(
-      AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
-      t('auth.validation.emailMaxLength', { max: AUTH_VALIDATION_LIMITS.EMAIL_MAX_LENGTH }),
-    ),
+    email,
     password: z
       .string()
       .optional()

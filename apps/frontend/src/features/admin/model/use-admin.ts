@@ -13,7 +13,7 @@ import {
   invalidateSemanticCacheBySources,
   updateSemanticCacheSettings,
 } from '@/features/admin/api/admin.client';
-import { queryKeys } from '@/shared/api/query-client';
+import { queryKeys, useInvalidatingMutation } from '@/shared/api/query-client';
 
 export function useSemanticCacheSettingsQuery() {
   return useQuery({
@@ -42,36 +42,24 @@ export function useSemanticCacheStatsQuery() {
 }
 
 export function useInvalidateCacheBySourcesMutation() {
-  const client = useQueryClient();
-
-  return useMutation({
-    mutationFn: (dto: InvalidateCacheBySourcesRequestDto) => invalidateSemanticCacheBySources(dto),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: queryKeys.semanticCache.stats() });
-    },
-  });
+  return useInvalidatingMutation(
+    (dto: InvalidateCacheBySourcesRequestDto) => invalidateSemanticCacheBySources(dto),
+    queryKeys.semanticCache.stats(),
+  );
 }
 
 export function useInvalidateCacheByCategoryMutation() {
-  const client = useQueryClient();
-
-  return useMutation({
-    mutationFn: (category: QueryCategory) => invalidateSemanticCacheByCategory(category),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: queryKeys.semanticCache.stats() });
-    },
-  });
+  return useInvalidatingMutation(
+    (category: QueryCategory) => invalidateSemanticCacheByCategory(category),
+    queryKeys.semanticCache.stats(),
+  );
 }
 
 export function useClearAllSemanticCacheMutation() {
-  const client = useQueryClient();
-
-  return useMutation({
-    mutationFn: () => clearAllSemanticCache(),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: queryKeys.semanticCache.stats() });
-    },
-  });
+  return useInvalidatingMutation(
+    () => clearAllSemanticCache(),
+    queryKeys.semanticCache.stats(),
+  );
 }
 
 export function useAdminDialogStatsQuery() {

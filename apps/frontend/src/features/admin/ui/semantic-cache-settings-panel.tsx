@@ -20,11 +20,7 @@ import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-bas
 import { getAuthServerError } from '@/shared/api/api-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
-import { CardContent } from '@/shared/ui/card-content';
-import { CardDescription } from '@/shared/ui/card-description';
-import { CardHeader } from '@/shared/ui/card-header';
-import { CardTitle } from '@/shared/ui/card-title';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Separator } from '@/shared/ui/separator';

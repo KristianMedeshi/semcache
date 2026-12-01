@@ -33,6 +33,42 @@ function getPreferredLanguage() {
   return resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
 }
 
+type LangRedirectTarget =
+  | '/$lang'
+  | '/$lang/sign-up'
+  | '/$lang/forgot-password'
+  | '/$lang/knowledge-base'
+  | '/$lang/admin'
+  | '/$lang/admin/llm-providers';
+
+function createPreferredLangRedirect(to: LangRedirectTarget) {
+  return () => {
+    throw redirect({ to, params: { lang: getPreferredLanguage() }, replace: true });
+  };
+}
+
+async function redirectGuestBeforeLoad({
+  context,
+  params,
+}: {
+  context: RouterContext;
+  params: { lang: string };
+}) {
+  const user = await context.getAuthUser();
+  redirectIfAuthenticated(user, `/${params.lang}`);
+}
+
+function createAdminBeforeLoad(subPath: string) {
+  return async ({ context, params }: { context: RouterContext; params: { lang: string } }) => {
+    const user = await context.getAuthUser();
+    requireRole(user, [UserRole.ADMIN], {
+      signInHref: `/${params.lang}/sign-in`,
+      redirectTo: `/${params.lang}${subPath}`,
+      forbiddenHref: `/${params.lang}`,
+    });
+  };
+}
+
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
 });
@@ -40,9 +76,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const rootIndexRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/$lang', params: { lang: getPreferredLanguage() }, replace: true });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang'),
 });
 
 const rootSignInRedirectRoute = createRoute({
@@ -64,61 +98,31 @@ const rootSignInRedirectRoute = createRoute({
 const rootSignUpRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-up',
-  beforeLoad: () => {
-    throw redirect({
-      to: '/$lang/sign-up',
-      params: { lang: getPreferredLanguage() },
-      replace: true,
-    });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang/sign-up'),
 });
 
 const rootForgotPasswordRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/forgot-password',
-  beforeLoad: () => {
-    throw redirect({
-      to: '/$lang/forgot-password',
-      params: { lang: getPreferredLanguage() },
-      replace: true,
-    });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang/forgot-password'),
 });
 
 const rootKnowledgeBaseRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/knowledge-base',
-  beforeLoad: () => {
-    throw redirect({
-      to: '/$lang/knowledge-base',
-      params: { lang: getPreferredLanguage() },
-      replace: true,
-    });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang/knowledge-base'),
 });
 
 const rootAdminRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin',
-  beforeLoad: () => {
-    throw redirect({
-      to: '/$lang/admin',
-      params: { lang: getPreferredLanguage() },
-      replace: true,
-    });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang/admin'),
 });
 
 const rootLlmProvidersRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/llm-providers',
-  beforeLoad: () => {
-    throw redirect({
-      to: '/$lang/admin/llm-providers',
-      params: { lang: getPreferredLanguage() },
-      replace: true,
-    });
-  },
+  beforeLoad: createPreferredLangRedirect('/$lang/admin/llm-providers'),
 });
 
 const langRoute = createRoute({
@@ -184,72 +188,42 @@ const langSignInRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
   }),
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    redirectIfAuthenticated(user, `/${params.lang}`);
-  },
+  beforeLoad: redirectGuestBeforeLoad,
   component: SignInPage,
 });
 
 const langSignUpRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/sign-up',
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    redirectIfAuthenticated(user, `/${params.lang}`);
-  },
+  beforeLoad: redirectGuestBeforeLoad,
   component: SignUpPage,
 });
 
 const langForgotPasswordRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/forgot-password',
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    redirectIfAuthenticated(user, `/${params.lang}`);
-  },
+  beforeLoad: redirectGuestBeforeLoad,
   component: ForgotPasswordPage,
 });
 
 const langKnowledgeBaseRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/knowledge-base',
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    requireRole(user, [UserRole.ADMIN], {
-      signInHref: `/${params.lang}/sign-in`,
-      redirectTo: `/${params.lang}/knowledge-base`,
-      forbiddenHref: `/${params.lang}`,
-    });
-  },
+  beforeLoad: createAdminBeforeLoad('/knowledge-base'),
   component: KnowledgeBasePage,
 });
 
 const langAdminRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/admin',
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    requireRole(user, [UserRole.ADMIN], {
-      signInHref: `/${params.lang}/sign-in`,
-      redirectTo: `/${params.lang}/admin`,
-      forbiddenHref: `/${params.lang}`,
-    });
-  },
+  beforeLoad: createAdminBeforeLoad('/admin'),
   component: OperatorAdminPage,
 });
 
 const langAdminLlmProvidersRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/admin/llm-providers',
-  beforeLoad: async ({ context, params }) => {
-    const user = await context.getAuthUser();
-    requireRole(user, [UserRole.ADMIN], {
-      signInHref: `/${params.lang}/sign-in`,
-      redirectTo: `/${params.lang}/admin/llm-providers`,
-      forbiddenHref: `/${params.lang}`,
-    });
-  },
+  beforeLoad: createAdminBeforeLoad('/admin/llm-providers'),
   component: LlmProvidersPage,
 });
 
