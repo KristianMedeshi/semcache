@@ -12,9 +12,11 @@ import {
   DEFAULT_LLM_TIMEOUT_MS,
   DEFAULT_LM_STUDIO_API_KEY,
   DEFAULT_PROVIDER_NAMES,
+  bootstrapLlmProviderSchema,
   resolveBootstrapModel,
+  validateEncryptionKeyIssue,
 } from '../config/llm.env';
-import { ApiKeyCryptoService, parseEncryptionKey } from '../crypto/api-key-crypto.service';
+import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import {
   LlmConfigRepository,
   type SeedInitialProviderRepoResult,
@@ -26,28 +28,8 @@ export const llmSeedEnvSchema = databaseOnlyEnvSchema
       .string()
       .trim()
       .min(1, 'Missing required environment variable: ENCRYPTION_KEY')
-      .superRefine((val, ctx) => {
-        try {
-          parseEncryptionKey(val);
-        } catch (error) {
-          ctx.addIssue({
-            code: 'custom',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
-          });
-        }
-      }),
-    BOOTSTRAP_LLM_PROVIDER: z.preprocess(
-      (val) => {
-        const normalized = emptyToUndefined(val);
-        return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
-      },
-      z
-        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
-        .default(LlmProviderType.OPENROUTER),
-    ),
+      .superRefine((val, ctx) => validateEncryptionKeyIssue(val, ctx)),
+    BOOTSTRAP_LLM_PROVIDER: bootstrapLlmProviderSchema,
     BOOTSTRAP_LLM_MODEL: optionalString(),
     BOOTSTRAP_LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     BOOTSTRAP_LLM_BASE_URL: optionalString(),

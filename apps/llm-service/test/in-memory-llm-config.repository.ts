@@ -13,6 +13,7 @@ import {
   type UpdateProviderRepoPatch,
   type UpsertRoutingConfigRepoInput,
 } from '../src/providers/llm-config.repository';
+import { pickDefined } from '../src/providers/llm-providers.mappers';
 
 export class InMemoryLlmConfigRepository {
   private readonly providers = new Map<string, LlmProviderRecord>();
@@ -23,29 +24,17 @@ export class InMemoryLlmConfigRepository {
     const allProviders = [...this.providers.values()].sort(
       (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.name.localeCompare(b.name),
     );
-    return allProviders.map((provider) => ({
-      ...provider,
-      models: this.getModelsForProvider(provider.id),
-    }));
+    return allProviders.map((provider) => this.withModels(provider));
   }
 
   async findProviderById(id: string): Promise<LlmProviderWithModels | null> {
     const provider = this.providers.get(id);
-    if (!provider) {
-      return null;
-    }
-    return {
-      ...provider,
-      models: this.getModelsForProvider(id),
-    };
+    return provider ? this.withModels(provider) : null;
   }
 
   async findModelById(providerId: string, modelId: string): Promise<LlmModelRecord | null> {
     const model = this.models.get(modelId);
-    if (!model || model.providerId !== providerId) {
-      return null;
-    }
-    return model;
+    return model && model.providerId === providerId ? model : null;
   }
 
   async findEnabledModelByIdentifier(
@@ -65,11 +54,7 @@ export class InMemoryLlmConfigRepository {
   }
 
   async createProvider(input: CreateProviderRepoInput): Promise<LlmProviderWithModels> {
-    for (const existing of this.providers.values()) {
-      if (existing.name === input.name) {
-        throw new ConflictException(`LLM provider "${input.name}" already exists`);
-      }
-    }
+    this.assertUniqueProviderName(input.name);
 
     const now = new Date();
     const provider: LlmProviderRecord = {
@@ -106,10 +91,7 @@ export class InMemoryLlmConfigRepository {
     }
 
     this.providers.set(provider.id, provider);
-    return {
-      ...provider,
-      models: createdModels,
-    };
+    return { ...provider, models: createdModels };
   }
 
   async updateProvider(
@@ -122,27 +104,17 @@ export class InMemoryLlmConfigRepository {
     }
 
     if (patch.name !== undefined && patch.name !== existing.name) {
-      for (const other of this.providers.values()) {
-        if (other.id !== id && other.name === patch.name) {
-          throw new ConflictException(`LLM provider "${patch.name}" already exists`);
-        }
-      }
+      this.assertUniqueProviderName(patch.name, id);
     }
 
     const updated: LlmProviderRecord = {
       ...existing,
-      ...(patch.name !== undefined ? { name: patch.name } : {}),
-      ...(patch.baseUrl !== undefined ? { baseUrl: patch.baseUrl } : {}),
-      ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-      ...(patch.timeoutMs !== undefined ? { timeoutMs: patch.timeoutMs } : {}),
+      ...pickDefined(patch),
       updatedAt: new Date(),
     };
 
     this.providers.set(id, updated);
-    return {
-      ...updated,
-      models: this.getModelsForProvider(id),
-    };
+    return this.withModels(updated);
   }
 
   async replaceProviderApiKey(
@@ -162,10 +134,7 @@ export class InMemoryLlmConfigRepository {
       updatedAt: now,
     };
     this.providers.set(id, updated);
-    return {
-      ...updated,
-      models: this.getModelsForProvider(id),
-    };
+    return this.withModels(updated);
   }
 
   async deleteProvider(id: string): Promise<boolean> {
@@ -192,11 +161,7 @@ export class InMemoryLlmConfigRepository {
   }
 
   async createModel(providerId: string, input: CreateModelRepoInput): Promise<LlmModelRecord> {
-    for (const existing of this.models.values()) {
-      if (existing.providerId === providerId && existing.modelId === input.modelId) {
-        throw new ConflictException(`Model "${input.modelId}" already exists for this provider`);
-      }
-    }
+    this.assertUniqueModelId(providerId, input.modelId);
 
     const now = new Date();
     const model: LlmModelRecord = {
@@ -223,22 +188,12 @@ export class InMemoryLlmConfigRepository {
     }
 
     if (patch.modelId !== undefined && patch.modelId !== existing.modelId) {
-      for (const other of this.models.values()) {
-        if (
-          other.providerId === providerId &&
-          other.id !== modelId &&
-          other.modelId === patch.modelId
-        ) {
-          throw new ConflictException(`Model "${patch.modelId}" already exists for this provider`);
-        }
-      }
+      this.assertUniqueModelId(providerId, patch.modelId, modelId);
     }
 
     const updated: LlmModelRecord = {
       ...existing,
-      ...(patch.modelId !== undefined ? { modelId: patch.modelId } : {}),
-      ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
-      ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+      ...pickDefined(patch),
       updatedAt: new Date(),
     };
     this.models.set(modelId, updated);
@@ -366,12 +321,29 @@ export class InMemoryLlmConfigRepository {
     };
   }
 
-  private getModelsForProvider(providerId: string): LlmModelRecord[] {
-    return [...this.models.values()]
-      .filter((m) => m.providerId === providerId)
+  private assertUniqueProviderName(name: string, excludeId?: string): void {
+    for (const other of this.providers.values()) {
+      if (other.id !== excludeId && other.name === name) {
+        throw new ConflictException(`LLM provider "${name}" already exists`);
+      }
+    }
+  }
+
+  private assertUniqueModelId(providerId: string, modelId: string, excludeId?: string): void {
+    for (const other of this.models.values()) {
+      if (other.providerId === providerId && other.id !== excludeId && other.modelId === modelId) {
+        throw new ConflictException(`Model "${modelId}" already exists for this provider`);
+      }
+    }
+  }
+
+  private withModels(provider: LlmProviderRecord): LlmProviderWithModels {
+    const models = [...this.models.values()]
+      .filter((m) => m.providerId === provider.id)
       .sort(
         (a, b) =>
           a.createdAt.getTime() - b.createdAt.getTime() || a.modelId.localeCompare(b.modelId),
       );
+    return { ...provider, models };
   }
 }

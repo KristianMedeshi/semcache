@@ -25,79 +25,16 @@ import {
 import { LlmProviderType } from '@semcache/shared-types';
 import { DEFAULT_LM_STUDIO_API_KEY, DEFAULT_PROVIDER_MODELS } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
-import type { LlmModelRecord, LlmRoutingConfigRecord } from '../db/schema';
+import type { LlmModelRecord } from '../db/schema';
 import { sanitizeProviderErrorMessage } from '../llm/llm-call-builder';
 import { LlmProviderClientFactory } from '../llm/provider-client.factory';
+import { LlmConfigRepository, type LlmProviderWithModels } from './llm-config.repository';
 import {
-  DEFAULT_ROUTING_CONFIG_ID,
-  LlmConfigRepository,
-  type LlmProviderWithModels,
-} from './llm-config.repository';
-
-function toModelResponseDto(record: LlmModelRecord): LlmModelResponseDto {
-  return {
-    id: record.id,
-    providerId: record.providerId,
-    modelId: record.modelId,
-    displayName: record.displayName,
-    enabled: record.enabled,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
-
-function toProviderResponseDto(record: LlmProviderWithModels): LlmProviderResponseDto {
-  return {
-    id: record.id,
-    name: record.name,
-    type: record.type as LlmProviderType,
-    baseUrl: record.baseUrl,
-    enabled: record.enabled,
-    timeoutMs: record.timeoutMs,
-    hasApiKey: record.encryptedApiKey.length > 0,
-    apiKeyUpdatedAt: record.apiKeyUpdatedAt ? record.apiKeyUpdatedAt.toISOString() : null,
-    models: record.models.map(toModelResponseDto),
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
-
-function toRoutingConfigResponseDto(
-  record: LlmRoutingConfigRecord | null,
-): LlmRoutingConfigResponseDto {
-  if (!record) {
-    const nowIso = new Date().toISOString();
-    return {
-      id: DEFAULT_ROUTING_CONFIG_ID,
-      activeProviderId: null,
-      activeModelId: null,
-      fallbackProviderId: null,
-      fallbackModelId: null,
-      updatedBy: null,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-  }
-
-  return {
-    id: record.id,
-    activeProviderId: record.activeProviderId,
-    activeModelId: record.activeModelId,
-    fallbackProviderId: record.fallbackProviderId,
-    fallbackModelId: record.fallbackModelId,
-    updatedBy: record.updatedBy,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
-
-function normalizeBaseUrl(baseUrl?: string | null): string | null {
-  if (baseUrl === undefined || baseUrl === null) {
-    return null;
-  }
-  const trimmed = baseUrl.trim().replace(/\/+$/, '');
-  return trimmed.length > 0 ? trimmed : null;
-}
+  normalizeBaseUrl,
+  toModelResponseDto,
+  toProviderResponseDto,
+  toRoutingConfigResponseDto,
+} from './llm-providers.mappers';
 
 @Injectable()
 export class LlmProvidersService {
@@ -153,15 +90,11 @@ export class LlmProvidersService {
     await this.requireProvider(providerId);
 
     if (dto.enabled === false) {
-      const routing = await this.repository.getRoutingConfig();
-      if (routing?.activeProviderId === providerId) {
-        throw new ConflictException(
-          'Cannot disable the active LLM provider. Switch the active provider first.',
-        );
-      }
-      if (routing?.fallbackProviderId === providerId) {
-        await this.repository.clearFallbackIfMatches({ providerId });
-      }
+      await this.ensureNotActiveAndClearFallback({
+        kind: 'provider',
+        id: providerId,
+        action: 'disable',
+      });
     }
 
     const updated = await this.repository.updateProvider(providerId, {
@@ -180,16 +113,11 @@ export class LlmProvidersService {
 
   async deleteProvider(providerId: string): Promise<DeleteLlmProviderResponseDto> {
     await this.requireProvider(providerId);
-
-    const routing = await this.repository.getRoutingConfig();
-    if (routing?.activeProviderId === providerId) {
-      throw new ConflictException(
-        'Cannot remove the active LLM provider. Switch the active provider first.',
-      );
-    }
-    if (routing?.fallbackProviderId === providerId) {
-      await this.repository.clearFallbackIfMatches({ providerId });
-    }
+    await this.ensureNotActiveAndClearFallback({
+      kind: 'provider',
+      id: providerId,
+      action: 'remove',
+    });
 
     const deleted = await this.repository.deleteProvider(providerId);
     if (!deleted) {
@@ -231,15 +159,11 @@ export class LlmProvidersService {
     await this.requireModel(providerId, modelId);
 
     if (dto.enabled === false) {
-      const routing = await this.repository.getRoutingConfig();
-      if (routing?.activeModelId === modelId) {
-        throw new ConflictException(
-          'Cannot disable the active LLM model. Switch the active model first.',
-        );
-      }
-      if (routing?.fallbackModelId === modelId) {
-        await this.repository.clearFallbackIfMatches({ modelId });
-      }
+      await this.ensureNotActiveAndClearFallback({
+        kind: 'model',
+        id: modelId,
+        action: 'disable',
+      });
     }
 
     const updated = await this.repository.updateModel(providerId, modelId, {
@@ -257,16 +181,11 @@ export class LlmProvidersService {
 
   async deleteModel(providerId: string, modelId: string): Promise<DeleteLlmModelResponseDto> {
     await this.requireModel(providerId, modelId);
-
-    const routing = await this.repository.getRoutingConfig();
-    if (routing?.activeModelId === modelId) {
-      throw new ConflictException(
-        'Cannot remove the active LLM model. Switch the active model first.',
-      );
-    }
-    if (routing?.fallbackModelId === modelId) {
-      await this.repository.clearFallbackIfMatches({ modelId });
-    }
+    await this.ensureNotActiveAndClearFallback({
+      kind: 'model',
+      id: modelId,
+      action: 'remove',
+    });
 
     const deleted = await this.repository.deleteModel(providerId, modelId);
     if (!deleted) {
@@ -387,6 +306,32 @@ export class LlmProvidersService {
         latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
         message: sanitizedMessage,
       };
+    }
+  }
+
+  private async ensureNotActiveAndClearFallback(target: {
+    kind: 'provider' | 'model';
+    id: string;
+    action: 'disable' | 'remove';
+  }): Promise<void> {
+    const routing = await this.repository.getRoutingConfig();
+    if (!routing) {
+      return;
+    }
+
+    const activeId = target.kind === 'provider' ? routing.activeProviderId : routing.activeModelId;
+    if (activeId === target.id) {
+      throw new ConflictException(
+        `Cannot ${target.action} the active LLM ${target.kind}. Switch the active ${target.kind} first.`,
+      );
+    }
+
+    const fallbackId =
+      target.kind === 'provider' ? routing.fallbackProviderId : routing.fallbackModelId;
+    if (fallbackId === target.id) {
+      await this.repository.clearFallbackIfMatches(
+        target.kind === 'provider' ? { providerId: target.id } : { modelId: target.id },
+      );
     }
   }
 

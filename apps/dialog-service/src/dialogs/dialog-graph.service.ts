@@ -8,7 +8,6 @@ import type {
   LlmChatCompletionRequestDto,
   LlmChatCompletionResponseDto,
   LlmChatMessageDto,
-  LlmChatStreamEventDto,
   SemanticCacheTurnMetadataDto,
   SendMessageResponseDto,
 } from '@semcache/shared-dtos';
@@ -22,6 +21,7 @@ import {
   storeDialogSemanticCache,
   translateLlmRpcError,
 } from './dialog-downstream.client';
+import { streamLlmCompletionTurn } from './dialog-stream.helpers';
 import {
   CUSTOMER_SUPPORT_SYSTEM_PROMPT,
   type DialogTurnInput,
@@ -148,7 +148,9 @@ export class DialogGraphService {
         }
 
         const messagesForLlm = kbState.history ?? history;
-        llmSubscription = this.streamFromLlm({
+        llmSubscription = streamLlmCompletionTurn({
+          llmClient: this.llmClient,
+          logger: this.logger,
           input,
           messagesForLlm,
           baseState: {
@@ -162,6 +164,16 @@ export class DialogGraphService {
           cacheMeta,
           subscriber,
           isUnsubscribed: () => unsubscribed,
+          onComplete: async (fullState) => {
+            await this.storeSemanticCache(fullState);
+            await this.completeStreamTurn(
+              fullState,
+              userMessage,
+              cacheMeta,
+              subscriber,
+              () => unsubscribed,
+            );
+          },
         });
       };
 
@@ -176,81 +188,6 @@ export class DialogGraphService {
         llmSubscription?.unsubscribe();
       };
     });
-  }
-
-  private streamFromLlm(params: {
-    input: DialogTurnInput;
-    messagesForLlm: LlmChatMessageDto[];
-    baseState: DialogTurnStateType;
-    userMessage: DialogMessageResponseDto;
-    cacheMeta?: SemanticCacheTurnMetadataDto;
-    subscriber: Subscriber<DialogMessageStreamEventDto>;
-    isUnsubscribed: () => boolean;
-  }): Subscription {
-    let accumulatedContent = '';
-    let finalCompletion: LlmChatCompletionResponseDto | null = null;
-
-    return this.llmClient
-      .send<LlmChatStreamEventDto, LlmChatCompletionRequestDto>(
-        SERVICE_TCP_PATTERNS.LLM_CHAT_STREAM,
-        {
-          messages: params.messagesForLlm,
-          ...(params.input.model ? { model: params.input.model } : {}),
-        },
-      )
-      .subscribe({
-        next: (event) => {
-          if (params.isUnsubscribed()) {
-            return;
-          }
-          if (event.type === 'delta') {
-            accumulatedContent += event.delta;
-            params.subscriber.next({ type: 'delta', delta: event.delta });
-          } else if (event.type === 'done') {
-            finalCompletion = event.completion;
-          }
-        },
-        error: (error: unknown) => {
-          if (!params.isUnsubscribed()) {
-            params.subscriber.error(
-              translateLlmRpcError(error, params.input.dialog.id, this.logger),
-            );
-          }
-        },
-        complete: () => {
-          if (params.isUnsubscribed()) {
-            return;
-          }
-          if (!finalCompletion) {
-            params.subscriber.error(new BadGatewayException('Missing LLM completion payload'));
-            return;
-          }
-
-          const fullState: DialogTurnStateType = {
-            ...params.baseState,
-            llmCompletion: {
-              ...finalCompletion,
-              content: finalCompletion.content || accumulatedContent,
-            },
-          };
-
-          void this.storeSemanticCache(fullState)
-            .then(() =>
-              this.completeStreamTurn(
-                fullState,
-                params.userMessage,
-                params.cacheMeta,
-                params.subscriber,
-                params.isUnsubscribed,
-              ),
-            )
-            .catch((err: unknown) => {
-              if (!params.isUnsubscribed()) {
-                params.subscriber.error(err);
-              }
-            });
-        },
-      });
   }
 
   private completeStreamTurn(

@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { isPgUniqueViolation } from '@semcache/shared-config';
 import type { LlmProviderType } from '@semcache/shared-types';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { isPgUniqueViolation } from '@semcache/shared-config';
 import { LLM_DRIZZLE, type LlmDatabase } from '../db/database.module';
 import {
   type LlmModelRecord,
@@ -11,6 +11,7 @@ import {
   llmProviders,
   llmRoutingConfig,
 } from '../db/schema';
+import { pickDefined } from './llm-providers.mappers';
 
 export const DEFAULT_ROUTING_CONFIG_ID = 'default';
 
@@ -84,6 +85,17 @@ export interface SeedInitialProviderRepoResult {
   routingConfig?: LlmRoutingConfigRecord;
 }
 
+function emptyRuntimeSnapshot(hasAnyProvider: boolean): LlmRuntimeResolutionSnapshot {
+  return {
+    hasAnyProvider,
+    routingConfig: null,
+    activeProvider: null,
+    activeModel: null,
+    fallbackProvider: null,
+    fallbackModel: null,
+  };
+}
+
 @Injectable()
 export class LlmConfigRepository {
   constructor(@Inject(LLM_DRIZZLE) private readonly db: LlmDatabase) {}
@@ -120,20 +132,7 @@ export class LlmConfigRepository {
 
   async findProviderById(id: string): Promise<LlmProviderWithModels | null> {
     const [provider] = await this.db.select().from(llmProviders).where(eq(llmProviders.id, id));
-    if (!provider) {
-      return null;
-    }
-
-    const models = await this.db
-      .select()
-      .from(llmModels)
-      .where(eq(llmModels.providerId, id))
-      .orderBy(asc(llmModels.createdAt), asc(llmModels.modelId));
-
-    return {
-      ...provider,
-      models,
-    };
+    return this.attachModels(provider);
   }
 
   async findModelById(providerId: string, modelId: string): Promise<LlmModelRecord | null> {
@@ -173,17 +172,7 @@ export class LlmConfigRepository {
         const now = new Date();
         const [provider] = await tx
           .insert(llmProviders)
-          .values({
-            name: input.name,
-            type: input.type,
-            baseUrl: input.baseUrl,
-            encryptedApiKey: input.encryptedApiKey,
-            apiKeyUpdatedAt: now,
-            enabled: input.enabled,
-            timeoutMs: input.timeoutMs,
-            createdAt: now,
-            updatedAt: now,
-          })
+          .values(this.buildProviderInsertRow(input, now))
           .returning();
 
         const createdModels: LlmModelRecord[] = [];
@@ -227,29 +216,13 @@ export class LlmConfigRepository {
       const [updated] = await this.db
         .update(llmProviders)
         .set({
-          ...(patch.name !== undefined ? { name: patch.name } : {}),
-          ...(patch.baseUrl !== undefined ? { baseUrl: patch.baseUrl } : {}),
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(patch.timeoutMs !== undefined ? { timeoutMs: patch.timeoutMs } : {}),
+          ...pickDefined(patch),
           updatedAt: new Date(),
         })
         .where(eq(llmProviders.id, id))
         .returning();
 
-      if (!updated) {
-        return null;
-      }
-
-      const models = await this.db
-        .select()
-        .from(llmModels)
-        .where(eq(llmModels.providerId, id))
-        .orderBy(asc(llmModels.createdAt), asc(llmModels.modelId));
-
-      return {
-        ...updated,
-        models,
-      };
+      return this.attachModels(updated);
     } catch (error) {
       if (isPgUniqueViolation(error)) {
         throw new ConflictException(`LLM provider "${patch.name}" already exists`);
@@ -273,20 +246,7 @@ export class LlmConfigRepository {
       .where(eq(llmProviders.id, id))
       .returning();
 
-    if (!updated) {
-      return null;
-    }
-
-    const models = await this.db
-      .select()
-      .from(llmModels)
-      .where(eq(llmModels.providerId, id))
-      .orderBy(asc(llmModels.createdAt), asc(llmModels.modelId));
-
-    return {
-      ...updated,
-      models,
-    };
+    return this.attachModels(updated);
   }
 
   async deleteProvider(id: string): Promise<boolean> {
@@ -329,9 +289,7 @@ export class LlmConfigRepository {
       const [updated] = await this.db
         .update(llmModels)
         .set({
-          ...(patch.modelId !== undefined ? { modelId: patch.modelId } : {}),
-          ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+          ...pickDefined(patch),
           updatedAt: new Date(),
         })
         .where(and(eq(llmModels.id, modelId), eq(llmModels.providerId, providerId)))
@@ -417,28 +375,13 @@ export class LlmConfigRepository {
 
   async getRuntimeResolutionSnapshot(): Promise<LlmRuntimeResolutionSnapshot> {
     const [anyProvider] = await this.db.select({ id: llmProviders.id }).from(llmProviders).limit(1);
-
     if (!anyProvider) {
-      return {
-        hasAnyProvider: false,
-        routingConfig: null,
-        activeProvider: null,
-        activeModel: null,
-        fallbackProvider: null,
-        fallbackModel: null,
-      };
+      return emptyRuntimeSnapshot(false);
     }
 
     const routingConfig = await this.getRoutingConfig();
     if (!routingConfig) {
-      return {
-        hasAnyProvider: true,
-        routingConfig: null,
-        activeProvider: null,
-        activeModel: null,
-        fallbackProvider: null,
-        fallbackModel: null,
-      };
+      return emptyRuntimeSnapshot(true);
     }
 
     const providerIds = [routingConfig.activeProviderId, routingConfig.fallbackProviderId].filter(
@@ -490,17 +433,7 @@ export class LlmConfigRepository {
       const now = new Date();
       const [provider] = await tx
         .insert(llmProviders)
-        .values({
-          name: input.name,
-          type: input.type,
-          baseUrl: input.baseUrl,
-          encryptedApiKey: input.encryptedApiKey,
-          apiKeyUpdatedAt: now,
-          enabled: true,
-          timeoutMs: input.timeoutMs,
-          createdAt: now,
-          updatedAt: now,
-        })
+        .values(this.buildProviderInsertRow({ ...input, enabled: true }, now))
         .returning();
 
       const [model] = await tx
@@ -548,5 +481,43 @@ export class LlmConfigRepository {
         routingConfig,
       };
     });
+  }
+
+  private buildProviderInsertRow(
+    input: Omit<CreateProviderRepoInput, 'models'>,
+    now: Date,
+  ) {
+    return {
+      name: input.name,
+      type: input.type,
+      baseUrl: input.baseUrl,
+      encryptedApiKey: input.encryptedApiKey,
+      apiKeyUpdatedAt: now,
+      enabled: input.enabled,
+      timeoutMs: input.timeoutMs,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  private findModelsByProviderId(providerId: string): Promise<LlmModelRecord[]> {
+    return this.db
+      .select()
+      .from(llmModels)
+      .where(eq(llmModels.providerId, providerId))
+      .orderBy(asc(llmModels.createdAt), asc(llmModels.modelId));
+  }
+
+  private async attachModels(
+    provider: LlmProviderRecord | undefined,
+  ): Promise<LlmProviderWithModels | null> {
+    if (!provider) {
+      return null;
+    }
+    const models = await this.findModelsByProviderId(provider.id);
+    return {
+      ...provider,
+      models,
+    };
   }
 }

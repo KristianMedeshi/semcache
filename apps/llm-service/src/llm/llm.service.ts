@@ -19,9 +19,13 @@ import { Observable } from 'rxjs';
 import { type LlmEnv, isFreeOpenRouterModel, normalizeLocalModelId } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmProviderRecord } from '../db/schema';
-import { LlmConfigRepository } from '../providers/llm-config.repository';
+import {
+  LlmConfigRepository,
+  type LlmRuntimeResolutionSnapshot,
+} from '../providers/llm-config.repository';
 import {
   type PreparedChatCall,
+  buildAiCallOptions,
   buildLlmCompletionResponse,
   extractPromptMessages,
   formatProviderErrorLog,
@@ -130,9 +134,60 @@ export class LlmService {
     }
 
     const { instructions, messages } = extractPromptMessages(dto);
-    const requestedModel = dto.model?.trim();
-    let primaryProvider: LlmProviderRecord | null = null;
-    let targetModel = '';
+    const { primaryProvider, targetModel, attachFallback } = await this.resolvePrimaryTarget(
+      dto.model?.trim(),
+      snapshot,
+    );
+
+    if (!primaryProvider.encryptedApiKey) {
+      throw new ServiceUnavailableException(
+        `LLM provider "${primaryProvider.name}" has no stored API key`,
+      );
+    }
+
+    const secrets: string[] = [];
+    const primaryApiKey = this.apiKeyCryptoService.decrypt(primaryProvider.encryptedApiKey);
+    secrets.push(primaryApiKey);
+
+    const primaryLanguageModel = clientFactory.createLanguageModel({
+      type: primaryProvider.type as LlmProviderType,
+      apiKey: primaryApiKey,
+      baseUrl: primaryProvider.baseUrl,
+      modelId: targetModel,
+    });
+
+    const fallbackLanguageModel = this.buildFallbackModel(
+      attachFallback,
+      snapshot,
+      clientFactory,
+      secrets,
+    );
+
+    return {
+      targetModel,
+      callOptions: buildAiCallOptions({
+        model: primaryLanguageModel,
+        fallback: fallbackLanguageModel,
+        timeout: primaryProvider.timeoutMs,
+        instructions,
+        messages,
+        temperature: dto.temperature,
+        maxTokens: dto.maxTokens,
+      }),
+      secrets,
+    };
+  }
+
+  private async resolvePrimaryTarget(
+    requestedModel: string | undefined,
+    snapshot: LlmRuntimeResolutionSnapshot,
+  ): Promise<{
+    primaryProvider: LlmProviderRecord;
+    targetModel: string;
+    attachFallback: boolean;
+  }> {
+    let primaryProvider: LlmProviderRecord;
+    let targetModel: string;
     let attachFallback = false;
 
     if (!requestedModel) {
@@ -151,14 +206,13 @@ export class LlmService {
       attachFallback = true;
     } else {
       const explicitMatch =
-        await this.llmConfigRepository.findEnabledModelByIdentifier(requestedModel);
+        await this.llmConfigRepository!.findEnabledModelByIdentifier(requestedModel);
       if (explicitMatch) {
         primaryProvider = explicitMatch.provider;
         targetModel = explicitMatch.model.modelId;
         attachFallback = snapshot.activeModel?.id === explicitMatch.model.id;
       } else if (
-        snapshot.activeProvider &&
-        snapshot.activeProvider.enabled &&
+        snapshot.activeProvider?.enabled &&
         snapshot.activeProvider.type === LlmProviderType.OPENROUTER &&
         isFreeOpenRouterModel(requestedModel)
       ) {
@@ -170,63 +224,39 @@ export class LlmService {
       }
     }
 
-    const primaryType = primaryProvider.type as LlmProviderType;
-    if (primaryType === LlmProviderType.LM_STUDIO) {
+    if (primaryProvider.type === LlmProviderType.LM_STUDIO) {
       targetModel = normalizeLocalModelId(targetModel);
     }
 
-    if (!primaryProvider.encryptedApiKey) {
-      throw new ServiceUnavailableException(
-        `LLM provider "${primaryProvider.name}" has no stored API key`,
-      );
-    }
+    return { primaryProvider, targetModel, attachFallback };
+  }
 
-    const secrets: string[] = [];
-    const primaryApiKey = this.apiKeyCryptoService.decrypt(primaryProvider.encryptedApiKey);
-    secrets.push(primaryApiKey);
-
-    const primaryLanguageModel = clientFactory.createLanguageModel({
-      type: primaryType,
-      apiKey: primaryApiKey,
-      baseUrl: primaryProvider.baseUrl,
-      modelId: targetModel,
-    });
-
-    let fallbackLanguageModel:
-      ReturnType<LlmProviderClientFactory['createLanguageModel']> | undefined;
+  private buildFallbackModel(
+    attachFallback: boolean,
+    snapshot: LlmRuntimeResolutionSnapshot,
+    clientFactory: LlmProviderClientFactory,
+    secrets: string[],
+  ): ReturnType<LlmProviderClientFactory['createLanguageModel']> | undefined {
     if (
-      attachFallback &&
-      snapshot.fallbackProvider &&
-      snapshot.fallbackModel &&
-      snapshot.fallbackProvider.enabled &&
-      snapshot.fallbackModel.enabled &&
-      snapshot.fallbackProvider.encryptedApiKey
+      !attachFallback ||
+      !snapshot.fallbackProvider?.enabled ||
+      !snapshot.fallbackModel?.enabled ||
+      !snapshot.fallbackProvider.encryptedApiKey
     ) {
-      const fallbackApiKey = this.apiKeyCryptoService.decrypt(
-        snapshot.fallbackProvider.encryptedApiKey,
-      );
-      secrets.push(fallbackApiKey);
-      fallbackLanguageModel = clientFactory.createLanguageModel({
-        type: snapshot.fallbackProvider.type as LlmProviderType,
-        apiKey: fallbackApiKey,
-        baseUrl: snapshot.fallbackProvider.baseUrl,
-        modelId: snapshot.fallbackModel.modelId,
-      });
+      return undefined;
     }
 
-    return {
-      targetModel,
-      callOptions: {
-        model: primaryLanguageModel,
-        ...(fallbackLanguageModel ? { fallback: fallbackLanguageModel } : {}),
-        timeout: primaryProvider.timeoutMs,
-        ...(instructions !== undefined ? { instructions } : {}),
-        messages,
-        ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
-        ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
-      },
-      secrets,
-    };
+    const fallbackApiKey = this.apiKeyCryptoService!.decrypt(
+      snapshot.fallbackProvider.encryptedApiKey,
+    );
+    secrets.push(fallbackApiKey);
+
+    return clientFactory.createLanguageModel({
+      type: snapshot.fallbackProvider.type as LlmProviderType,
+      apiKey: fallbackApiKey,
+      baseUrl: snapshot.fallbackProvider.baseUrl,
+      modelId: snapshot.fallbackModel.modelId,
+    });
   }
 
   private toProviderException(

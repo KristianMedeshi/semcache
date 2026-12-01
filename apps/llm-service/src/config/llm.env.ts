@@ -65,21 +65,48 @@ export function resolveBootstrapModel(provider: LlmProviderType, model?: string)
   return DEFAULT_PROVIDER_MODELS[provider];
 }
 
+/**
+ * Shared Zod field for `BOOTSTRAP_LLM_PROVIDER` (case-insensitive enum with OpenRouter default).
+ */
+export const bootstrapLlmProviderSchema = z.preprocess(
+  (val) => {
+    const normalized = emptyToUndefined(val);
+    return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
+  },
+  z
+    .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
+    .default(LlmProviderType.OPENROUTER),
+);
+
+/**
+ * Validates `ENCRYPTION_KEY` format and records a Zod custom issue on failure.
+ */
+export function validateEncryptionKeyIssue(
+  value: string,
+  ctx: z.RefinementCtx,
+  path?: (string | number)[],
+): void {
+  try {
+    parseEncryptionKey(value);
+  } catch (error) {
+    ctx.addIssue({
+      code: 'custom',
+      ...(path ? { path } : {}),
+      message:
+        error instanceof Error
+          ? error.message
+          : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
+    });
+  }
+}
+
 export const llmEnvSchema = baseEnvSchema
   .extend({
     LLM_SERVICE_HOST: optionalString(),
     LLM_SERVICE_PORT: positiveInt('LLM_SERVICE_PORT').optional(),
     DATABASE_URL: defaultString(''),
     ENCRYPTION_KEY: defaultString(''),
-    BOOTSTRAP_LLM_PROVIDER: z.preprocess(
-      (val) => {
-        const normalized = emptyToUndefined(val);
-        return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
-      },
-      z
-        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
-        .default(LlmProviderType.OPENROUTER),
-    ),
+    BOOTSTRAP_LLM_PROVIDER: bootstrapLlmProviderSchema,
     BOOTSTRAP_LLM_MODEL: optionalString(),
     BOOTSTRAP_LLM_API_KEY: defaultString(''),
     BOOTSTRAP_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
@@ -89,18 +116,7 @@ export const llmEnvSchema = baseEnvSchema
   .superRefine(checkInternalSecret)
   .superRefine((data, ctx) => {
     if (data.ENCRYPTION_KEY.length > 0) {
-      try {
-        parseEncryptionKey(data.ENCRYPTION_KEY);
-      } catch (error) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['ENCRYPTION_KEY'],
-          message:
-            error instanceof Error
-              ? error.message
-              : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
-        });
-      }
+      validateEncryptionKeyIssue(data.ENCRYPTION_KEY, ctx, ['ENCRYPTION_KEY']);
     } else if (
       data.NODE_ENV === 'production' &&
       data.BOOTSTRAP_LLM_PROVIDER !== LlmProviderType.LM_STUDIO
