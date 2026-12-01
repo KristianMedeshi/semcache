@@ -1,18 +1,9 @@
-import { Link } from '@tanstack/react-router';
 import type {
   LlmModelResponseDto,
   LlmProviderResponseDto,
   UserResponseDto,
 } from '@semcache/shared-dtos';
-import {
-  ArrowLeft,
-  BookOpen,
-  Cpu,
-  Loader2,
-  Plus,
-  RefreshCw,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Cpu, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,7 +15,6 @@ import { LlmModelDialog } from '@/features/llm-providers/ui/llm-model-dialog';
 import { LlmProviderCard } from '@/features/llm-providers/ui/llm-provider-card';
 import { LlmProviderDialog } from '@/features/llm-providers/ui/llm-provider-dialog';
 import { LlmRoutingConfigCard } from '@/features/llm-providers/ui/llm-routing-config-card';
-import { resolveLanguage } from '@/i18n';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { OperatorWorkspaceShell } from '@/widgets/operator-workspace-shell/ui/operator-workspace-shell';
@@ -34,8 +24,7 @@ export interface LlmProvidersWorkspaceProps {
 }
 
 export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
-  const { t, i18n } = useTranslation();
-  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const { t } = useTranslation();
 
   const providersQuery = useLlmProvidersQuery();
   const routingQuery = useLlmRoutingConfigQuery();
@@ -67,32 +56,11 @@ export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
   return (
     <>
       <OperatorWorkspaceShell
+        currentSection="llm-providers"
         title={t('llmProviders.pageTitle')}
         badgeIcon={<Cpu className="size-3" />}
         badgeLabel={t('admin.adminBadge')}
         userEmail={user.email}
-        toolbarLeft={
-          <>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/$lang" params={{ lang }}>
-                <ArrowLeft className="size-4" />
-                <span>{t('common.supportChat')}</span>
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/$lang/admin" params={{ lang }}>
-                <SlidersHorizontal className="size-4 text-primary" />
-                <span>{t('common.adminPanel')}</span>
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/$lang/knowledge-base" params={{ lang }}>
-                <BookOpen className="size-4 text-primary" />
-                <span>{t('common.knowledgeBase')}</span>
-              </Link>
-            </Button>
-          </>
-        }
         toolbarRight={
           <>
             <Button

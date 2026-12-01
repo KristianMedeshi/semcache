@@ -28,18 +28,12 @@ import {
   useUpdateLlmModelMutation,
   useUpdateLlmProviderMutation,
 } from '@/features/llm-providers/model/use-llm-providers';
-import { getAuthServerError } from '@/shared/api/api-client';
+import { LlmProviderModelRow } from '@/features/llm-providers/ui/llm-provider-model-row';
+import { runWithErrorToast } from '@/shared/lib/toast';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Separator } from '@/shared/ui/separator';
 
 export interface LlmProviderCardProps {
@@ -72,8 +66,8 @@ export function LlmProviderCard({
   const isActiveProvider = routingConfig?.activeProviderId === provider.id;
   const isFallbackProvider = routingConfig?.fallbackProviderId === provider.id;
 
-  const handleTestConnectivity = async () => {
-    try {
+  const handleTestConnectivity = () =>
+    runWithErrorToast(async () => {
       const result = await testProviderMutation.mutateAsync({ providerId: provider.id });
       setLastTestResult(result);
       if (result.ok) {
@@ -92,14 +86,11 @@ export function LlmProviderCard({
           }),
         );
       }
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.card.testErrorToast')));
-    }
-  };
+    }, t('llmProviders.card.testErrorToast'));
 
-  const handleToggleProvider = async () => {
+  const handleToggleProvider = () => {
     const nextEnabled = !provider.enabled;
-    try {
+    return runWithErrorToast(async () => {
       await updateProviderMutation.mutateAsync({
         providerId: provider.id,
         dto: { enabled: nextEnabled },
@@ -112,24 +103,19 @@ export function LlmProviderCard({
             : t('llmProviders.card.disabled').toLowerCase(),
         }),
       );
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.card.toggleErrorToast')));
-    }
+    }, t('llmProviders.card.toggleErrorToast'));
   };
 
-  const handleDeleteProvider = async () => {
-    try {
+  const handleDeleteProvider = () =>
+    runWithErrorToast(async () => {
       await deleteProviderMutation.mutateAsync(provider.id);
       toast.success(t('llmProviders.card.deletedToast', { name: provider.name }));
       setConfirmDeleteOpen(false);
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.card.deleteErrorToast')));
-    }
-  };
+    }, t('llmProviders.card.deleteErrorToast'));
 
-  const handleToggleModel = async (model: LlmModelResponseDto) => {
+  const handleToggleModel = (model: LlmModelResponseDto) => {
     const nextEnabled = !model.enabled;
-    try {
+    return runWithErrorToast(async () => {
       await updateModelMutation.mutateAsync({
         providerId: provider.id,
         modelId: model.id,
@@ -143,22 +129,17 @@ export function LlmProviderCard({
             : t('llmProviders.card.disabled').toLowerCase(),
         }),
       );
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.card.modelToggleErrorToast')));
-    }
+    }, t('llmProviders.card.modelToggleErrorToast'));
   };
 
-  const handleDeleteModel = async (model: LlmModelResponseDto) => {
-    try {
+  const handleDeleteModel = (model: LlmModelResponseDto) =>
+    runWithErrorToast(async () => {
       await deleteModelMutation.mutateAsync({
         providerId: provider.id,
         modelId: model.id,
       });
       toast.success(t('llmProviders.card.modelDeletedToast', { model: model.modelId }));
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.card.modelDeleteErrorToast')));
-    }
-  };
+    }, t('llmProviders.card.modelDeleteErrorToast'));
 
   return (
     <>
@@ -314,103 +295,34 @@ export function LlmProviderCard({
             <p className="text-xs text-muted-foreground">{t('llmProviders.card.noModels')}</p>
           ) : (
             <div className="divide-y rounded-lg border">
-              {provider.models.map((model) => {
-                const isActiveModel = routingConfig?.activeModelId === model.id;
-                const isFallbackModel = routingConfig?.fallbackModelId === model.id;
-                return (
-                  <div
-                    key={model.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium">{model.displayName}</span>
-                        <Badge variant={model.enabled ? 'success' : 'secondary'}>
-                          {model.enabled
-                            ? t('llmProviders.card.enabled')
-                            : t('llmProviders.card.disabled')}
-                        </Badge>
-                        {isActiveModel ? (
-                          <Badge variant="teal">{t('llmProviders.card.activeBadge')}</Badge>
-                        ) : null}
-                        {isFallbackModel ? (
-                          <Badge variant="secondary">{t('llmProviders.card.fallbackBadge')}</Badge>
-                        ) : null}
-                      </div>
-                      <p className="truncate font-mono text-xs text-muted-foreground">
-                        {model.modelId}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onEditModel(provider, model)}
-                      >
-                        {t('llmProviders.card.editModel')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleToggleModel(model)}
-                        disabled={updateModelMutation.isPending || (isActiveModel && model.enabled)}
-                      >
-                        {model.enabled
-                          ? t('llmProviders.card.disableProvider')
-                          : t('llmProviders.card.enableProvider')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteModel(model)}
-                        disabled={deleteModelMutation.isPending || isActiveModel}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        {t('llmProviders.card.removeModel')}
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+              {provider.models.map((model) => (
+                <LlmProviderModelRow
+                  key={model.id}
+                  model={model}
+                  isActiveModel={routingConfig?.activeModelId === model.id}
+                  isFallbackModel={routingConfig?.fallbackModelId === model.id}
+                  isUpdating={updateModelMutation.isPending}
+                  isDeleting={deleteModelMutation.isPending}
+                  onEdit={() => onEditModel(provider, model)}
+                  onToggle={() => void handleToggleModel(model)}
+                  onDelete={() => void handleDeleteModel(model)}
+                />
+              ))}
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {t('llmProviders.card.confirmDeleteTitle', { name: provider.name })}
-            </DialogTitle>
-            <DialogDescription>{t('llmProviders.card.confirmDeleteDescription')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmDeleteOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDeleteProvider}
-              disabled={deleteProviderMutation.isPending}
-            >
-              {deleteProviderMutation.isPending ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  <span>{t('common.deleting')}</span>
-                </>
-              ) : (
-                <span>{t('llmProviders.card.removeProvider')}</span>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={t('llmProviders.card.confirmDeleteTitle', { name: provider.name })}
+        description={t('llmProviders.card.confirmDeleteDescription')}
+        confirmLabel={t('llmProviders.card.removeProvider')}
+        pendingLabel={t('common.deleting')}
+        isPending={deleteProviderMutation.isPending}
+        onConfirm={() => void handleDeleteProvider()}
+      />
     </>
   );
 }

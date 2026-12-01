@@ -1,17 +1,6 @@
-import { Link } from '@tanstack/react-router';
 import type { KnowledgeDocumentResponseDto, UserResponseDto } from '@semcache/shared-dtos';
 import { KnowledgeDocumentStatus, QueryCategory } from '@semcache/shared-types';
-import {
-  ArrowLeft,
-  BookOpen,
-  FileText,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  UploadCloud,
-} from 'lucide-react';
+import { BookOpen, FileText, Loader2, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -30,7 +19,6 @@ import { KnowledgeBaseRetrievalTester } from '@/features/knowledge-base/ui/knowl
 import { KnowledgeBaseStats } from '@/features/knowledge-base/ui/knowledge-base-stats';
 import { KnowledgeBaseUploadDialog } from '@/features/knowledge-base/ui/knowledge-base-upload-dialog';
 import { QueryCategorySelect } from '@/features/knowledge-base/ui/query-category-select';
-import { resolveLanguage } from '@/i18n';
 import { runWithErrorToast } from '@/shared/lib/toast';
 import { useFileDropZone } from '@/shared/lib/use-file-drop-zone';
 import { Button } from '@/shared/ui/button';
@@ -44,8 +32,7 @@ export interface KnowledgeBaseWorkspaceProps {
 }
 
 export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
-  const { t, i18n } = useTranslation();
-  const lang = resolveLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const { t } = useTranslation();
   const statusLabels = getStatusLabels(t);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<QueryCategory | 'all'>('all');
@@ -132,6 +119,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
   return (
     <>
       <OperatorWorkspaceShell
+        currentSection="knowledge-base"
         title={t('knowledgeBase.pageTitle')}
         badgeIcon={<BookOpen className="size-3" />}
         badgeLabel={t('knowledgeBase.ragCorpusBadge')}
@@ -139,22 +127,6 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
         containerProps={dropZoneProps}
         containerClassName="relative"
         overlay={dropOverlay}
-        toolbarLeft={
-          <>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/$lang" params={{ lang }}>
-                <ArrowLeft className="size-4" />
-                <span>{t('common.supportChat')}</span>
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/$lang/admin" params={{ lang }}>
-                <SlidersHorizontal className="size-4 text-primary" />
-                <span>{t('common.adminPanel')}</span>
-              </Link>
-            </Button>
-          </>
-        }
         toolbarRight={
           <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
             <Plus className="size-4" />

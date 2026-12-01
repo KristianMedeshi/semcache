@@ -23,6 +23,17 @@ function createTestRouter() {
   });
 }
 
+async function expectRedirectToSignIn(entryPath: string, expectedRedirect: string) {
+  window.history.replaceState({}, '', entryPath);
+  render(<App router={createTestRouter()} />);
+
+  expect(await screen.findByText('Welcome back')).toBeVisible();
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/en/sign-in');
+    expect(window.location.search).toBe(`?redirect=${encodeURIComponent(expectedRedirect)}`);
+  });
+}
+
 describe('App', () => {
   it('renders the SemCache Telecom portal in light mode at /en by default', async () => {
     window.history.replaceState({}, '', '/');
@@ -46,14 +57,7 @@ describe('App', () => {
 
   it('redirects unauthenticated visitors on /en/<uuid> to sign-in with redirect param', async () => {
     const dialogUuid = '22222222-2222-4222-8222-222222222222';
-    window.history.replaceState({}, '', `/en/${dialogUuid}`);
-    render(<App router={createTestRouter()} />);
-
-    expect(await screen.findByText('Welcome back')).toBeVisible();
-    await waitFor(() => {
-      expect(window.location.pathname).toBe('/en/sign-in');
-      expect(window.location.search).toBe(`?redirect=${encodeURIComponent(`/en/${dialogUuid}`)}`);
-    });
+    await expectRedirectToSignIn(`/en/${dialogUuid}`, `/en/${dialogUuid}`);
   });
 
   it('redirects invalid dialog suffix /en/not-a-uuid to /en', async () => {
@@ -68,13 +72,6 @@ describe('App', () => {
 
   it('redirects unprefixed /<uuid> to /en/<uuid> and enforces auth', async () => {
     const dialogUuid = '33333333-3333-4333-8333-333333333333';
-    window.history.replaceState({}, '', `/${dialogUuid}`);
-    render(<App router={createTestRouter()} />);
-
-    expect(await screen.findByText('Welcome back')).toBeVisible();
-    await waitFor(() => {
-      expect(window.location.pathname).toBe('/en/sign-in');
-      expect(window.location.search).toBe(`?redirect=${encodeURIComponent(`/en/${dialogUuid}`)}`);
-    });
+    await expectRedirectToSignIn(`/${dialogUuid}`, `/en/${dialogUuid}`);
   });
 });

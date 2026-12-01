@@ -1,19 +1,18 @@
 import { LLM_PROVIDER_VALIDATION_LIMITS, type LlmProviderResponseDto } from '@semcache/shared-dtos';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useReplaceLlmProviderApiKeyMutation } from '@/features/llm-providers/model/use-llm-providers';
-import { getAuthServerError } from '@/shared/api/api-client';
-import { Button } from '@/shared/ui/button';
+import { runWithErrorToast } from '@/shared/lib/toast';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { FormDialogFooter } from '@/shared/ui/form-dialog-footer';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
@@ -46,18 +45,14 @@ export function LlmApiKeyDialog({ open, onOpenChange, provider }: LlmApiKeyDialo
       return;
     }
 
-    try {
+    await runWithErrorToast(async () => {
       await replaceMutation.mutateAsync({
         providerId: provider.id,
         dto: { apiKey: trimmed },
       });
       toast.success(t('llmProviders.apiKeyDialog.replacedToast', { name: provider.name }));
       onOpenChange(false);
-    } catch (error) {
-      toast.error(
-        getAuthServerError(error as Error, t('llmProviders.apiKeyDialog.replaceErrorToast')),
-      );
-    }
+    }, t('llmProviders.apiKeyDialog.replaceErrorToast'));
   };
 
   return (
@@ -88,21 +83,12 @@ export function LlmApiKeyDialog({ open, onOpenChange, provider }: LlmApiKeyDialo
             />
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={replaceMutation.isPending}>
-              {replaceMutation.isPending ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  <span>{t('llmProviders.apiKeyDialog.replacing')}</span>
-                </>
-              ) : (
-                <span>{t('llmProviders.apiKeyDialog.submit')}</span>
-              )}
-            </Button>
-          </DialogFooter>
+          <FormDialogFooter
+            onCancel={() => onOpenChange(false)}
+            isSubmitting={replaceMutation.isPending}
+            submitLabel={t('llmProviders.apiKeyDialog.submit')}
+            submittingLabel={t('llmProviders.apiKeyDialog.replacing')}
+          />
         </form>
       </DialogContent>
     </Dialog>

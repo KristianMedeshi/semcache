@@ -1,37 +1,28 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from '@tanstack/react-router';
 import type {
   DialogStatsResponseDto,
   KnowledgeDocumentResponseDto,
   SemanticCacheSettingsResponseDto,
   SemanticCacheStatsResponseDto,
-  UserResponseDto,
 } from '@semcache/shared-dtos';
 import {
   CacheMode,
   KnowledgeDocumentFormat,
   KnowledgeDocumentStatus,
   QueryCategory,
-  UserRole,
 } from '@semcache/shared-types';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Toaster } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as adminClient from '@/features/admin/api/admin.client';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as kbClient from '@/features/knowledge-base/api/knowledge-base.client';
-import i18n from '@/i18n';
 import { uk } from '@/locales/uk';
 import { OperatorAdminPage } from '@/pages/admin/ui/operator-admin-page';
-import { createAppQueryClient } from '@/shared/api/query-client';
+import {
+  TEST_ADMIN_USER as adminUser,
+  TEST_CUSTOMER_USER as customerUser,
+  renderWithLangRouter,
+} from '@/shared/test/render-with-router';
 
 vi.mock('@/features/auth/model/use-auth', () => ({
   useCurrentUserQuery: vi.fn(),
@@ -50,21 +41,6 @@ vi.mock('@/features/admin/api/admin.client', () => ({
 vi.mock('@/features/knowledge-base/api/knowledge-base.client', () => ({
   listKnowledgeDocuments: vi.fn(),
 }));
-
-const adminUser: UserResponseDto = {
-  id: 'admin-1',
-  email: 'operator@semcache.telecom',
-  role: UserRole.ADMIN,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
-const customerUser: UserResponseDto = {
-  ...adminUser,
-  id: 'customer-1',
-  email: 'customer@example.com',
-  role: UserRole.CUSTOMER,
-};
 
 const sampleSettings: SemanticCacheSettingsResponseDto = {
   id: 'default',
@@ -145,51 +121,16 @@ const sampleDocs: KnowledgeDocumentResponseDto[] = [
 ];
 
 function renderOperatorAdminPage(initialPath = '/en/admin') {
-  const client = createAppQueryClient();
-  const rootRoute = createRootRoute({ component: Outlet });
-  const langRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '$lang',
-    beforeLoad: async ({ params }) => {
-      if (params.lang === 'en' || params.lang === 'uk') {
-        await i18n.changeLanguage(params.lang);
-      }
-    },
-    component: Outlet,
+  return renderWithLangRouter({
+    initialPath,
+    withToaster: true,
+    routes: [
+      { path: '/admin', component: OperatorAdminPage },
+      { path: '/knowledge-base', component: () => <div>KB</div> },
+      { path: '/', component: () => <div>Home</div> },
+      { path: '/sign-in', component: () => <div>Sign In</div> },
+    ],
   });
-  const adminRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/admin',
-    component: OperatorAdminPage,
-  });
-  const kbRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/knowledge-base',
-    component: () => <div>KB</div>,
-  });
-  const indexRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/',
-    component: () => <div>Home</div>,
-  });
-  const signInRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/sign-in',
-    component: () => <div>Sign In</div>,
-  });
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([
-      langRoute.addChildren([adminRoute, kbRoute, indexRoute, signInRoute]),
-    ]),
-    history: createMemoryHistory({ initialEntries: [initialPath] }),
-  });
-
-  return render(
-    <QueryClientProvider client={client}>
-      <Toaster />
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
 }
 
 function setupAdminTest() {

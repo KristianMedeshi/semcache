@@ -1,6 +1,6 @@
-import { KnowledgeDocumentFormat, KnowledgeDocumentStatus } from '@semcache/shared-types';
-import { AlertTriangle, FileText, Loader2, Pencil, RefreshCw, Save, X } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
+import { KnowledgeDocumentStatus } from '@semcache/shared-types';
+import { AlertTriangle, FileText, Loader2, Pencil, RefreshCw } from 'lucide-react';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -13,8 +13,13 @@ import {
   useKnowledgeDocumentDetailQuery,
   useReprocessKnowledgeDocumentMutation,
 } from '@/features/knowledge-base/model/use-knowledge-base';
+import {
+  DocumentChunksList,
+  DocumentEditForm,
+  isBinaryFormat,
+} from '@/features/knowledge-base/ui/knowledge-base-detail-sections';
 import { getBcp47Locale } from '@/i18n';
-import { getAuthServerError } from '@/shared/api/api-client';
+import { runWithErrorToast } from '@/shared/lib/toast';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -24,10 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { Separator } from '@/shared/ui/separator';
-import { Textarea } from '@/shared/ui/textarea';
 
 export interface KnowledgeBaseDetailDialogProps {
   documentId: string | null;
@@ -35,9 +37,12 @@ export interface KnowledgeBaseDetailDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function isBinaryFormat(format: KnowledgeDocumentFormat): boolean {
-  return format === KnowledgeDocumentFormat.PDF || format === KnowledgeDocumentFormat.DOCX;
-}
+const STATUS_BADGE_VARIANTS: Record<KnowledgeDocumentStatus, 'success' | 'outline' | 'teal'> = {
+  [KnowledgeDocumentStatus.READY]: 'success',
+  [KnowledgeDocumentStatus.FAILED]: 'outline',
+  [KnowledgeDocumentStatus.PROCESSING]: 'teal',
+  [KnowledgeDocumentStatus.PENDING]: 'teal',
+};
 
 export function KnowledgeBaseDetailDialog({
   documentId,
@@ -59,6 +64,19 @@ export function KnowledgeBaseDetailDialog({
   const [replacementContent, setReplacementContent] = useState<string | null>(null);
   const [replacementFileName, setReplacementFileName] = useState<string | null>(null);
 
+  const resetDrafts = useCallback(
+    (editMode: boolean) => {
+      if (doc) {
+        setTitleDraft(doc.title);
+        setContentDraft(doc.content);
+      }
+      setReplacementContent(null);
+      setReplacementFileName(null);
+      setIsEditing(editMode);
+    },
+    [doc],
+  );
+
   useEffect(() => {
     setIsEditing(initialEditMode);
     setReplacementContent(null);
@@ -71,26 +89,6 @@ export function KnowledgeBaseDetailDialog({
       setContentDraft(doc.content);
     }
   }, [doc]);
-
-  const handleEnterEditMode = () => {
-    if (doc) {
-      setTitleDraft(doc.title);
-      setContentDraft(doc.content);
-      setReplacementContent(null);
-      setReplacementFileName(null);
-    }
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    if (doc) {
-      setTitleDraft(doc.title);
-      setContentDraft(doc.content);
-    }
-    setReplacementContent(null);
-    setReplacementFileName(null);
-    setIsEditing(false);
-  };
 
   const handleReplacementFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -124,7 +122,7 @@ export function KnowledgeBaseDetailDialog({
       return;
     }
 
-    try {
+    await runWithErrorToast(async () => {
       const updated = await reprocessMutation.mutateAsync({
         documentId: doc.id,
         dto: {
@@ -141,9 +139,7 @@ export function KnowledgeBaseDetailDialog({
       setReplacementContent(null);
       setReplacementFileName(null);
       setIsEditing(false);
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('knowledgeBase.detail.updateErrorToast')));
-    }
+    }, t('knowledgeBase.detail.updateErrorToast'));
   };
 
   return (
@@ -164,7 +160,7 @@ export function KnowledgeBaseDetailDialog({
             </div>
 
             {doc && !isEditing ? (
-              <Button type="button" variant="outline" size="sm" onClick={handleEnterEditMode}>
+              <Button type="button" variant="outline" size="sm" onClick={() => resetDrafts(true)}>
                 <Pencil className="size-3.5" />
                 {t('knowledgeBase.detail.editAndReprocess')}
               </Button>
@@ -184,17 +180,7 @@ export function KnowledgeBaseDetailDialog({
         ) : (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant={
-                  doc.status === KnowledgeDocumentStatus.READY
-                    ? 'success'
-                    : doc.status === KnowledgeDocumentStatus.FAILED
-                      ? 'outline'
-                      : 'teal'
-                }
-              >
-                {statusLabels[doc.status]}
-              </Badge>
+              <Badge variant={STATUS_BADGE_VARIANTS[doc.status]}>{statusLabels[doc.status]}</Badge>
               <Badge variant="secondary">{categoryLabels[doc.category]}</Badge>
               <Badge variant="outline">{formatLabels[doc.format]}</Badge>
               <span className="text-xs text-muted-foreground">
@@ -235,128 +221,23 @@ export function KnowledgeBaseDetailDialog({
             ) : null}
 
             {isEditing ? (
-              <form
+              <DocumentEditForm
+                format={doc.format}
+                titleDraft={titleDraft}
+                contentDraft={contentDraft}
+                replacementFileName={replacementFileName}
+                isPending={reprocessMutation.isPending}
+                onTitleChange={setTitleDraft}
+                onContentChange={setContentDraft}
+                onReplacementFileChange={(e) => void handleReplacementFileChange(e)}
+                onCancel={() => resetDrafts(false)}
                 onSubmit={(e) => void handleSaveEdit(e)}
-                className="space-y-3 rounded-xl border bg-muted/20 p-4"
-              >
-                <div className="space-y-1.5">
-                  <Label htmlFor="kb-edit-title">{t('knowledgeBase.detail.documentTitle')}</Label>
-                  <Input
-                    id="kb-edit-title"
-                    value={titleDraft}
-                    onChange={(e) => setTitleDraft(e.target.value)}
-                    disabled={reprocessMutation.isPending}
-                  />
-                </div>
-
-                {isBinaryFormat(doc.format) ? (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="kb-edit-replacement-file">
-                      {t('knowledgeBase.detail.replaceBinaryFile', {
-                        format: formatLabels[doc.format],
-                      })}
-                    </Label>
-                    <Input
-                      id="kb-edit-replacement-file"
-                      type="file"
-                      accept={doc.format === KnowledgeDocumentFormat.PDF ? '.pdf' : '.docx'}
-                      onChange={(e) => void handleReplacementFileChange(e)}
-                      disabled={reprocessMutation.isPending}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {replacementFileName
-                        ? t('knowledgeBase.detail.selectedReplacement', {
-                            fileName: replacementFileName,
-                          })
-                        : t('knowledgeBase.detail.replaceBinaryHint')}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="kb-edit-content">
-                      {t('knowledgeBase.detail.documentContent')}
-                    </Label>
-                    <Textarea
-                      id="kb-edit-content"
-                      rows={10}
-                      value={contentDraft}
-                      onChange={(e) => setContentDraft(e.target.value)}
-                      disabled={reprocessMutation.isPending}
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                )}
-
-                <p className="text-xs text-muted-foreground">
-                  {t('knowledgeBase.detail.reprocessHint')}
-                </p>
-
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCancelEdit}
-                    disabled={reprocessMutation.isPending}
-                  >
-                    <X className="size-3.5" />
-                    {t('common.cancel')}
-                  </Button>
-                  <Button type="submit" size="sm" disabled={reprocessMutation.isPending}>
-                    {reprocessMutation.isPending ? (
-                      <>
-                        <Loader2 className="size-3.5 animate-spin" />
-                        {t('knowledgeBase.detail.savingAndReprocessing')}
-                      </>
-                    ) : (
-                      <>
-                        <Save className="size-3.5" />
-                        {t('knowledgeBase.detail.saveAndReprocess')}
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </form>
+              />
             ) : null}
 
             <Separator />
 
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                {t('knowledgeBase.detail.indexedChunksTitle', {
-                  count: doc.chunks?.length ?? 0,
-                })}
-              </h3>
-              {!doc.chunks || doc.chunks.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{t('knowledgeBase.detail.noChunks')}</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {doc.chunks.map((chunk) => (
-                    <div key={chunk.id} className="rounded-xl border bg-muted/25 p-3">
-                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                          {t('knowledgeBase.detail.chunkHeader', {
-                            index: chunk.chunkIndex + 1,
-                          })}
-                          {typeof chunk.metadata?.section === 'string'
-                            ? ` — ${chunk.metadata.section}`
-                            : ''}
-                        </span>
-                        <span>
-                          {t('knowledgeBase.detail.chunkMeta', {
-                            tokens: chunk.tokenCount,
-                            chars: chunk.characterCount,
-                          })}
-                        </span>
-                      </div>
-                      <p className="whitespace-pre-wrap text-xs leading-relaxed text-foreground">
-                        {chunk.content}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <DocumentChunksList chunks={doc.chunks} />
           </div>
         )}
       </DialogContent>

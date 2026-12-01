@@ -3,7 +3,6 @@ import {
   type LlmModelResponseDto,
   type LlmProviderResponseDto,
 } from '@semcache/shared-dtos';
-import { Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -11,16 +10,15 @@ import {
   useCreateLlmModelMutation,
   useUpdateLlmModelMutation,
 } from '@/features/llm-providers/model/use-llm-providers';
-import { getAuthServerError } from '@/shared/api/api-client';
-import { Button } from '@/shared/ui/button';
+import { runWithErrorToast } from '@/shared/lib/toast';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { FormDialogFooter } from '@/shared/ui/form-dialog-footer';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
@@ -44,13 +42,8 @@ export function LlmModelDialog({ open, onOpenChange, provider, model }: LlmModel
     if (!open) {
       return;
     }
-    if (model) {
-      setModelId(model.modelId);
-      setDisplayName(model.displayName);
-    } else {
-      setModelId('');
-      setDisplayName('');
-    }
+    setModelId(model?.modelId ?? '');
+    setDisplayName(model?.displayName ?? '');
   }, [open, model]);
 
   if (!provider) {
@@ -69,31 +62,21 @@ export function LlmModelDialog({ open, onOpenChange, provider, model }: LlmModel
       return;
     }
 
-    try {
+    const dto = {
+      modelId: trimmedModelId,
+      displayName: trimmedDisplayName || trimmedModelId,
+    };
+
+    await runWithErrorToast(async () => {
       if (isEditing && model) {
-        await updateMutation.mutateAsync({
-          providerId: provider.id,
-          modelId: model.id,
-          dto: {
-            modelId: trimmedModelId,
-            displayName: trimmedDisplayName || trimmedModelId,
-          },
-        });
+        await updateMutation.mutateAsync({ providerId: provider.id, modelId: model.id, dto });
         toast.success(t('llmProviders.modelDialog.updatedToast', { model: trimmedModelId }));
       } else {
-        await createMutation.mutateAsync({
-          providerId: provider.id,
-          dto: {
-            modelId: trimmedModelId,
-            displayName: trimmedDisplayName || trimmedModelId,
-          },
-        });
+        await createMutation.mutateAsync({ providerId: provider.id, dto });
         toast.success(t('llmProviders.modelDialog.createdToast', { model: trimmedModelId }));
       }
       onOpenChange(false);
-    } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('llmProviders.modelDialog.saveErrorToast')));
-    }
+    }, t('llmProviders.modelDialog.saveErrorToast'));
   };
 
   return (
@@ -136,25 +119,16 @@ export function LlmModelDialog({ open, onOpenChange, provider, model }: LlmModel
             />
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  <span>{t('common.saving')}</span>
-                </>
-              ) : (
-                <span>
-                  {isEditing
-                    ? t('llmProviders.modelDialog.editSubmit')
-                    : t('llmProviders.modelDialog.createSubmit')}
-                </span>
-              )}
-            </Button>
-          </DialogFooter>
+          <FormDialogFooter
+            onCancel={() => onOpenChange(false)}
+            isSubmitting={isSubmitting}
+            submitLabel={
+              isEditing
+                ? t('llmProviders.modelDialog.editSubmit')
+                : t('llmProviders.modelDialog.createSubmit')
+            }
+            submittingLabel={t('common.saving')}
+          />
         </form>
       </DialogContent>
     </Dialog>

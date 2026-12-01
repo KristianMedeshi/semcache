@@ -1,28 +1,20 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from '@tanstack/react-router';
 import type {
   LlmProviderResponseDto,
   LlmRoutingConfigResponseDto,
-  UserResponseDto,
 } from '@semcache/shared-dtos';
-import { LlmProviderType, UserRole } from '@semcache/shared-types';
-import { render, screen, waitFor } from '@testing-library/react';
+import { LlmProviderType } from '@semcache/shared-types';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Toaster } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as llmProvidersClient from '@/features/llm-providers/api/llm-providers.client';
-import i18n from '@/i18n';
 import { uk } from '@/locales/uk';
 import { LlmProvidersPage } from '@/pages/llm-providers/ui/llm-providers-page';
-import { createAppQueryClient } from '@/shared/api/query-client';
+import {
+  TEST_ADMIN_USER as adminUser,
+  TEST_CUSTOMER_USER as customerUser,
+  renderWithLangRouter,
+} from '@/shared/test/render-with-router';
 
 vi.mock('@/features/auth/model/use-auth', () => ({
   useCurrentUserQuery: vi.fn(),
@@ -41,21 +33,6 @@ vi.mock('@/features/llm-providers/api/llm-providers.client', () => ({
   getLlmRoutingConfig: vi.fn(),
   updateLlmRoutingConfig: vi.fn(),
 }));
-
-const adminUser: UserResponseDto = {
-  id: 'admin-1',
-  email: 'operator@semcache.telecom',
-  role: UserRole.ADMIN,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
-const customerUser: UserResponseDto = {
-  ...adminUser,
-  id: 'customer-1',
-  email: 'customer@example.com',
-  role: UserRole.CUSTOMER,
-};
 
 const sampleProviders: LlmProviderResponseDto[] = [
   {
@@ -118,50 +95,16 @@ const sampleRouting: LlmRoutingConfigResponseDto = {
 };
 
 function renderLlmProvidersPage(initialPath = '/en/admin/llm-providers') {
-  const queryClient = createAppQueryClient();
-  const rootRoute = createRootRoute({ component: Outlet });
-  const langRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '$lang',
-    beforeLoad: async ({ params }) => {
-      await i18n.changeLanguage(params.lang === 'uk' ? 'uk' : 'en');
-    },
-    component: Outlet,
+  return renderWithLangRouter({
+    initialPath,
+    withToaster: true,
+    routes: [
+      { path: '/admin/llm-providers', component: LlmProvidersPage },
+      { path: '/admin', component: () => <div>Admin Page</div> },
+      { path: '/knowledge-base', component: () => <div>KB Page</div> },
+      { path: '/', component: () => <div>Chat Page</div> },
+    ],
   });
-  const llmProvidersRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/admin/llm-providers',
-    component: LlmProvidersPage,
-  });
-  const adminRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/admin',
-    component: () => <div>Admin Page</div>,
-  });
-  const kbRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/knowledge-base',
-    component: () => <div>KB Page</div>,
-  });
-  const chatRoute = createRoute({
-    getParentRoute: () => langRoute,
-    path: '/',
-    component: () => <div>Chat Page</div>,
-  });
-
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([
-      langRoute.addChildren([llmProvidersRoute, adminRoute, kbRoute, chatRoute]),
-    ]),
-    history: createMemoryHistory({ initialEntries: [initialPath] }),
-  });
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toaster />
-    </QueryClientProvider>,
-  );
 }
 
 describe('LlmProvidersPage', () => {
