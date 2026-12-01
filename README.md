@@ -133,20 +133,27 @@ Stop the database:
 pnpm db:down
 ```
 
-### 4. Apply Database Migrations (`auth-service`, `dialog-service`, `semantic-cache-service`, & `knowledge-base-service`)
+### 4. Apply Database Migrations (`auth-service`, `dialog-service`, `semantic-cache-service`, `knowledge-base-service`, & `llm-service`)
 
-After starting PostgreSQL, apply the Drizzle ORM migrations for `auth-service`, `dialog-service`, `semantic-cache-service`, and `knowledge-base-service`:
+After starting PostgreSQL, apply the Drizzle ORM migrations for `auth-service`, `dialog-service`, `semantic-cache-service`, `knowledge-base-service`, and `llm-service`:
 
 ```bash
 pnpm --filter @semcache/auth-service db:migrate
 pnpm --filter @semcache/dialog-service db:migrate
 pnpm --filter @semcache/semantic-cache-service db:migrate
 pnpm --filter @semcache/knowledge-base-service db:migrate
+pnpm --filter @semcache/llm-service db:migrate
 ```
 
-### 5. Configure Free OpenRouter Models
+### 5. Seed & Manage LLM Providers (OpenRouter & Google Gemini)
 
-Set `OPENROUTER_API_KEY` in `apps/llm-service/.env` (copied from `apps/llm-service/.env.example`). Only free OpenRouter models (`openrouter/free` or `<provider>/<model>:free`) are permitted by default.
+Set `ENCRYPTION_KEY` (256-bit hex or base64 key, e.g. `openssl rand -hex 32`) and `BOOTSTRAP_LLM_*` in `apps/llm-service/.env` (or `packages/shared-config/.env.backend`), then run the idempotent bootstrap seed:
+
+```bash
+pnpm --filter @semcache/llm-service db:seed
+```
+
+Administrators can subsequently add, edit, enable/disable, test, replace API keys, and switch active/fallback OpenRouter and Google Gemini providers live from `/admin/llm-providers` without restarting backend services.
 
 ---
 

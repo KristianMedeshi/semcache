@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, Loader2, ShieldAlert, SlidersHorizontal, Users } from 'lucide-react';
+import { BookOpen, Cpu, Loader2, ShieldAlert, SlidersHorizontal, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { listUsers, revokeUserSessions } from '@/features/auth/api/auth.client';
@@ -66,6 +66,12 @@ export function AdminOperatorDialog({ open, onOpenChange }: AdminOperatorDialogP
               <Link to="/$lang/admin" params={{ lang }}>
                 <SlidersHorizontal className="size-3.5 text-primary" />
                 {t('common.adminPanel')}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/$lang/admin/llm-providers" params={{ lang }}>
+                <Cpu className="size-3.5 text-primary" />
+                {t('common.llmProviders')}
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">

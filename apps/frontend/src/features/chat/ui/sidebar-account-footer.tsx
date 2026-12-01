@@ -4,6 +4,7 @@ import {
   BookOpen,
   Check,
   ChevronsUpDown,
+  Cpu,
   Languages,
   LogOut,
   Monitor,
@@ -139,7 +140,9 @@ export function SidebarAccountFooter({
                 <span className="block truncate text-xs font-medium text-foreground">
                   {user.email}
                 </span>
-                <span className="block truncate text-[11px] text-muted-foreground">{roleLabel}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {roleLabel}
+                </span>
               </span>
             </span>
             <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -222,6 +225,12 @@ export function SidebarAccountFooter({
                 <Link to="/$lang/admin" params={{ lang: activeLanguage }}>
                   <SlidersHorizontal className="size-4 text-muted-foreground" />
                   {t('common.adminPanel')}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/$lang/admin/llm-providers" params={{ lang: activeLanguage }}>
+                  <Cpu className="size-4 text-muted-foreground" />
+                  {t('common.llmProviders')}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>

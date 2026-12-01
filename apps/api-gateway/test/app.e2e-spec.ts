@@ -7,11 +7,13 @@ import type {
   DialogMessageStreamEventDto,
   DialogTcpRequestDto,
   KnowledgeBaseTcpRequestDto,
+  LlmAdminTcpRequestDto,
   SemanticCacheTcpRequestDto,
 } from '@semcache/shared-dtos';
 import {
   CacheMode,
   ChatMessageRole,
+  LlmProviderType,
   QueryCategory,
   SERVICE_TCP_PATTERNS,
   ServiceName,
@@ -33,6 +35,10 @@ const capturedKbRequests: Array<{
 const capturedCacheRequests: Array<{
   pattern: string;
   payload: SemanticCacheTcpRequestDto<unknown>;
+}> = [];
+const capturedLlmRequests: Array<{
+  pattern: string;
+  payload: LlmAdminTcpRequestDto<unknown>;
 }> = [];
 
 @Controller()
@@ -321,12 +327,89 @@ class MockSemanticCacheController {
 })
 class MockSemanticCacheModule {}
 
+@Controller()
+class MockLlmController {
+  @MessagePattern(SERVICE_TCP_PATTERNS.LLM_PROVIDERS_LIST)
+  listProviders(@Payload() payload: LlmAdminTcpRequestDto<unknown>) {
+    capturedLlmRequests.push({ pattern: SERVICE_TCP_PATTERNS.LLM_PROVIDERS_LIST, payload });
+    return [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        name: 'Google Gemini',
+        type: LlmProviderType.GEMINI,
+        baseUrl: null,
+        enabled: true,
+        timeoutMs: 180000,
+        hasApiKey: true,
+        apiKeyUpdatedAt: '2026-01-01T00:00:00.000Z',
+        models: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+  }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.LLM_PROVIDERS_CREATE)
+  createProvider(
+    @Payload() payload: LlmAdminTcpRequestDto<{ name: string; type: LlmProviderType }>,
+  ) {
+    capturedLlmRequests.push({ pattern: SERVICE_TCP_PATTERNS.LLM_PROVIDERS_CREATE, payload });
+    return {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: payload.body?.name ?? 'OpenRouter',
+      type: payload.body?.type ?? LlmProviderType.OPENROUTER,
+      baseUrl: null,
+      enabled: true,
+      timeoutMs: 180000,
+      hasApiKey: true,
+      apiKeyUpdatedAt: '2026-01-01T00:00:00.000Z',
+      models: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+  }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.LLM_PROVIDERS_TEST)
+  testProvider(@Payload() payload: LlmAdminTcpRequestDto<{ modelId?: string }>) {
+    capturedLlmRequests.push({ pattern: SERVICE_TCP_PATTERNS.LLM_PROVIDERS_TEST, payload });
+    return {
+      ok: true,
+      providerId: payload.providerId,
+      providerType: LlmProviderType.GEMINI,
+      modelId: payload.body?.modelId ?? 'gemini-2.5-flash',
+      latencyMs: 42,
+      message: 'Connection succeeded',
+    };
+  }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.LLM_SETTINGS_GET)
+  getSettings(@Payload() payload: LlmAdminTcpRequestDto<unknown>) {
+    capturedLlmRequests.push({ pattern: SERVICE_TCP_PATTERNS.LLM_SETTINGS_GET, payload });
+    return {
+      id: 'default',
+      activeProviderId: '11111111-1111-4111-8111-111111111111',
+      activeModelId: '33333333-3333-4333-8333-333333333333',
+      fallbackProviderId: null,
+      fallbackModelId: null,
+      updatedBy: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+  }
+}
+
+@Module({
+  controllers: [MockLlmController],
+})
+class MockLlmModule {}
+
 describe('API Gateway (e2e)', () => {
   let app: INestApplication<App>;
   let mockAuthMicroservice: INestMicroservice;
   let mockDialogMicroservice: INestMicroservice;
   let mockKbMicroservice: INestMicroservice;
   let mockSemanticCacheMicroservice: INestMicroservice;
+  let mockLlmMicroservice: INestMicroservice;
   const originalEnv = { ...process.env };
 
   beforeAll(async () => {
@@ -334,6 +417,7 @@ describe('API Gateway (e2e)', () => {
     let dialogPort: number;
     let kbPort: number;
     let cachePort: number;
+    let llmPort: number;
     ({ app: mockAuthMicroservice, port: authPort } =
       await startMockTcpMicroservice(MockAuthModule));
     ({ app: mockDialogMicroservice, port: dialogPort } =
@@ -341,6 +425,7 @@ describe('API Gateway (e2e)', () => {
     ({ app: mockKbMicroservice, port: kbPort } = await startMockTcpMicroservice(MockKbModule));
     ({ app: mockSemanticCacheMicroservice, port: cachePort } =
       await startMockTcpMicroservice(MockSemanticCacheModule));
+    ({ app: mockLlmMicroservice, port: llmPort } = await startMockTcpMicroservice(MockLlmModule));
 
     process.env.AUTH_SERVICE_HOST = '127.0.0.1';
     process.env.AUTH_SERVICE_PORT = String(authPort);
@@ -350,6 +435,8 @@ describe('API Gateway (e2e)', () => {
     process.env.KNOWLEDGE_BASE_SERVICE_PORT = String(kbPort);
     process.env.SEMANTIC_CACHE_SERVICE_HOST = '127.0.0.1';
     process.env.SEMANTIC_CACHE_SERVICE_PORT = String(cachePort);
+    process.env.LLM_SERVICE_HOST = '127.0.0.1';
+    process.env.LLM_SERVICE_PORT = String(llmPort);
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -365,6 +452,7 @@ describe('API Gateway (e2e)', () => {
     capturedDialogRequests.length = 0;
     capturedKbRequests.length = 0;
     capturedCacheRequests.length = 0;
+    capturedLlmRequests.length = 0;
   });
 
   afterAll(async () => {
@@ -373,6 +461,7 @@ describe('API Gateway (e2e)', () => {
     await mockDialogMicroservice.close();
     await mockKbMicroservice.close();
     await mockSemanticCacheMicroservice.close();
+    await mockLlmMicroservice.close();
     process.env = { ...originalEnv };
   });
 
@@ -657,6 +746,53 @@ describe('API Gateway (e2e)', () => {
     expect(statsRes.body.cachedAssistantMessages).toBe(4);
     expect(capturedDialogRequests.map((r) => r.pattern)).toEqual([
       SERVICE_TCP_PATTERNS.DIALOGS_STATS_GET,
+    ]);
+  });
+
+  it('enforces ADMIN RBAC and proxies /admin/llm/* endpoints over TCP', async () => {
+    await request(app.getHttpServer()).get('/admin/llm/providers').expect(401);
+
+    await request(app.getHttpServer())
+      .get('/admin/llm/providers')
+      .set('Cookie', 'semcache_sid=opaque-test-token')
+      .expect(403);
+
+    const listRes = await request(app.getHttpServer())
+      .get('/admin/llm/providers')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .expect(200);
+    expect(listRes.body).toHaveLength(1);
+    expect(listRes.body[0].type).toBe(LlmProviderType.GEMINI);
+
+    const createRes = await request(app.getHttpServer())
+      .post('/admin/llm/providers')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .send({
+        name: 'OpenRouter',
+        type: LlmProviderType.OPENROUTER,
+        apiKey: 'sk-or-test-key',
+      })
+      .expect(201);
+    expect(createRes.body.hasApiKey).toBe(true);
+
+    const testRes = await request(app.getHttpServer())
+      .post('/admin/llm/providers/11111111-1111-4111-8111-111111111111/test')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .send({})
+      .expect(200);
+    expect(testRes.body.ok).toBe(true);
+
+    const settingsRes = await request(app.getHttpServer())
+      .get('/admin/llm/settings')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .expect(200);
+    expect(settingsRes.body.activeProviderId).toBe('11111111-1111-4111-8111-111111111111');
+
+    expect(capturedLlmRequests.map((r) => r.pattern)).toEqual([
+      SERVICE_TCP_PATTERNS.LLM_PROVIDERS_LIST,
+      SERVICE_TCP_PATTERNS.LLM_PROVIDERS_CREATE,
+      SERVICE_TCP_PATTERNS.LLM_PROVIDERS_TEST,
+      SERVICE_TCP_PATTERNS.LLM_SETTINGS_GET,
     ]);
   });
 

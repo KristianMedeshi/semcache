@@ -5,6 +5,7 @@ import {
   HealthCheckStatus,
   KnowledgeDocumentFormat,
   KnowledgeDocumentStatus,
+  LlmProviderType,
   QueryCategory,
   SemanticEvaluationMetadata,
   UserRole,
@@ -817,4 +818,170 @@ export function inferKnowledgeDocumentFormat(fileName?: string): KnowledgeDocume
   const lower = fileName?.trim().toLowerCase() ?? '';
   const match = EXTENSION_FORMAT_MAP.find(([ext]) => lower.endsWith(ext));
   return match ? match[1] : KnowledgeDocumentFormat.TEXT;
+}
+
+/**
+ * Shared validation constraints for dynamic LLM provider and model management.
+ */
+export const LLM_PROVIDER_VALIDATION_LIMITS = {
+  NAME_MIN_LENGTH: 1,
+  NAME_MAX_LENGTH: 120,
+  BASE_URL_MAX_LENGTH: 500,
+  API_KEY_MIN_LENGTH: 1,
+  API_KEY_MAX_LENGTH: 512,
+  MODEL_ID_MIN_LENGTH: 1,
+  MODEL_ID_MAX_LENGTH: 160,
+  DISPLAY_NAME_MIN_LENGTH: 1,
+  DISPLAY_NAME_MAX_LENGTH: 160,
+  MIN_TIMEOUT_MS: 1_000,
+  MAX_TIMEOUT_MS: 600_000,
+  DEFAULT_TIMEOUT_MS: 180_000,
+} as const;
+
+/**
+ * Sanitized LLM model configuration DTO.
+ */
+export interface LlmModelResponseDto {
+  id: string;
+  providerId: string;
+  modelId: string;
+  displayName: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Sanitized LLM provider configuration DTO (never exposes plaintext or encrypted API keys).
+ */
+export interface LlmProviderResponseDto {
+  id: string;
+  name: string;
+  type: LlmProviderType;
+  baseUrl: string | null;
+  enabled: boolean;
+  timeoutMs: number;
+  hasApiKey: boolean;
+  apiKeyUpdatedAt: string | null;
+  models: LlmModelResponseDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Active and optional fallback LLM routing configuration DTO.
+ */
+export interface LlmRoutingConfigResponseDto {
+  id: string;
+  activeProviderId: string | null;
+  activeModelId: string | null;
+  fallbackProviderId: string | null;
+  fallbackModelId: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Input payload for creating a model under an LLM provider.
+ */
+export interface CreateLlmModelInputDto {
+  modelId: string;
+  displayName?: string;
+  enabled?: boolean;
+}
+
+/**
+ * Partial update payload for an LLM model.
+ */
+export interface UpdateLlmModelRequestDto {
+  modelId?: string;
+  displayName?: string;
+  enabled?: boolean;
+}
+
+/**
+ * Request payload for creating a new LLM provider.
+ */
+export interface CreateLlmProviderRequestDto {
+  name: string;
+  type: LlmProviderType;
+  baseUrl?: string | null;
+  apiKey: string;
+  enabled?: boolean;
+  timeoutMs?: number;
+  models?: CreateLlmModelInputDto[];
+}
+
+/**
+ * Partial update payload for an existing LLM provider (excludes API key).
+ */
+export interface UpdateLlmProviderRequestDto {
+  name?: string;
+  baseUrl?: string | null;
+  enabled?: boolean;
+  timeoutMs?: number;
+}
+
+/**
+ * Write-only payload for replacing a provider's encrypted API key.
+ */
+export interface ReplaceLlmProviderApiKeyRequestDto {
+  apiKey: string;
+}
+
+/**
+ * Request payload for testing an LLM provider's connectivity.
+ */
+export interface TestLlmProviderRequestDto {
+  modelId?: string;
+}
+
+/**
+ * Result of an LLM provider connectivity test.
+ */
+export interface TestLlmProviderResponseDto {
+  ok: boolean;
+  providerId: string;
+  providerType: LlmProviderType;
+  modelId: string;
+  latencyMs: number;
+  message: string;
+}
+
+/**
+ * DTO returned after removing an LLM provider.
+ */
+export interface DeleteLlmProviderResponseDto {
+  id: string;
+  deleted: true;
+}
+
+/**
+ * DTO returned after removing an LLM model from a provider.
+ */
+export interface DeleteLlmModelResponseDto {
+  id: string;
+  providerId: string;
+  deleted: true;
+}
+
+/**
+ * Request payload for updating active and optional fallback LLM routing.
+ */
+export interface UpdateLlmRoutingConfigRequestDto {
+  activeProviderId: string;
+  activeModelId: string;
+  fallbackProviderId?: string | null;
+  fallbackModelId?: string | null;
+}
+
+/**
+ * TCP RPC request envelope forwarded from `api-gateway` to `llm-service` admin handlers.
+ */
+export interface LlmAdminTcpRequestDto<TBody = undefined> {
+  headers?: Record<string, string>;
+  providerId?: string;
+  modelId?: string;
+  body?: TBody;
 }

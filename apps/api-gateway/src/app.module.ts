@@ -12,6 +12,7 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
 import { gatewayEnvSchema } from './config/gateway.env';
 import { GatewayDialogsModule } from './dialogs/gateway-dialogs.module';
 import { GatewayKnowledgeBaseModule } from './knowledge-base/gateway-knowledge-base.module';
+import { GatewayLlmModule } from './llm/gateway-llm.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { GatewaySemanticCacheModule } from './semantic-cache/gateway-semantic-cache.module';
 
@@ -24,6 +25,7 @@ import { GatewaySemanticCacheModule } from './semantic-cache/gateway-semantic-ca
     GatewayAuthModule,
     GatewayDialogsModule,
     GatewayKnowledgeBaseModule,
+    GatewayLlmModule,
     GatewaySemanticCacheModule,
   ],
   controllers: [AppController],

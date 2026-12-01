@@ -133,6 +133,11 @@ In `apps/llm-service/.env`:
 
 - `LLM_SERVICE_HOST=127.0.0.1`
 - `LLM_SERVICE_PORT=3004`
+- `DATABASE_URL=postgresql://semcache_user:change_me_in_local_env@localhost:5432/semcache`
+- `ENCRYPTION_KEY=<64-hex-char-or-32-byte-base64-key>`
+- `BOOTSTRAP_LLM_PROVIDER=openrouter` (`openrouter` | `gemini`)
+- `BOOTSTRAP_LLM_MODEL=openrouter/free`
+- `BOOTSTRAP_LLM_API_KEY=<initial-provider-api-key>` (used only by `pnpm --filter @semcache/llm-service db:seed`)
 - `OPENROUTER_API_KEY=<your-openrouter-api-key>`
 - `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1`
 - `OPENROUTER_DEFAULT_MODEL=openrouter/free`
@@ -141,3 +146,19 @@ In `apps/llm-service/.env`:
 - `LM_STUDIO_BASE_URL=http://localhost:1234/v1`
 - `LM_STUDIO_DEFAULT_MODEL=support-llm`
 - `LM_STUDIO_ALLOWED_MODELS=support-llm,qwen/qwen3-1.7b`
+
+---
+
+## 5. Dynamic LLM Provider Management (`OpenRouter` & `Google Gemini`)
+
+`llm-service` persists provider configurations, models, and active/fallback routing in PostgreSQL (`llm_providers`, `llm_models`, `llm_routing_config`) via Drizzle ORM:
+
+- **API Key Security**: Provider API keys are encrypted at rest with Node.js `crypto` **AES-256-GCM** using `ENCRYPTION_KEY` (`<iv>.<authTag>.<ciphertext>` base64 format). Plaintext keys are never returned by any API endpoint, never logged, and can be replaced write-only (`PUT /admin/llm/providers/:id/api-key`).
+- **Bootstrap Seeding**: `pnpm --filter @semcache/llm-service db:seed` idempotently seeds the initial provider, model, and active routing configuration from `BOOTSTRAP_LLM_PROVIDER`, `BOOTSTRAP_LLM_MODEL`, and `BOOTSTRAP_LLM_API_KEY`. Subsequent seed runs skip if any provider already exists in PostgreSQL so administrator changes are never overwritten.
+- **Zero-Restart Runtime Routing**: `LlmService` resolves the active provider, active model, and optional fallback provider/model directly from PostgreSQL on each `llm.chat` / `llm.chat.stream` invocation using `@ai-sdk/openai-compatible` (OpenRouter) and `@ai-sdk/google` (Google Gemini).
+- **Admin Endpoints (`api-gateway` `/admin/llm/*` -> `llm-service` `SERVICE_TCP_PATTERNS.LLM_*`)**:
+  - `GET /admin/llm/providers`, `GET /admin/llm/providers/:id`, `POST /admin/llm/providers`, `PATCH /admin/llm/providers/:id`, `DELETE /admin/llm/providers/:id`
+  - `PUT /admin/llm/providers/:id/api-key`, `POST /admin/llm/providers/:id/test`
+  - `POST /admin/llm/providers/:id/models`, `PATCH /admin/llm/providers/:id/models/:modelId`, `DELETE /admin/llm/providers/:id/models/:modelId`
+  - `GET /admin/llm/settings`, `PATCH /admin/llm/settings`
+- **Admin Frontend**: Available at `/$lang/admin/llm-providers` for `ADMIN` users.

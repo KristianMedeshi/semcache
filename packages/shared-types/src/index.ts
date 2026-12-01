@@ -93,6 +93,14 @@ export enum ChatMessageRole {
 }
 
 /**
+ * Supported dynamic LLM provider backends managed by `llm-service`.
+ */
+export enum LlmProviderType {
+  OPENROUTER = 'openrouter',
+  GEMINI = 'gemini',
+}
+
+/**
  * Processing lifecycle status for uploaded knowledge base documents.
  */
 export enum KnowledgeDocumentStatus {
@@ -166,6 +174,18 @@ export const SERVICE_TCP_PATTERNS = {
   DIALOGS_STATS_GET: 'dialogs.stats.get',
   LLM_CHAT: 'llm.chat',
   LLM_CHAT_STREAM: 'llm.chat.stream',
+  LLM_PROVIDERS_LIST: 'llm.providers.list',
+  LLM_PROVIDERS_GET: 'llm.providers.get',
+  LLM_PROVIDERS_CREATE: 'llm.providers.create',
+  LLM_PROVIDERS_UPDATE: 'llm.providers.update',
+  LLM_PROVIDERS_DELETE: 'llm.providers.delete',
+  LLM_PROVIDERS_REPLACE_API_KEY: 'llm.providers.replaceApiKey',
+  LLM_PROVIDERS_TEST: 'llm.providers.test',
+  LLM_MODELS_CREATE: 'llm.models.create',
+  LLM_MODELS_UPDATE: 'llm.models.update',
+  LLM_MODELS_DELETE: 'llm.models.delete',
+  LLM_SETTINGS_GET: 'llm.settings.get',
+  LLM_SETTINGS_UPDATE: 'llm.settings.update',
   EMBEDDINGS_GENERATE: 'embeddings.generate',
   KB_DOCUMENTS_UPLOAD: 'kb.documents.upload',
   KB_DOCUMENTS_LIST: 'kb.documents.list',

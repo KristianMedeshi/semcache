@@ -13,6 +13,7 @@ export const gatewayEnvSchema = baseEnvSchema
     ...serviceTcpEnvFields('AUTH_SERVICE'),
     ...serviceTcpEnvFields('DIALOG_SERVICE'),
     ...serviceTcpEnvFields('KNOWLEDGE_BASE_SERVICE'),
+    ...serviceTcpEnvFields('LLM_SERVICE'),
     ...serviceTcpEnvFields('SEMANTIC_CACHE_SERVICE'),
     SESSION_COOKIE_NAME: defaultString(DEFAULT_SESSION_COOKIE_NAME),
     INTERNAL_SERVICE_SECRET: defaultString(''),

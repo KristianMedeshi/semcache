@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { UserResponseDto } from '@semcache/shared-dtos';
-import { ArrowLeft, BookOpen, RefreshCw, SlidersHorizontal, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Cpu, RefreshCw, SlidersHorizontal, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -81,6 +81,12 @@ export function OperatorAdminWorkspace({ user }: OperatorAdminWorkspaceProps) {
               <Link to="/$lang/knowledge-base" params={{ lang }}>
                 <BookOpen className="size-4 text-primary" />
                 <span>{t('common.knowledgeBase')}</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/$lang/admin/llm-providers" params={{ lang }}>
+                <Cpu className="size-4 text-primary" />
+                <span>{t('common.llmProviders')}</span>
               </Link>
             </Button>
             <Button

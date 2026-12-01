@@ -7,11 +7,16 @@ import { AiModule, AiService } from '@nestjs/ai';
 import { FakeModel, overrideModels, providerError } from '@nestjs/ai/testing';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { SharedConfigModule, createValidatedConfigService } from '@semcache/shared-config';
-import { ChatMessageRole } from '@semcache/shared-types';
+import { ChatMessageRole, LlmProviderType } from '@semcache/shared-types';
 import { firstValueFrom, toArray } from 'rxjs';
+import { InMemoryLlmConfigRepository } from '../../test/in-memory-llm-config.repository';
 import { llmEnvSchema } from '../config/llm.env';
+import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
+import { LLM_PG_POOL } from '../db/database.module';
+import { LlmConfigRepository } from '../providers/llm-config.repository';
 import { LlmModule } from './llm.module';
 import { LM_STUDIO_PROVIDER, LlmService, OPENROUTER_PROVIDER } from './llm.service';
+import type { LlmProviderClientFactory } from './provider-client.factory';
 
 describe('LlmService', () => {
   const originalEnv = { ...process.env };
@@ -32,7 +37,11 @@ describe('LlmService', () => {
         SharedConfigModule.forRoot({ schema: llmEnvSchema, ignoreEnvFile: true }),
         LlmModule,
       ],
-    });
+    })
+      .overrideProvider(LlmConfigRepository)
+      .useClass(InMemoryLlmConfigRepository)
+      .overrideProvider(LLM_PG_POOL)
+      .useValue({ end: jest.fn().mockResolvedValue(undefined) });
     const moduleRef = await (fake ? overrideModels(builder, { default: fake }) : builder).compile();
     return { service: moduleRef.get(LlmService), moduleRef };
   }
@@ -387,5 +396,155 @@ describe('LlmService', () => {
 
     expect(chatModelMock).toHaveBeenCalledWith('support-llm');
     expect(result.content).toBe('Routed local model reply');
+  });
+
+  it('dynamically routes to OpenRouter and Gemini from PostgreSQL without restart and supports fallback', async () => {
+    const hexKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    process.env.NODE_ENV = 'development';
+    process.env.ENCRYPTION_KEY = hexKey;
+
+    const repo = new InMemoryLlmConfigRepository();
+    const crypto = new ApiKeyCryptoService({ get: () => hexKey } as never);
+
+    const openRouterProvider = await repo.createProvider({
+      name: 'OpenRouter',
+      type: LlmProviderType.OPENROUTER,
+      baseUrl: null,
+      encryptedApiKey: crypto.encrypt('sk-or-secret-key'),
+      enabled: true,
+      timeoutMs: 30_000,
+      models: [{ modelId: 'openrouter/free', displayName: 'OpenRouter Free', enabled: true }],
+    });
+    const geminiProvider = await repo.createProvider({
+      name: 'Google Gemini',
+      type: LlmProviderType.GEMINI,
+      baseUrl: null,
+      encryptedApiKey: crypto.encrypt('AIzaSyGeminiSecret'),
+      enabled: true,
+      timeoutMs: 45_000,
+      models: [{ modelId: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', enabled: true }],
+    });
+
+    await repo.upsertRoutingConfig({
+      activeProviderId: openRouterProvider.id,
+      activeModelId: openRouterProvider.models[0].id,
+      fallbackProviderId: geminiProvider.id,
+      fallbackModelId: geminiProvider.models[0].id,
+      updatedBy: 'admin-1',
+    });
+
+    const openRouterFake = new FakeModel(['unused-or']);
+    const geminiFake = new FakeModel(['unused-gemini']);
+    const createLanguageModel = jest.fn(({ type }) =>
+      type === LlmProviderType.GEMINI ? geminiFake : openRouterFake,
+    );
+
+    const generateTextMock = jest.fn().mockImplementation(async (opts: { model: unknown }) => ({
+      text: opts.model === geminiFake ? 'Hello from Gemini' : 'Hello from OpenRouter',
+      finishReason: 'stop',
+      steps: [],
+      usage: { inputTokens: 5, outputTokens: 4, totalTokens: 9 },
+      toolCalls: [],
+      toolResults: [],
+      responseMessages: [],
+      model: {
+        provider: opts.model === geminiFake ? 'google.generative-ai' : 'openrouter',
+        modelId: opts.model === geminiFake ? 'gemini-2.5-flash' : 'openrouter/free',
+      },
+    }));
+
+    const streamTextMock = jest.fn().mockImplementation((opts: { model: unknown }) => ({
+      abort: jest.fn(),
+      textStream: (async function* () {
+        yield opts.model === geminiFake ? 'Gemini ' : 'OpenRouter ';
+        yield 'stream';
+      })(),
+      result: Promise.resolve({
+        text: opts.model === geminiFake ? 'Gemini stream' : 'OpenRouter stream',
+        finishReason: 'stop',
+        steps: [],
+        usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+        toolCalls: [],
+        toolResults: [],
+        responseMessages: [],
+        model: {
+          provider: opts.model === geminiFake ? 'google.generative-ai' : 'openrouter',
+          modelId: opts.model === geminiFake ? 'gemini-2.5-flash' : 'openrouter/free',
+        },
+      }),
+    }));
+
+    const service = new LlmService(
+      { generateText: generateTextMock, streamText: streamTextMock } as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
+      { chatModel: jest.fn() } as never,
+      null,
+      repo as never,
+      crypto,
+      { createLanguageModel } as unknown as LlmProviderClientFactory,
+    );
+
+    // 1. Active OpenRouter + Gemini fallback
+    const first = await service.generateChatCompletion({
+      messages: [{ role: ChatMessageRole.USER, content: 'Hi' }],
+    });
+    expect(first.content).toBe('Hello from OpenRouter');
+    expect(generateTextMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        model: openRouterFake,
+        fallback: geminiFake,
+        timeout: 30_000,
+      }),
+    );
+
+    // 2. Switch active provider to Gemini immediately without restarting service
+    await repo.upsertRoutingConfig({
+      activeProviderId: geminiProvider.id,
+      activeModelId: geminiProvider.models[0].id,
+      fallbackProviderId: null,
+      fallbackModelId: null,
+      updatedBy: 'admin-1',
+    });
+
+    const second = await service.generateChatCompletion({
+      messages: [{ role: ChatMessageRole.USER, content: 'Hi again' }],
+    });
+    expect(second.content).toBe('Hello from Gemini');
+    expect(second.model).toBe('gemini-2.5-flash');
+    expect(generateTextMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        model: geminiFake,
+        timeout: 45_000,
+      }),
+    );
+
+    // 3. Stream using Gemini
+    const streamEvents = await firstValueFrom(
+      service
+        .streamChatCompletion({
+          messages: [{ role: ChatMessageRole.USER, content: 'Stream Gemini' }],
+        })
+        .pipe(toArray()),
+    );
+    expect(
+      streamEvents
+        .filter((e) => e.type === 'delta')
+        .map((e) => e.delta)
+        .join(''),
+    ).toBe('Gemini stream');
+    expect(streamEvents.find((e) => e.type === 'done')).toMatchObject({
+      type: 'done',
+      completion: { content: 'Gemini stream', model: 'gemini-2.5-flash' },
+    });
+
+    // 4. Redacts decrypted API key from upstream error messages
+    generateTextMock.mockRejectedValueOnce(
+      new Error('401 Invalid key AIzaSyGeminiSecret on request'),
+    );
+    await expect(
+      service.generateChatCompletion({
+        messages: [{ role: ChatMessageRole.USER, content: 'Fail' }],
+      }),
+    ).rejects.toThrow(/\[REDACTED\]/);
   });
 });

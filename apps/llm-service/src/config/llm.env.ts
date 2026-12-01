@@ -7,10 +7,13 @@ import {
   positiveInt,
   z,
 } from '@semcache/shared-config';
+import { parseEncryptionKey } from '../crypto/api-key-crypto.service';
 
 export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 export const DEFAULT_OPENROUTER_TIMEOUT_MS = 180_000;
+export const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_LM_STUDIO_BASE_URL = 'http://localhost:1234/v1';
 export const DEFAULT_LM_STUDIO_MODEL = 'support-llm';
 
@@ -61,6 +64,8 @@ export const llmEnvSchema = baseEnvSchema
   .extend({
     LLM_SERVICE_HOST: optionalString(),
     LLM_SERVICE_PORT: positiveInt('LLM_SERVICE_PORT').optional(),
+    DATABASE_URL: defaultString(''),
+    ENCRYPTION_KEY: defaultString(''),
     LLM_PROVIDER: z.preprocess(
       emptyToUndefined,
       z.enum(['openrouter', 'lmstudio']).default('openrouter'),
@@ -84,6 +89,28 @@ export const llmEnvSchema = baseEnvSchema
     ),
     INTERNAL_SERVICE_SECRET: defaultString(''),
   })
-  .superRefine(checkInternalSecret);
+  .superRefine(checkInternalSecret)
+  .superRefine((data, ctx) => {
+    if (data.ENCRYPTION_KEY.length > 0) {
+      try {
+        parseEncryptionKey(data.ENCRYPTION_KEY);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ENCRYPTION_KEY'],
+          message:
+            error instanceof Error
+              ? error.message
+              : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
+        });
+      }
+    } else if (data.NODE_ENV === 'production' && data.LLM_PROVIDER !== 'lmstudio') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ENCRYPTION_KEY'],
+        message: 'Missing required environment variable: ENCRYPTION_KEY',
+      });
+    }
+  });
 
 export type LlmEnv = z.infer<typeof llmEnvSchema>;

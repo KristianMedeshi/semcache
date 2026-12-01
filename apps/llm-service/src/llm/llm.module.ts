@@ -4,9 +4,15 @@ import { AiModule } from '@nestjs/ai';
 import { FakeModel } from '@nestjs/ai/testing';
 import { ConfigService } from '@semcache/shared-config';
 import { DEFAULT_LM_STUDIO_BASE_URL, type LlmEnv } from '../config/llm.env';
+import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
+import { DatabaseModule } from '../db/database.module';
+import { LlmConfigRepository } from '../providers/llm-config.repository';
+import { LlmProvidersController } from '../providers/llm-providers.controller';
+import { LlmProvidersService } from '../providers/llm-providers.service';
 import { LlmController } from './llm.controller';
 import { LM_STUDIO_PROVIDER, LlmService, OPENROUTER_PROVIDER } from './llm.service';
 import { LlmPolicy } from './policies/llm.policy';
+import { LlmProviderClientFactory } from './provider-client.factory';
 
 export function createOpenRouterProvider(
   config: ConfigService<LlmEnv, true>,
@@ -46,6 +52,7 @@ export function createLmStudioProvider(
 
 @Module({
   imports: [
+    DatabaseModule,
     AiModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<LlmEnv, true>) => {
@@ -80,7 +87,7 @@ export function createLmStudioProvider(
       },
     }),
   ],
-  controllers: [LlmController],
+  controllers: [LlmController, LlmProvidersController],
   providers: [
     {
       provide: OPENROUTER_PROVIDER,
@@ -92,9 +99,13 @@ export function createLmStudioProvider(
       inject: [ConfigService],
       useFactory: (config: ConfigService<LlmEnv, true>) => createLmStudioProvider(config),
     },
+    ApiKeyCryptoService,
+    LlmConfigRepository,
+    LlmProviderClientFactory,
+    LlmProvidersService,
     LlmService,
     LlmPolicy,
   ],
-  exports: [LlmService],
+  exports: [LlmService, LlmProvidersService, LlmConfigRepository, ApiKeyCryptoService],
 })
 export class LlmModule {}

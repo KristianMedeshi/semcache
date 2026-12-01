@@ -23,7 +23,10 @@ services:
       - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/01-init-pgvector.sql:ro
     healthcheck:
       test:
-        ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER:-semcache_lt} -d $${POSTGRES_DB:-semcache_loadtest}']
+        [
+          'CMD-SHELL',
+          'pg_isready -U $${POSTGRES_USER:-semcache_lt} -d $${POSTGRES_DB:-semcache_loadtest}',
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -46,7 +49,13 @@ services:
       - ./tests/load/mock-llm/server.mjs:/app/server.mjs:ro
     command: ['node', '/app/server.mjs']
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:1234/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:1234/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -69,7 +78,13 @@ services:
     volumes:
       - lt_huggingface_cache:/app/.cache/huggingface
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9106/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9106/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -100,7 +115,13 @@ services:
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9104
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9104/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9104/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -131,7 +152,13 @@ services:
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9101
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9101/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9101/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -157,7 +184,13 @@ services:
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9103
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9103/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9103/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -189,7 +222,13 @@ services:
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9105
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9105/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9105/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -229,7 +268,13 @@ services:
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9102
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9102/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9102/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -265,10 +310,18 @@ services:
       DIALOG_SERVICE_PORT: 3002
       SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
       SEMANTIC_CACHE_SERVICE_PORT: 3003
+      LLM_SERVICE_HOST: llm-service
+      LLM_SERVICE_PORT: 3004
       KNOWLEDGE_BASE_SERVICE_HOST: knowledge-base-service
       KNOWLEDGE_BASE_SERVICE_PORT: 3005
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10

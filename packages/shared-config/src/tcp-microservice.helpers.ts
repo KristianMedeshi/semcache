@@ -175,7 +175,7 @@ export function createProductionLoggerOptions(): Pick<NestApplicationOptions, 'l
     logger: new ConsoleLogger({
       json: true,
       logLevels: ['log', 'warn', 'error', 'fatal'],
-      redact: ['password', 'authorization', 'cookie'],
+      redact: ['password', 'authorization', 'cookie', 'apiKey', 'x-goog-api-key'],
     }),
   };
 }

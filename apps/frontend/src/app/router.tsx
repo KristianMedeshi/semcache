@@ -13,6 +13,7 @@ import { OperatorAdminPage } from '@/pages/admin/ui/operator-admin-page';
 import { ForgotPasswordPage } from '@/pages/forgot-password/ui/forgot-password-page';
 import { HomePage } from '@/pages/home/ui/home-page';
 import { KnowledgeBasePage } from '@/pages/knowledge-base/ui/knowledge-base-page';
+import { LlmProvidersPage } from '@/pages/llm-providers/ui/llm-providers-page';
 import { SignInPage } from '@/pages/sign-in/ui/sign-in-page';
 import { SignUpPage } from '@/pages/sign-up/ui/sign-up-page';
 import { queryClient } from '@/shared/api/query-client';
@@ -102,6 +103,18 @@ const rootAdminRedirectRoute = createRoute({
   beforeLoad: () => {
     throw redirect({
       to: '/$lang/admin',
+      params: { lang: getPreferredLanguage() },
+      replace: true,
+    });
+  },
+});
+
+const rootLlmProvidersRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/llm-providers',
+  beforeLoad: () => {
+    throw redirect({
+      to: '/$lang/admin/llm-providers',
       params: { lang: getPreferredLanguage() },
       replace: true,
     });
@@ -226,6 +239,20 @@ const langAdminRoute = createRoute({
   component: OperatorAdminPage,
 });
 
+const langAdminLlmProvidersRoute = createRoute({
+  getParentRoute: () => langRoute,
+  path: '/admin/llm-providers',
+  beforeLoad: async ({ context, params }) => {
+    const user = await context.getAuthUser();
+    requireRole(user, [UserRole.ADMIN], {
+      signInHref: `/${params.lang}/sign-in`,
+      redirectTo: `/${params.lang}/admin/llm-providers`,
+      forbiddenHref: `/${params.lang}`,
+    });
+  },
+  component: LlmProvidersPage,
+});
+
 const routeTree = rootRoute.addChildren([
   rootIndexRedirectRoute,
   rootSignInRedirectRoute,
@@ -233,6 +260,7 @@ const routeTree = rootRoute.addChildren([
   rootForgotPasswordRedirectRoute,
   rootKnowledgeBaseRedirectRoute,
   rootAdminRedirectRoute,
+  rootLlmProvidersRedirectRoute,
   langRoute.addChildren([
     langChatLayoutRoute.addChildren([langIndexRoute, langDialogRoute]),
     langSignInRoute,
@@ -240,6 +268,7 @@ const routeTree = rootRoute.addChildren([
     langForgotPasswordRoute,
     langKnowledgeBaseRoute,
     langAdminRoute,
+    langAdminLlmProvidersRoute,
   ]),
 ]);
 

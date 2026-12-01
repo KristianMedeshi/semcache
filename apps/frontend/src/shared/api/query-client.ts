@@ -28,6 +28,11 @@ export const queryKeys = {
     settings: () => [...queryKeys.semanticCache.all, 'settings'] as const,
     stats: () => [...queryKeys.semanticCache.all, 'stats'] as const,
   },
+  llmProviders: {
+    all: ['llm-providers'] as const,
+    list: () => [...queryKeys.llmProviders.all, 'list'] as const,
+    settings: () => [...queryKeys.llmProviders.all, 'settings'] as const,
+  },
 } as const;
 
 export function createAppQueryClient(): QueryClient {
