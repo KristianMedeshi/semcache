@@ -148,9 +148,14 @@ export class MetricsService {
     }
 
     const mem = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    const cpuSeconds = (cpu.user + cpu.system) / 1_000_000;
     lines.push('# HELP process_resident_memory_bytes Resident memory size in bytes.');
     lines.push('# TYPE process_resident_memory_bytes gauge');
     lines.push(`process_resident_memory_bytes ${mem.rss}`);
+    lines.push('# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.');
+    lines.push('# TYPE process_cpu_seconds_total counter');
+    lines.push(`process_cpu_seconds_total ${cpuSeconds.toFixed(6)}`);
     lines.push('# HELP process_uptime_seconds Process uptime in seconds.');
     lines.push('# TYPE process_uptime_seconds gauge');
     lines.push(`process_uptime_seconds ${process.uptime().toFixed(3)}`);

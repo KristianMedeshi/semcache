@@ -11,6 +11,7 @@ import type { ServiceName } from '@semcache/shared-types';
 import { type Observable, tap } from 'rxjs';
 
 const RPC_DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 15, 30];
+const DB_DURATION_BUCKETS = [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
 const SERVICE_NAME_TOKEN = Symbol('SEMCACHE_METRICS_SERVICE_NAME');
 
 interface HistogramState {
@@ -81,6 +82,11 @@ export class RpcMetricsRegistry {
       buckets: RPC_DURATION_BUCKETS,
       series: new Map(),
     });
+    this.histograms.set('semcache_db_query_duration_seconds', {
+      help: 'PostgreSQL query duration in seconds',
+      buckets: DB_DURATION_BUCKETS,
+      series: new Map(),
+    });
   }
 
   recordRpcRequest(pattern: string, status: 'ok' | 'error', durationSeconds: number): void {
@@ -89,6 +95,15 @@ export class RpcMetricsRegistry {
     this.observeHistogram(
       'semcache_rpc_request_duration_seconds',
       { service, pattern },
+      durationSeconds,
+    );
+  }
+
+  recordDbQuery(operation: string, status: 'ok' | 'error', durationSeconds: number): void {
+    const service = String(this.service);
+    this.observeHistogram(
+      'semcache_db_query_duration_seconds',
+      { service, operation, status },
       durationSeconds,
     );
   }
@@ -126,9 +141,14 @@ export class RpcMetricsRegistry {
     }
 
     const mem = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    const cpuSeconds = (cpu.user + cpu.system) / 1_000_000;
     lines.push('# HELP process_resident_memory_bytes Resident memory size in bytes.');
     lines.push('# TYPE process_resident_memory_bytes gauge');
     lines.push(`process_resident_memory_bytes${formatLabels({ service })} ${mem.rss}`);
+    lines.push('# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.');
+    lines.push('# TYPE process_cpu_seconds_total counter');
+    lines.push(`process_cpu_seconds_total${formatLabels({ service })} ${cpuSeconds.toFixed(6)}`);
     lines.push('# HELP process_uptime_seconds Process uptime in seconds.');
     lines.push('# TYPE process_uptime_seconds gauge');
     lines.push(`process_uptime_seconds${formatLabels({ service })} ${process.uptime().toFixed(3)}`);
@@ -270,4 +290,137 @@ export function startMetricsHttpServer(options: {
       resolve(server);
     });
   });
+}
+
+export interface PgQueryableLike {
+  query: (...args: never[]) => unknown;
+}
+
+export interface PgPoolLike extends PgQueryableLike {
+  connect?: (...args: never[]) => unknown;
+}
+
+const instrumentedClients = new WeakSet<object>();
+
+function extractSqlOperation(firstArg: unknown): string {
+  const rawSql =
+    typeof firstArg === 'string'
+      ? firstArg
+      : typeof firstArg === 'object' &&
+          firstArg !== null &&
+          'text' in firstArg &&
+          typeof (firstArg as { text?: unknown }).text === 'string'
+        ? (firstArg as { text: string }).text
+        : '';
+
+  const trimmed = rawSql.trimStart().toUpperCase();
+  if (trimmed.startsWith('SELECT') || trimmed.startsWith('WITH')) return 'SELECT';
+  if (trimmed.startsWith('INSERT')) return 'INSERT';
+  if (trimmed.startsWith('UPDATE')) return 'UPDATE';
+  if (trimmed.startsWith('DELETE')) return 'DELETE';
+  return 'OTHER';
+}
+
+function wrapQueryTarget<TTarget extends PgQueryableLike>(
+  target: TTarget,
+  registry: RpcMetricsRegistry,
+): void {
+  const originalQuery = target.query as (...args: unknown[]) => unknown;
+
+  target.query = ((...args: unknown[]): unknown => {
+    const operation = extractSqlOperation(args[0]);
+    const startedAt = performance.now();
+    let recorded = false;
+
+    const record = (status: 'ok' | 'error') => {
+      if (recorded) return;
+      recorded = true;
+      registry.recordDbQuery(operation, status, (performance.now() - startedAt) / 1000);
+    };
+
+    const lastArg = args.at(-1);
+    if (typeof lastArg === 'function') {
+      const callback = lastArg as (...cbArgs: unknown[]) => void;
+      const wrappedArgs = [...args];
+      wrappedArgs[wrappedArgs.length - 1] = (...cbArgs: unknown[]) => {
+        record(cbArgs[0] ? 'error' : 'ok');
+        callback(...cbArgs);
+      };
+      try {
+        return originalQuery.apply(target, wrappedArgs);
+      } catch (error) {
+        record('error');
+        throw error;
+      }
+    }
+
+    try {
+      const result = originalQuery.apply(target, args);
+      if (
+        result !== null &&
+        typeof result === 'object' &&
+        'then' in result &&
+        typeof (result as PromiseLike<unknown>).then === 'function'
+      ) {
+        return (result as Promise<unknown>).then(
+          (value) => {
+            record('ok');
+            return value;
+          },
+          (error: unknown) => {
+            record('error');
+            throw error;
+          },
+        );
+      }
+      record('ok');
+      return result;
+    } catch (error) {
+      record('error');
+      throw error;
+    }
+  }) as TTarget['query'];
+}
+
+/**
+ * Wraps a `pg` `Pool` (and checked-out clients) to record `semcache_db_query_duration_seconds`
+ * histograms into the service's Prometheus metrics registry.
+ */
+export function instrumentPgPool<TPool extends PgPoolLike>(
+  pool: TPool,
+  service: ServiceName | string,
+): TPool {
+  const registry = getOrCreateServiceMetricsRegistry(service);
+  wrapQueryTarget(pool, registry);
+
+  if (typeof pool.connect === 'function') {
+    const originalConnect = pool.connect as (...args: unknown[]) => unknown;
+    pool.connect = ((...args: unknown[]): unknown => {
+      const result = originalConnect.apply(pool, args);
+      if (
+        args.length === 0 &&
+        result !== null &&
+        typeof result === 'object' &&
+        'then' in result &&
+        typeof (result as PromiseLike<unknown>).then === 'function'
+      ) {
+        return (result as Promise<unknown>).then((client) => {
+          if (
+            client !== null &&
+            typeof client === 'object' &&
+            'query' in client &&
+            typeof (client as { query?: unknown }).query === 'function' &&
+            !instrumentedClients.has(client)
+          ) {
+            instrumentedClients.add(client);
+            wrapQueryTarget(client as PgQueryableLike, registry);
+          }
+          return client;
+        });
+      }
+      return result;
+    }) as TPool['connect'];
+  }
+
+  return pool;
 }

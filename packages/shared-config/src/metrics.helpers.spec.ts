@@ -1,11 +1,17 @@
 import { ServiceName } from '@semcache/shared-types';
-import { RpcMetricsRegistry, startMetricsHttpServer } from './metrics.helpers';
+import {
+  RpcMetricsRegistry,
+  getOrCreateServiceMetricsRegistry,
+  instrumentPgPool,
+  startMetricsHttpServer,
+} from './metrics.helpers';
 
 describe('RpcMetricsRegistry', () => {
   it('renders Prometheus counters, histograms, and process gauges', () => {
     const registry = new RpcMetricsRegistry(ServiceName.SEMANTIC_CACHE_SERVICE);
     registry.recordRpcRequest('cache.lookup', 'ok', 0.015);
     registry.recordRpcRequest('cache.lookup', 'error', 0.12);
+    registry.recordDbQuery('SELECT', 'ok', 0.004);
 
     const output = registry.renderPrometheusMetrics();
     expect(output).toContain('semcache_service_up{service="semantic-cache-service"} 1');
@@ -18,7 +24,28 @@ describe('RpcMetricsRegistry', () => {
     expect(output).toContain(
       'semcache_rpc_request_duration_seconds_count{service="semantic-cache-service",pattern="cache.lookup"} 2',
     );
+    expect(output).toContain(
+      'semcache_db_query_duration_seconds_count{service="semantic-cache-service",operation="SELECT",status="ok"} 1',
+    );
     expect(output).toContain('process_resident_memory_bytes{service="semantic-cache-service"}');
+    expect(output).toContain('process_cpu_seconds_total{service="semantic-cache-service"}');
+  });
+
+  it('instruments pg pool queries and records DB latency histograms', async () => {
+    const fakePool = {
+      async query(_sql: string) {
+        return { rows: [{ ok: 1 }] };
+      },
+    };
+    instrumentPgPool(fakePool, ServiceName.DIALOG_SERVICE);
+
+    const res = await fakePool.query('SELECT 1');
+    expect(res).toEqual({ rows: [{ ok: 1 }] });
+
+    const output = getOrCreateServiceMetricsRegistry(ServiceName.DIALOG_SERVICE).renderPrometheusMetrics();
+    expect(output).toContain(
+      'semcache_db_query_duration_seconds_count{service="dialog-service",operation="SELECT",status="ok"} 1',
+    );
   });
 
   it('serves /metrics and /health over HTTP and closes cleanly', async () => {

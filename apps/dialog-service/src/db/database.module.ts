@@ -1,5 +1,6 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
-import { ConfigService } from '@semcache/shared-config';
+import { ConfigService, instrumentPgPool } from '@semcache/shared-config';
+import { ServiceName } from '@semcache/shared-types';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { DialogEnv } from '../config/dialog.env';
@@ -15,7 +16,10 @@ export type DialogDatabase = NodePgDatabase<typeof schema>;
       provide: DIALOG_PG_POOL,
       inject: [ConfigService],
       useFactory: (config: ConfigService<DialogEnv, true>): Pool =>
-        new Pool({ connectionString: config.get('DATABASE_URL') || undefined }),
+        instrumentPgPool(
+          new Pool({ connectionString: config.get('DATABASE_URL') || undefined }),
+          ServiceName.DIALOG_SERVICE,
+        ),
     },
     {
       provide: DIALOG_DRIZZLE,

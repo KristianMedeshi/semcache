@@ -1,5 +1,6 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
-import { ConfigService } from '@semcache/shared-config';
+import { ConfigService, instrumentPgPool } from '@semcache/shared-config';
+import { ServiceName } from '@semcache/shared-types';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { AuthEnv } from '../config/auth.env';
@@ -14,9 +15,12 @@ export type AuthDatabase = NodePgDatabase<typeof schema>;
     {
       provide: PG_POOL,
       useFactory: (config: ConfigService<AuthEnv, true>): Pool => {
-        return new Pool({
-          connectionString: config.get('DATABASE_URL') || undefined,
-        });
+        return instrumentPgPool(
+          new Pool({
+            connectionString: config.get('DATABASE_URL') || undefined,
+          }),
+          ServiceName.AUTH_SERVICE,
+        );
       },
       inject: [ConfigService],
     },

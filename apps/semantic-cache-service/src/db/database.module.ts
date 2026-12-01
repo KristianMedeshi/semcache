@@ -1,5 +1,6 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
-import { ConfigService } from '@semcache/shared-config';
+import { ConfigService, instrumentPgPool } from '@semcache/shared-config';
+import { ServiceName } from '@semcache/shared-types';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { SemanticCacheEnv } from '../config/semantic-cache.env';
@@ -15,7 +16,10 @@ export type SemanticCacheDatabase = NodePgDatabase<typeof schema>;
       provide: SEMANTIC_CACHE_PG_POOL,
       inject: [ConfigService],
       useFactory: (config: ConfigService<SemanticCacheEnv, true>): Pool =>
-        new Pool({ connectionString: config.get('DATABASE_URL') || undefined }),
+        instrumentPgPool(
+          new Pool({ connectionString: config.get('DATABASE_URL') || undefined }),
+          ServiceName.SEMANTIC_CACHE_SERVICE,
+        ),
     },
     {
       provide: SEMANTIC_CACHE_DRIZZLE,
