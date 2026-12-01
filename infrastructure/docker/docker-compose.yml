@@ -37,7 +37,7 @@ services:
     container_name: semcache-embedding-service
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/paraphrase-multilingual-MiniLM-L12-v2}
       EMBEDDING_SERVICE_HOST: 0.0.0.0
       EMBEDDING_SERVICE_PORT: 3006
@@ -60,11 +60,11 @@ services:
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       BOOTSTRAP_LLM_PROVIDER: ${BOOTSTRAP_LLM_PROVIDER:-openrouter}
       BOOTSTRAP_LLM_MODEL: ${BOOTSTRAP_LLM_MODEL:-openrouter/free}
       BOOTSTRAP_LLM_API_KEY: ${BOOTSTRAP_LLM_API_KEY:-}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-openrouter}
       LM_STUDIO_BASE_URL: ${LM_STUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
       LM_STUDIO_DEFAULT_MODEL: ${LM_STUDIO_DEFAULT_MODEL:-support-llm}
@@ -85,7 +85,7 @@ services:
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-semcache_sid}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:8080}
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
@@ -106,7 +106,7 @@ services:
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       SEMANTIC_CACHE_SERVICE_HOST: 0.0.0.0
       SEMANTIC_CACHE_SERVICE_PORT: 3003
       METRICS_HOST: 0.0.0.0
@@ -128,7 +128,7 @@ services:
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       EMBEDDING_SERVICE_HOST: embedding-service
       EMBEDDING_SERVICE_PORT: 3006
       SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
@@ -158,7 +158,7 @@ services:
     environment:
       NODE_ENV: ${APP_NODE_ENV:-production}
       DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       LLM_SERVICE_HOST: llm-service
       LLM_SERVICE_PORT: 3004
       EMBEDDING_SERVICE_HOST: embedding-service
@@ -195,7 +195,7 @@ services:
       NODE_ENV: ${APP_NODE_ENV:-production}
       HOST: 0.0.0.0
       PORT: 3000
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_at_least_32_char_random_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-semcache_sid}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:8080}
       AUTH_SERVICE_HOST: auth-service
