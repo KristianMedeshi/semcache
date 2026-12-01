@@ -13,7 +13,7 @@ import type {
 } from '@semcache/shared-dtos';
 import type { UpdateProfileDto } from '../auth/dto/update-profile.dto';
 import { UserPolicy } from '../auth/policies/user.policy';
-import { isPgUniqueViolation } from '../db/pg-error.util';
+import { isPgUniqueViolation } from '@semcache/shared-config';
 import { UsersRepository, normalizeEmail } from './users.repository';
 
 function isSessionRecord(value: unknown): value is SessionRecord {

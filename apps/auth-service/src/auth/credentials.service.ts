@@ -2,7 +2,7 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import { UserRole } from '@semcache/shared-types';
-import { isPgUniqueViolation } from '../db/pg-error.util';
+import { isPgUniqueViolation } from '@semcache/shared-config';
 import { UsersRepository } from '../users/users.repository';
 
 @Injectable()

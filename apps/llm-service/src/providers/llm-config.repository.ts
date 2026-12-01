@@ -1,8 +1,8 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import type { LlmProviderType } from '@semcache/shared-types';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { isPgUniqueViolation } from '@semcache/shared-config';
 import { LLM_DRIZZLE, type LlmDatabase } from '../db/database.module';
-import { isPgUniqueViolation } from '../db/pg-error.util';
 import {
   type LlmModelRecord,
   type LlmProviderRecord,
