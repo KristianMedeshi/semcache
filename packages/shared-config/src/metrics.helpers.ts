@@ -94,7 +94,9 @@ const serviceRegistries = new Map<string, RpcMetricsRegistry>();
 /**
  * Returns the singleton `RpcMetricsRegistry` for the given microservice.
  */
-export function getOrCreateServiceMetricsRegistry(service: ServiceName | string): RpcMetricsRegistry {
+export function getOrCreateServiceMetricsRegistry(
+  service: ServiceName | string,
+): RpcMetricsRegistry {
   const key = String(service);
   let registry = serviceRegistries.get(key);
   if (!registry) {

@@ -75,7 +75,11 @@ export function useChatActions({
         await deleteDialogMutation.mutateAsync(dialogId);
       });
       const nextDialogId = dialogs.find((dialog) => dialog.id !== dialogId)?.id ?? null;
-      if (selectedDialogId === dialogId || activeDialogId === dialogId || routeDialogId === dialogId) {
+      if (
+        selectedDialogId === dialogId ||
+        activeDialogId === dialogId ||
+        routeDialogId === dialogId
+      ) {
         setSelectedDialogId(nextDialogId);
         navigateToDialog(nextDialogId, { replace: true });
       }

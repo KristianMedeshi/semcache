@@ -483,10 +483,7 @@ export class LlmConfigRepository {
     });
   }
 
-  private buildProviderInsertRow(
-    input: Omit<CreateProviderRepoInput, 'models'>,
-    now: Date,
-  ) {
+  private buildProviderInsertRow(input: Omit<CreateProviderRepoInput, 'models'>, now: Date) {
     return {
       name: input.name,
       type: input.type,

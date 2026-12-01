@@ -40,7 +40,9 @@ export function KnowledgeBaseRetrievalTester() {
         ...(category !== 'all' ? { category } : {}),
       });
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('knowledgeBase.retrieval.searchErrorToast')));
+      toast.error(
+        getAuthServerError(error as Error, t('knowledgeBase.retrieval.searchErrorToast')),
+      );
     }
   };
 

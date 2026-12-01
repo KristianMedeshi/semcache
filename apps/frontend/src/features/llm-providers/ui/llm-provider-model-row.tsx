@@ -34,7 +34,9 @@ export function LlmProviderModelRow({
           <Badge variant={model.enabled ? 'success' : 'secondary'}>
             {model.enabled ? t('llmProviders.card.enabled') : t('llmProviders.card.disabled')}
           </Badge>
-          {isActiveModel ? <Badge variant="teal">{t('llmProviders.card.activeBadge')}</Badge> : null}
+          {isActiveModel ? (
+            <Badge variant="teal">{t('llmProviders.card.activeBadge')}</Badge>
+          ) : null}
           {isFallbackModel ? (
             <Badge variant="secondary">{t('llmProviders.card.fallbackBadge')}</Badge>
           ) : null}

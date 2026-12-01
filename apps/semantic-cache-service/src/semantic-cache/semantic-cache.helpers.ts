@@ -18,9 +18,7 @@ export function buildDefaultSettingsSeed(
 ): DefaultSettingsSeed {
   return {
     mode:
-      config?.get('CACHE_MODE') ??
-      config?.get('SEMANTIC_CACHE_DEFAULT_MODE') ??
-      CacheMode.ADAPTIVE,
+      config?.get('CACHE_MODE') ?? config?.get('SEMANTIC_CACHE_DEFAULT_MODE') ?? CacheMode.ADAPTIVE,
     fixedThreshold:
       config?.get('FIXED_THRESHOLD') ??
       config?.get('SEMANTIC_CACHE_FIXED_THRESHOLD') ??
@@ -107,9 +105,7 @@ export function normalizeKnowledgeSources(
   return [...byKey.values()];
 }
 
-export function aggregateCategoryStats(
-  groupedStats: SemanticCacheCategoryStatsDto[],
-): {
+export function aggregateCategoryStats(groupedStats: SemanticCacheCategoryStatsDto[]): {
   byCategory: SemanticCacheCategoryStatsDto[];
   totalEntries: number;
   totalHits: number;

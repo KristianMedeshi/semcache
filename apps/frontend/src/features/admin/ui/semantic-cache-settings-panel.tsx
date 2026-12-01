@@ -64,7 +64,9 @@ export function SemanticCacheSettingsPanel({
       const updated = await updateMutation.mutateAsync({ mode });
       toast.success(t('admin.cacheSettings.modeSwitchedToast', { mode: modeLabels[updated.mode] }));
     } catch (error) {
-      toast.error(getAuthServerError(error as Error, t('admin.cacheSettings.modeSwitchErrorToast')));
+      toast.error(
+        getAuthServerError(error as Error, t('admin.cacheSettings.modeSwitchErrorToast')),
+      );
     }
   };
 

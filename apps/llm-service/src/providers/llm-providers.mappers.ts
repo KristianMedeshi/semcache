@@ -5,10 +5,7 @@ import type {
 } from '@semcache/shared-dtos';
 import type { LlmProviderType } from '@semcache/shared-types';
 import type { LlmModelRecord, LlmRoutingConfigRecord } from '../db/schema';
-import {
-  DEFAULT_ROUTING_CONFIG_ID,
-  type LlmProviderWithModels,
-} from './llm-config.repository';
+import { DEFAULT_ROUTING_CONFIG_ID, type LlmProviderWithModels } from './llm-config.repository';
 
 export function toModelResponseDto(record: LlmModelRecord): LlmModelResponseDto {
   return {

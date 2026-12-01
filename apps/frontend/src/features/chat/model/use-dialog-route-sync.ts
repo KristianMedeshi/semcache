@@ -36,7 +36,8 @@ export function useDialogRouteSync({
   const hasMatchingDialog =
     Boolean(routeDialogId) && dialogs.some((dialog) => dialog.id === routeDialogId);
   const isRouteDialogOwned = dialogsIsSuccess && hasMatchingDialog;
-  const isRouteDialogUnauthorized = Boolean(routeDialogId) && dialogsIsSuccess && !hasMatchingDialog;
+  const isRouteDialogUnauthorized =
+    Boolean(routeDialogId) && dialogsIsSuccess && !hasMatchingDialog;
 
   const activeDialogId = routeDialogId
     ? isRouteDialogOwned

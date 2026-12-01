@@ -193,9 +193,7 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
                 <Input
                   id="provider-initial-model"
                   value={form.initialModelId}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, initialModelId: e.target.value }))
-                  }
+                  onChange={(e) => setForm((prev) => ({ ...prev, initialModelId: e.target.value }))}
                   placeholder={t(INITIAL_MODEL_PLACEHOLDERS[form.type])}
                   maxLength={LLM_PROVIDER_VALIDATION_LIMITS.MODEL_ID_MAX_LENGTH}
                 />
@@ -227,7 +225,9 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
                 min={LLM_PROVIDER_VALIDATION_LIMITS.MIN_TIMEOUT_MS}
                 max={LLM_PROVIDER_VALIDATION_LIMITS.MAX_TIMEOUT_MS}
                 value={form.timeoutMs}
-                onChange={(e) => setForm((prev) => ({ ...prev, timeoutMs: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, timeoutMs: Number(e.target.value) }))
+                }
                 required
               />
             </div>

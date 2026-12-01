@@ -136,9 +136,7 @@ export function useKnowledgeBaseUpload({
           }),
         );
       } else {
-        toast.success(
-          t('knowledgeBase.upload.uploadedSuccessToast', { count: uploaded.length }),
-        );
+        toast.success(t('knowledgeBase.upload.uploadedSuccessToast', { count: uploaded.length }));
       }
 
       setQueuedFiles([]);

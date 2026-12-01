@@ -382,9 +382,7 @@ describe('KnowledgeBasePage', () => {
     expect(await screen.findByText(uk.knowledgeBase.pageTitle)).toBeVisible();
     expect(await screen.findByText(uk.knowledgeBase.stats.totalDocuments)).toBeVisible();
     expect(screen.getByText(uk.knowledgeBase.retrieval.title)).toBeVisible();
-    expect(
-      screen.getByPlaceholderText(uk.knowledgeBase.workspace.searchPlaceholder),
-    ).toBeVisible();
+    expect(screen.getByPlaceholderText(uk.knowledgeBase.workspace.searchPlaceholder)).toBeVisible();
     expect(
       screen.getByRole('button', { name: uk.knowledgeBase.retrieval.testRetrieval }),
     ).toBeVisible();

@@ -29,6 +29,32 @@ function resolveRoutingSummary(
   return provider && model ? { providerName: provider.name, modelName: model.displayName } : null;
 }
 
+function getEnabledModels(providers: LlmProviderResponseDto[], providerId: string) {
+  return providers.find((p) => p.id === providerId)?.models.filter((m) => m.enabled) ?? [];
+}
+
+function validateRoutingSelection(
+  selection: RoutingSelectionState,
+  t: (
+    key:
+      | 'llmProviders.routing.selectActiveToast'
+      | 'llmProviders.routing.selectFallbackModelToast'
+      | 'llmProviders.routing.sameFallbackToast',
+  ) => string,
+): string | null {
+  const { activeProviderId, activeModelId, fallbackProviderId, fallbackModelId } = selection;
+  if (!activeProviderId || !activeModelId) {
+    return t('llmProviders.routing.selectActiveToast');
+  }
+  if (fallbackProviderId && !fallbackModelId) {
+    return t('llmProviders.routing.selectFallbackModelToast');
+  }
+  if (fallbackProviderId === activeProviderId && fallbackModelId === activeModelId) {
+    return t('llmProviders.routing.sameFallbackToast');
+  }
+  return null;
+}
+
 export function useRoutingConfigForm(
   providers: LlmProviderResponseDto[],
   routingConfig?: LlmRoutingConfigResponseDto,
@@ -58,15 +84,8 @@ export function useRoutingConfigForm(
     });
   }, [routingConfig]);
 
-  const activeModels =
-    enabledProviders
-      .find((p) => p.id === selection.activeProviderId)
-      ?.models.filter((m) => m.enabled) ?? [];
-  const fallbackModels = (
-    enabledProviders
-      .find((p) => p.id === selection.fallbackProviderId)
-      ?.models.filter((m) => m.enabled) ?? []
-  ).filter(
+  const activeModels = getEnabledModels(enabledProviders, selection.activeProviderId);
+  const fallbackModels = getEnabledModels(enabledProviders, selection.fallbackProviderId).filter(
     (m) =>
       !(
         selection.fallbackProviderId === selection.activeProviderId &&
@@ -86,9 +105,7 @@ export function useRoutingConfigForm(
   );
 
   const handleActiveProviderChange = (nextProviderId: string) => {
-    const firstModel = enabledProviders
-      .find((p) => p.id === nextProviderId)
-      ?.models.find((m) => m.enabled);
+    const firstModel = getEnabledModels(enabledProviders, nextProviderId)[0];
     setSelection((prev) => ({
       ...prev,
       activeProviderId: nextProviderId,
@@ -101,13 +118,9 @@ export function useRoutingConfigForm(
       setSelection((prev) => ({ ...prev, fallbackProviderId: '', fallbackModelId: '' }));
       return;
     }
-    const firstModel = enabledProviders
-      .find((p) => p.id === nextProviderId)
-      ?.models.find(
-        (m) =>
-          m.enabled &&
-          !(nextProviderId === selection.activeProviderId && m.id === selection.activeModelId),
-      );
+    const firstModel = getEnabledModels(enabledProviders, nextProviderId).find(
+      (m) => !(nextProviderId === selection.activeProviderId && m.id === selection.activeModelId),
+    );
     setSelection((prev) => ({
       ...prev,
       fallbackProviderId: nextProviderId,
@@ -117,21 +130,13 @@ export function useRoutingConfigForm(
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    const validationError = validateRoutingSelection(selection, t);
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     const { activeProviderId, activeModelId, fallbackProviderId, fallbackModelId } = selection;
-
-    if (!activeProviderId || !activeModelId) {
-      toast.error(t('llmProviders.routing.selectActiveToast'));
-      return;
-    }
-    if (fallbackProviderId && !fallbackModelId) {
-      toast.error(t('llmProviders.routing.selectFallbackModelToast'));
-      return;
-    }
-    if (fallbackProviderId === activeProviderId && fallbackModelId === activeModelId) {
-      toast.error(t('llmProviders.routing.sameFallbackToast'));
-      return;
-    }
-
     await runWithErrorToast(async () => {
       await updateMutation.mutateAsync({
         activeProviderId,

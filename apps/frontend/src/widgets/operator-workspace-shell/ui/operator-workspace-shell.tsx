@@ -107,7 +107,9 @@ export function OperatorWorkspaceShell({
             ) : null}
             {toolbarLeftExtra}
           </div>
-          {toolbarRight ? <div className="flex flex-wrap items-center gap-2">{toolbarRight}</div> : null}
+          {toolbarRight ? (
+            <div className="flex flex-wrap items-center gap-2">{toolbarRight}</div>
+          ) : null}
         </div>
         {children}
       </main>

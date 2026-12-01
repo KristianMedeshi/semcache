@@ -9,11 +9,7 @@ import type {
   LlmChatStreamEventDto,
   RetrieveKnowledgeContextResponseDto,
 } from '@semcache/shared-dtos';
-import {
-  ChatMessageRole,
-  QueryCategory,
-  SERVICE_TCP_PATTERNS,
-} from '@semcache/shared-types';
+import { ChatMessageRole, QueryCategory, SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
 import { type Observable, of } from 'rxjs';
 import {
   DEFAULT_DIALOG_TITLE,

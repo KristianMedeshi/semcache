@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type {
   CacheInvalidationResponseDto,
@@ -111,7 +117,10 @@ export class SemanticCacheService implements OnModuleInit {
     }
 
     this.thresholdCalculator.validateEmbeddingVector(dto.embedding);
-    const normalizedSources = normalizeKnowledgeSources(dto.knowledgeSourceIds, dto.knowledgeSources);
+    const normalizedSources = normalizeKnowledgeSources(
+      dto.knowledgeSourceIds,
+      dto.knowledgeSources,
+    );
 
     const { entry, sources } = await this.repository.createEntry({
       query: trimmedQuery,

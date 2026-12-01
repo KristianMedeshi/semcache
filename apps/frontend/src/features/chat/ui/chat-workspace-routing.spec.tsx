@@ -296,9 +296,7 @@ describe('ChatWorkspace routing and i18n', () => {
     });
     expect((await screen.findAllByText('How can I help?')).length).toBeGreaterThanOrEqual(1);
 
-    await user.click(
-      screen.getByRole('button', { name: `Дії для «${createdDialog.title}»` }),
-    );
+    await user.click(screen.getByRole('button', { name: `Дії для «${createdDialog.title}»` }));
     await user.click(await screen.findByRole('menuitem', { name: uk.chat.sidebar.delete }));
     await user.click(await screen.findByRole('button', { name: uk.common.delete }));
 

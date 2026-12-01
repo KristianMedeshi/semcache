@@ -72,9 +72,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
       if (updated.status === KnowledgeDocumentStatus.FAILED) {
         toast.error(updated.errorMessage || t('knowledgeBase.workspace.reprocessFailedToast'));
       } else {
-        toast.success(
-          t('knowledgeBase.workspace.reprocessSuccessToast', { title: updated.title }),
-        );
+        toast.success(t('knowledgeBase.workspace.reprocessSuccessToast', { title: updated.title }));
       }
     }, t('knowledgeBase.workspace.retryErrorToast'));
 

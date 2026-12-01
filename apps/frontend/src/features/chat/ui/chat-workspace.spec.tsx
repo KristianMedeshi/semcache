@@ -1,8 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import type {
-  DialogMessageResponseDto,
-  DialogResponseDto,
-} from '@semcache/shared-dtos';
+import type { DialogMessageResponseDto, DialogResponseDto } from '@semcache/shared-dtos';
 import { ChatMessageRole } from '@semcache/shared-types';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

@@ -203,7 +203,9 @@ export function KnowledgeBaseDetailDialog({
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span>{doc.errorMessage || t('knowledgeBase.detail.processingFailedFallback')}</span>
+                  <span>
+                    {doc.errorMessage || t('knowledgeBase.detail.processingFailedFallback')}
+                  </span>
                 </div>
                 <Button
                   type="button"

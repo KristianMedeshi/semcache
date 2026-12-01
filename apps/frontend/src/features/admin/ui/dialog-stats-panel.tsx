@@ -138,7 +138,9 @@ export function DialogStatsPanel({ stats, isPending, isError }: DialogStatsPanel
 
         <Card className="lg:col-span-7">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">{t('admin.dialogStats.recentActivityTitle')}</CardTitle>
+            <CardTitle className="text-base">
+              {t('admin.dialogStats.recentActivityTitle')}
+            </CardTitle>
             <CardDescription>{t('admin.dialogStats.recentActivityDescription')}</CardDescription>
           </CardHeader>
           <CardContent>

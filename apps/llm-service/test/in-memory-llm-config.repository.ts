@@ -42,10 +42,9 @@ export class InMemoryLlmConfigRepository {
   ): Promise<{ provider: LlmProviderRecord; model: LlmModelRecord } | null> {
     const providers = await this.listProviders();
     for (const provider of providers) {
-      if (!provider.enabled) {
-        continue;
-      }
-      const match = provider.models.find((m) => m.enabled && m.modelId === modelId);
+      const match = provider.enabled
+        ? provider.models.find((m) => m.enabled && m.modelId === modelId)
+        : undefined;
       if (match) {
         return { provider, model: match };
       }
@@ -309,19 +308,24 @@ export class InMemoryLlmConfigRepository {
     if (!this.routingConfig) {
       return;
     }
-    if (target.providerId && this.routingConfig.activeProviderId === target.providerId) {
-      this.routingConfig.activeProviderId = null;
-      this.routingConfig.activeModelId = null;
+    if (target.providerId) {
+      if (this.routingConfig.activeProviderId === target.providerId) {
+        this.routingConfig.activeProviderId = null;
+        this.routingConfig.activeModelId = null;
+      }
+      if (this.routingConfig.fallbackProviderId === target.providerId) {
+        this.routingConfig.fallbackProviderId = null;
+        this.routingConfig.fallbackModelId = null;
+      }
+      return;
     }
-    if (target.providerId && this.routingConfig.fallbackProviderId === target.providerId) {
-      this.routingConfig.fallbackProviderId = null;
-      this.routingConfig.fallbackModelId = null;
-    }
-    if (target.modelId && this.routingConfig.activeModelId === target.modelId) {
-      this.routingConfig.activeModelId = null;
-    }
-    if (target.modelId && this.routingConfig.fallbackModelId === target.modelId) {
-      this.routingConfig.fallbackModelId = null;
+    if (target.modelId) {
+      if (this.routingConfig.activeModelId === target.modelId) {
+        this.routingConfig.activeModelId = null;
+      }
+      if (this.routingConfig.fallbackModelId === target.modelId) {
+        this.routingConfig.fallbackModelId = null;
+      }
     }
   }
 

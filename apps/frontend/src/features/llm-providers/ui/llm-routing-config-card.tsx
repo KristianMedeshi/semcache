@@ -83,7 +83,9 @@ export function LlmRoutingConfigCard({
               providerDisabled={isPending || enabledProviders.length === 0}
               modelDisabled={isPending || activeModels.length === 0}
               onProviderChange={handleActiveProviderChange}
-              onModelChange={(activeModelId) => setSelection((prev) => ({ ...prev, activeModelId }))}
+              onModelChange={(activeModelId) =>
+                setSelection((prev) => ({ ...prev, activeModelId }))
+              }
             />
 
             <RoutingTargetFieldPair
@@ -111,7 +113,9 @@ export function LlmRoutingConfigCard({
           <div className="flex justify-end">
             <Button
               type="submit"
-              disabled={isPending || isSaving || !selection.activeProviderId || !selection.activeModelId}
+              disabled={
+                isPending || isSaving || !selection.activeProviderId || !selection.activeModelId
+              }
             >
               {isSaving ? (
                 <>

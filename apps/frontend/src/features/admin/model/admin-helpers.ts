@@ -52,11 +52,7 @@ export function getDefaultCacheSettingsFormValues(): CacheSettingsFormValues {
   };
 }
 
-export function formatLatencyMs(
-  value: number | null,
-  unit = 'ms',
-  locale?: string,
-): string {
+export function formatLatencyMs(value: number | null, unit = 'ms', locale?: string): string {
   if (value === null) {
     return '—';
   }

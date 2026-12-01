@@ -56,10 +56,7 @@ export function useInvalidateCacheByCategoryMutation() {
 }
 
 export function useClearAllSemanticCacheMutation() {
-  return useInvalidatingMutation(
-    () => clearAllSemanticCache(),
-    queryKeys.semanticCache.stats(),
-  );
+  return useInvalidatingMutation(() => clearAllSemanticCache(), queryKeys.semanticCache.stats());
 }
 
 export function useAdminDialogStatsQuery() {
