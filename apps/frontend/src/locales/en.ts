@@ -571,6 +571,7 @@ export const en = {
     providerTypes: {
       openrouter: 'OpenRouter',
       gemini: 'Google Gemini',
+      lmstudio: 'LM Studio',
     },
     routing: {
       title: 'Active & Fallback Routing',
@@ -645,10 +646,12 @@ export const en = {
       baseUrlLabel: 'Custom Base URL (optional)',
       baseUrlPlaceholder: 'Leave empty for provider default',
       apiKeyLabel: 'API Key',
+      apiKeyOptionalLabel: 'API Key (optional for LM Studio)',
       apiKeyPlaceholder: 'Paste secret API key (write-only)',
       initialModelLabel: 'Initial Model ID (optional)',
       initialModelPlaceholderOpenRouter: 'e.g. openrouter/free',
       initialModelPlaceholderGemini: 'e.g. gemini-2.5-flash',
+      initialModelPlaceholderLmStudio: 'e.g. support-llm',
       timeoutLabel: 'Request Timeout (ms)',
       createSubmit: 'Create Provider',
       editSubmit: 'Save Changes',

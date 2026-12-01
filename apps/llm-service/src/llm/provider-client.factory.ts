@@ -3,7 +3,12 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { Injectable } from '@nestjs/common';
 import { LlmProviderType } from '@semcache/shared-types';
 import type { LanguageModel } from 'ai';
-import { DEFAULT_OPENROUTER_BASE_URL } from '../config/llm.env';
+import {
+  DEFAULT_LM_STUDIO_API_KEY,
+  DEFAULT_LM_STUDIO_BASE_URL,
+  DEFAULT_OPENROUTER_BASE_URL,
+  normalizeLocalModelId,
+} from '../config/llm.env';
 
 export interface CreateLanguageModelParams {
   type: LlmProviderType;
@@ -18,23 +23,36 @@ export interface CreateLanguageModelParams {
 export function createLanguageModelForProvider(params: CreateLanguageModelParams): LanguageModel {
   const normalizedBaseUrl = params.baseUrl?.trim().replace(/\/+$/, '');
 
-  if (params.type === LlmProviderType.GEMINI) {
-    const google = createGoogleGenerativeAI({
-      apiKey: params.apiKey,
-      ...(normalizedBaseUrl ? { baseURL: normalizedBaseUrl } : {}),
-    });
-    return google(params.modelId);
-  }
+  switch (params.type) {
+    case LlmProviderType.GEMINI: {
+      const google = createGoogleGenerativeAI({
+        apiKey: params.apiKey,
+        ...(normalizedBaseUrl ? { baseURL: normalizedBaseUrl } : {}),
+      });
+      return google(params.modelId);
+    }
 
-  const openrouter = createOpenAICompatible({
-    name: 'openrouter',
-    baseURL: normalizedBaseUrl || DEFAULT_OPENROUTER_BASE_URL,
-    apiKey: params.apiKey,
-    headers: {
-      'X-Title': 'SemCache',
-    },
-  });
-  return openrouter.chatModel(params.modelId);
+    case LlmProviderType.LM_STUDIO: {
+      const lmStudio = createOpenAICompatible({
+        name: 'lmstudio',
+        baseURL: normalizedBaseUrl || DEFAULT_LM_STUDIO_BASE_URL,
+        apiKey: params.apiKey || DEFAULT_LM_STUDIO_API_KEY,
+      });
+      return lmStudio.chatModel(normalizeLocalModelId(params.modelId));
+    }
+
+    case LlmProviderType.OPENROUTER: {
+      const openrouter = createOpenAICompatible({
+        name: 'openrouter',
+        baseURL: normalizedBaseUrl || DEFAULT_OPENROUTER_BASE_URL,
+        apiKey: params.apiKey,
+        headers: {
+          'X-Title': 'SemCache',
+        },
+      });
+      return openrouter.chatModel(params.modelId);
+    }
+  }
 }
 
 @Injectable()

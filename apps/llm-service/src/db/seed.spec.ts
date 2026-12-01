@@ -39,6 +39,20 @@ describe('LLM Bootstrap Seed', () => {
       baseUrl: null,
       providerName: 'Google Gemini',
     });
+
+    const lmStudioEnv = llmSeedEnvSchema.parse({
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/semcache',
+      ENCRYPTION_KEY: hexKey,
+      BOOTSTRAP_LLM_PROVIDER: 'lmstudio',
+      BOOTSTRAP_LLM_BASE_URL: 'http://localhost:1234/v1/',
+    });
+    expect(buildBootstrapSeedInput(lmStudioEnv)).toEqual({
+      provider: LlmProviderType.LM_STUDIO,
+      modelId: 'support-llm',
+      apiKey: 'lm-studio',
+      baseUrl: 'http://localhost:1234/v1',
+      providerName: 'LM Studio',
+    });
   });
 
   it('encrypts the initial API key, activates the seeded provider/model, and stays idempotent', async () => {

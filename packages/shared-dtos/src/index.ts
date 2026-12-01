@@ -907,7 +907,7 @@ export interface CreateLlmProviderRequestDto {
   name: string;
   type: LlmProviderType;
   baseUrl?: string | null;
-  apiKey: string;
+  apiKey?: string;
   enabled?: boolean;
   timeoutMs?: number;
   models?: CreateLlmModelInputDto[];

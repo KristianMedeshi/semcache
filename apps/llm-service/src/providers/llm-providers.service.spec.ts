@@ -153,6 +153,20 @@ describe('LlmProvidersService', () => {
     expect(failureResult.message).toContain('[REDACTED]');
   });
 
+  it('creates LM Studio provider without explicit API key using default local credential', async () => {
+    const created = await service.createProvider({
+      name: 'Local LM Studio',
+      type: LlmProviderType.LM_STUDIO,
+      baseUrl: 'http://localhost:1234/v1',
+      models: [{ modelId: 'support-llm' }],
+    });
+
+    expect(created.type).toBe(LlmProviderType.LM_STUDIO);
+    expect(created.hasApiKey).toBe(true);
+    const stored = await repo.findProviderById(created.id);
+    expect(crypto.decrypt(stored!.encryptedApiKey)).toBe('lm-studio');
+  });
+
   it('throws NotFoundException for unknown provider or model IDs', async () => {
     await expect(service.getProvider('00000000-0000-4000-8000-000000000000')).rejects.toThrow(
       NotFoundException,

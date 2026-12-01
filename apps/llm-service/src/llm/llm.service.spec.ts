@@ -15,7 +15,7 @@ import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import { LLM_PG_POOL } from '../db/database.module';
 import { LlmConfigRepository } from '../providers/llm-config.repository';
 import { LlmModule } from './llm.module';
-import { LM_STUDIO_PROVIDER, LlmService } from './llm.service';
+import { LlmService } from './llm.service';
 import { LlmProviderClientFactory } from './provider-client.factory';
 
 describe('LlmService', () => {
@@ -167,7 +167,6 @@ describe('LlmService', () => {
     const service = new LlmService(
       { generateText: generateTextMock } as unknown as AiService,
       createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
-      null,
       repo as never,
       crypto,
       { createLanguageModel } as unknown as LlmProviderClientFactory,
@@ -355,85 +354,58 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  async function runLmStudioChatTest(options: {
-    providerEnv: string;
-    model: string;
-    replyText: string;
-    prompt: string;
-  }) {
-    process.env.LLM_PROVIDER = options.providerEnv;
-    process.env.LM_STUDIO_BASE_URL = 'http://localhost:1234/v1';
-    process.env.LM_STUDIO_DEFAULT_MODEL = 'support-llm';
+  it('routes requests to LM Studio via BOOTSTRAP_LLM_PROVIDER=lmstudio without API key or DATABASE_URL', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTERNAL_SERVICE_SECRET = 'test-internal-service-secret-32-chars';
+    process.env.BOOTSTRAP_LLM_PROVIDER = 'lmstudio';
+    process.env.BOOTSTRAP_LLM_MODEL = 'support-llm';
+    process.env.BOOTSTRAP_LLM_BASE_URL = 'http://mock-llm:1234/v1';
+    delete process.env.BOOTSTRAP_LLM_API_KEY;
+    delete process.env.DATABASE_URL;
+    delete process.env.ENCRYPTION_KEY;
 
     const fakeLmModel = new FakeModel(['unused']);
-    const chatModelMock = jest.fn().mockReturnValue(fakeLmModel);
+    const createLanguageModel = jest.fn().mockReturnValue(fakeLmModel);
     const generateTextMock = jest.fn().mockResolvedValue({
-      text: options.replyText,
+      text: 'Local LM Studio reply',
       finishReason: 'stop',
       steps: [],
       usage: { inputTokens: 8, outputTokens: 5, totalTokens: 13 },
       toolCalls: [],
       toolResults: [],
       responseMessages: [],
-      model: { provider: 'lmstudio.chat', modelId: options.model },
+      model: { provider: 'lmstudio.chat', modelId: 'support-llm' },
     });
 
-    const moduleRef = await Test.createTestingModule({
-      imports: [SharedConfigModule.forRoot({ schema: llmEnvSchema, ignoreEnvFile: true })],
-      providers: [
-        { provide: AiService, useValue: { generateText: generateTextMock } },
-        { provide: LM_STUDIO_PROVIDER, useValue: { chatModel: chatModelMock } },
-        LlmService,
-      ],
-    }).compile();
+    const repo = new InMemoryLlmConfigRepository();
+    const crypto = new ApiKeyCryptoService({ get: () => '' } as never);
+    const service = new LlmService(
+      { generateText: generateTextMock } as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
+      repo as never,
+      crypto,
+      { createLanguageModel } as unknown as LlmProviderClientFactory,
+    );
 
-    const service = moduleRef.get(LlmService);
     const result = await service.generateChatCompletion({
-      model: options.model,
-      messages: [{ role: ChatMessageRole.USER, content: options.prompt }],
-    });
-    await moduleRef.close();
-
-    return { result, fakeLmModel, chatModelMock, generateTextMock };
-  }
-
-  it('routes requests to LM Studio without OpenRouter API key when LLM_PROVIDER=lmstudio', async () => {
-    process.env.NODE_ENV = 'test';
-    delete process.env.OPENROUTER_API_KEY;
-
-    const { result, fakeLmModel, generateTextMock } = await runLmStudioChatTest({
-      providerEnv: 'lmstudio',
-      model: 'qwen/qwen3-1.7b',
-      replyText: 'Local LM Studio reply',
-      prompt: 'Check EU roaming',
+      model: 'local/support-llm',
+      messages: [{ role: ChatMessageRole.USER, content: 'Check EU roaming' }],
     });
 
+    expect(createLanguageModel).toHaveBeenCalledWith({
+      type: LlmProviderType.LM_STUDIO,
+      apiKey: 'lm-studio',
+      baseUrl: 'http://mock-llm:1234/v1',
+      modelId: 'support-llm',
+    });
     expect(result.content).toBe('Local LM Studio reply');
-    expect(result.model).toBe('qwen/qwen3-1.7b');
-    expect(generateTextMock).toHaveBeenCalledWith({
-      model: fakeLmModel,
-      messages: [{ role: 'user', content: 'Check EU roaming' }],
-    });
-  });
-
-  it('routes explicit local model requests to LM Studio even when LLM_PROVIDER=openrouter', async () => {
-    process.env.NODE_ENV = 'development';
-    delete process.env.BOOTSTRAP_LLM_API_KEY;
-
-    const { result, chatModelMock } = await runLmStudioChatTest({
-      providerEnv: 'openrouter',
-      model: 'support-llm',
-      replyText: 'Routed local model reply',
-      prompt: 'APN settings?',
-    });
-
-    expect(chatModelMock).toHaveBeenCalledWith('support-llm');
-    expect(result.content).toBe('Routed local model reply');
+    expect(result.model).toBe('support-llm');
   });
 
   it('dynamically routes to OpenRouter and Gemini from PostgreSQL without restart and supports fallback', async () => {
     const hexKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
     process.env.NODE_ENV = 'development';
+    process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/semcache';
     process.env.ENCRYPTION_KEY = hexKey;
 
     const repo = new InMemoryLlmConfigRepository();
@@ -510,7 +482,6 @@ describe('LlmService', () => {
     const service = new LlmService(
       { generateText: generateTextMock, streamText: streamTextMock } as unknown as AiService,
       createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
-      null,
       repo as never,
       crypto,
       { createLanguageModel } as unknown as LlmProviderClientFactory,

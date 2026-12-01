@@ -9,9 +9,10 @@ import {
 import { LlmProviderType } from '@semcache/shared-types';
 import { AppModule } from '../app.module';
 import {
-  DEFAULT_GEMINI_MODEL,
   DEFAULT_LLM_TIMEOUT_MS,
-  DEFAULT_OPENROUTER_MODEL,
+  DEFAULT_LM_STUDIO_API_KEY,
+  DEFAULT_PROVIDER_NAMES,
+  resolveBootstrapModel,
 } from '../config/llm.env';
 import { ApiKeyCryptoService, parseEncryptionKey } from '../crypto/api-key-crypto.service';
 import {
@@ -19,41 +20,51 @@ import {
   type SeedInitialProviderRepoResult,
 } from '../providers/llm-config.repository';
 
-export const llmSeedEnvSchema = databaseOnlyEnvSchema.extend({
-  ENCRYPTION_KEY: z
-    .string()
-    .trim()
-    .min(1, 'Missing required environment variable: ENCRYPTION_KEY')
-    .superRefine((val, ctx) => {
-      try {
-        parseEncryptionKey(val);
-      } catch (error) {
-        ctx.addIssue({
-          code: 'custom',
-          message:
-            error instanceof Error
-              ? error.message
-              : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
-        });
-      }
-    }),
-  BOOTSTRAP_LLM_PROVIDER: z.preprocess(
-    (val) => {
-      const normalized = emptyToUndefined(val);
-      return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
-    },
-    z
-      .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI])
-      .default(LlmProviderType.OPENROUTER),
-  ),
-  BOOTSTRAP_LLM_MODEL: optionalString(),
-  BOOTSTRAP_LLM_API_KEY: z
-    .string()
-    .trim()
-    .min(1, 'Missing required environment variable: BOOTSTRAP_LLM_API_KEY'),
-  BOOTSTRAP_LLM_BASE_URL: optionalString(),
-  BOOTSTRAP_LLM_PROVIDER_NAME: optionalString(),
-});
+export const llmSeedEnvSchema = databaseOnlyEnvSchema
+  .extend({
+    ENCRYPTION_KEY: z
+      .string()
+      .trim()
+      .min(1, 'Missing required environment variable: ENCRYPTION_KEY')
+      .superRefine((val, ctx) => {
+        try {
+          parseEncryptionKey(val);
+        } catch (error) {
+          ctx.addIssue({
+            code: 'custom',
+            message:
+              error instanceof Error
+                ? error.message
+                : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
+          });
+        }
+      }),
+    BOOTSTRAP_LLM_PROVIDER: z.preprocess(
+      (val) => {
+        const normalized = emptyToUndefined(val);
+        return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
+      },
+      z
+        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
+        .default(LlmProviderType.OPENROUTER),
+    ),
+    BOOTSTRAP_LLM_MODEL: optionalString(),
+    BOOTSTRAP_LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+    BOOTSTRAP_LLM_BASE_URL: optionalString(),
+    BOOTSTRAP_LLM_PROVIDER_NAME: optionalString(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.BOOTSTRAP_LLM_PROVIDER !== LlmProviderType.LM_STUDIO &&
+      (!data.BOOTSTRAP_LLM_API_KEY || data.BOOTSTRAP_LLM_API_KEY.length === 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOOTSTRAP_LLM_API_KEY'],
+        message: 'Missing required environment variable: BOOTSTRAP_LLM_API_KEY',
+      });
+    }
+  });
 
 export type LlmSeedEnv = z.infer<typeof llmSeedEnvSchema>;
 
@@ -79,16 +90,15 @@ export function buildBootstrapSeedInput(
   >,
 ): BootstrapSeedInput {
   const provider = env.BOOTSTRAP_LLM_PROVIDER;
-  const defaultModel =
-    provider === LlmProviderType.GEMINI ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENROUTER_MODEL;
-  const defaultName = provider === LlmProviderType.GEMINI ? 'Google Gemini' : 'OpenRouter';
 
   return {
     provider,
-    modelId: env.BOOTSTRAP_LLM_MODEL || defaultModel,
-    apiKey: env.BOOTSTRAP_LLM_API_KEY,
+    modelId: resolveBootstrapModel(provider, env.BOOTSTRAP_LLM_MODEL),
+    apiKey:
+      env.BOOTSTRAP_LLM_API_KEY ||
+      (provider === LlmProviderType.LM_STUDIO ? DEFAULT_LM_STUDIO_API_KEY : ''),
     baseUrl: env.BOOTSTRAP_LLM_BASE_URL ? env.BOOTSTRAP_LLM_BASE_URL.replace(/\/+$/, '') : null,
-    providerName: env.BOOTSTRAP_LLM_PROVIDER_NAME || defaultName,
+    providerName: env.BOOTSTRAP_LLM_PROVIDER_NAME || DEFAULT_PROVIDER_NAMES[provider],
   };
 }
 
@@ -127,7 +137,7 @@ export async function runSeed(): Promise<void> {
   const input = buildBootstrapSeedInput({
     BOOTSTRAP_LLM_PROVIDER: config.getOrThrow('BOOTSTRAP_LLM_PROVIDER'),
     BOOTSTRAP_LLM_MODEL: config.get('BOOTSTRAP_LLM_MODEL'),
-    BOOTSTRAP_LLM_API_KEY: config.getOrThrow('BOOTSTRAP_LLM_API_KEY'),
+    BOOTSTRAP_LLM_API_KEY: config.get('BOOTSTRAP_LLM_API_KEY'),
     BOOTSTRAP_LLM_BASE_URL: config.get('BOOTSTRAP_LLM_BASE_URL'),
     BOOTSTRAP_LLM_PROVIDER_NAME: config.get('BOOTSTRAP_LLM_PROVIDER_NAME'),
   });

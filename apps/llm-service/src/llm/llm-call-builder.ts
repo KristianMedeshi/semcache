@@ -1,4 +1,3 @@
-import type { OpenAICompatibleProvider } from '@ai-sdk/openai-compatible';
 import type { AiCallOptions, AiTextResult } from '@nestjs/ai';
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@semcache/shared-config';
@@ -9,6 +8,7 @@ import {
 } from '@semcache/shared-dtos';
 import { ChatMessageRole, LlmProviderType } from '@semcache/shared-types';
 import {
+  DEFAULT_LM_STUDIO_API_KEY,
   type LlmEnv,
   isFreeOpenRouterModel,
   normalizeLocalModelId,
@@ -49,40 +49,6 @@ export function extractPromptMessages(dto: LlmChatCompletionRequestDto): {
   };
 }
 
-export function prepareLocalLmStudioCall(
-  dto: LlmChatCompletionRequestDto,
-  config: ConfigService<LlmEnv, true>,
-  lmStudioProvider?: OpenAICompatibleProvider | null,
-): PreparedChatCall {
-  const provider = config.get('LLM_PROVIDER') ?? 'openrouter';
-  const lmStudioDefaultModel = config.get('LM_STUDIO_DEFAULT_MODEL') ?? 'support-llm';
-  const requestedModel = dto.model?.trim();
-  const targetModel = normalizeLocalModelId(requestedModel || lmStudioDefaultModel);
-  const { instructions, messages } = extractPromptMessages(dto);
-
-  const customModelOption =
-    provider !== 'lmstudio' || targetModel !== lmStudioDefaultModel
-      ? (() => {
-          if (!lmStudioProvider) {
-            throw new ServiceUnavailableException(
-              'LM_STUDIO_BASE_URL is not configured for local models',
-            );
-          }
-          return { model: lmStudioProvider.chatModel(targetModel) };
-        })()
-      : undefined;
-
-  const callOptions: AiCallOptions = {
-    ...customModelOption,
-    ...(instructions !== undefined ? { instructions } : {}),
-    messages,
-    ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
-    ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
-  };
-
-  return { targetModel, callOptions, secrets: [] };
-}
-
 export function prepareBootstrapLlmCall(
   dto: LlmChatCompletionRequestDto,
   config: ConfigService<LlmEnv, true>,
@@ -95,7 +61,11 @@ export function prepareBootstrapLlmCall(
     config.get('BOOTSTRAP_LLM_MODEL'),
   );
   const requestedModel = dto.model?.trim();
-  const targetModel = requestedModel || bootstrapModel;
+  const rawTargetModel = requestedModel || bootstrapModel;
+  const targetModel =
+    bootstrapProvider === LlmProviderType.LM_STUDIO
+      ? normalizeLocalModelId(rawTargetModel)
+      : rawTargetModel;
 
   if (
     requestedModel &&
@@ -105,11 +75,13 @@ export function prepareBootstrapLlmCall(
     throw new BadRequestException(FREE_OPENROUTER_MODEL_MESSAGE);
   }
 
-  const bootstrapApiKey = (config.get('BOOTSTRAP_LLM_API_KEY') ?? '').trim();
+  const rawApiKey = (config.get('BOOTSTRAP_LLM_API_KEY') ?? '').trim();
+  const effectiveApiKey =
+    rawApiKey || (bootstrapProvider === LlmProviderType.LM_STUDIO ? DEFAULT_LM_STUDIO_API_KEY : '');
   const bootstrapBaseUrl = config.get('BOOTSTRAP_LLM_BASE_URL') ?? '';
   const timeout = config.getOrThrow('LLM_TIMEOUT_MS');
 
-  if (bootstrapApiKey.length === 0) {
+  if (effectiveApiKey.length === 0) {
     if (config.getOrThrow('NODE_ENV') !== 'test') {
       throw new ServiceUnavailableException(
         'No LLM provider configured in PostgreSQL and BOOTSTRAP_LLM_API_KEY is not configured',
@@ -131,7 +103,7 @@ export function prepareBootstrapLlmCall(
 
   const languageModel = providerClientFactory.createLanguageModel({
     type: bootstrapProvider,
-    apiKey: bootstrapApiKey,
+    apiKey: effectiveApiKey,
     baseUrl: bootstrapBaseUrl || null,
     modelId: targetModel,
   });
@@ -146,7 +118,7 @@ export function prepareBootstrapLlmCall(
       ...(dto.temperature !== undefined ? { temperature: dto.temperature } : {}),
       ...(dto.maxTokens !== undefined ? { maxOutputTokens: dto.maxTokens } : {}),
     },
-    secrets: [bootstrapApiKey],
+    secrets: rawApiKey ? [rawApiKey] : [],
   };
 }
 

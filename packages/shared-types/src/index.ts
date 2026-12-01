@@ -98,6 +98,7 @@ export enum ChatMessageRole {
 export enum LlmProviderType {
   OPENROUTER = 'openrouter',
   GEMINI = 'gemini',
+  LM_STUDIO = 'lmstudio',
 }
 
 /**

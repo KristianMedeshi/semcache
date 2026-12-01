@@ -96,11 +96,16 @@ export class CreateLlmProviderDto implements CreateLlmProviderRequestDto {
   @IsUrl({ require_tld: false, protocols: ['http', 'https'], require_protocol: true })
   baseUrl?: string | null;
 
+  @ValidateIf(
+    (o: CreateLlmProviderDto) =>
+      o.type !== LlmProviderType.LM_STUDIO ||
+      (typeof o.apiKey === 'string' && o.apiKey.trim().length > 0),
+  )
   @Transform(trimString)
   @IsString()
   @MinLength(LLM_PROVIDER_VALIDATION_LIMITS.API_KEY_MIN_LENGTH)
   @MaxLength(LLM_PROVIDER_VALIDATION_LIMITS.API_KEY_MAX_LENGTH)
-  apiKey!: string;
+  apiKey?: string;
 
   @ValidateIf(isDefined)
   @IsBoolean()

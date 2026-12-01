@@ -23,7 +23,7 @@ import {
   type UpdateLlmRoutingConfigRequestDto,
 } from '@semcache/shared-dtos';
 import { LlmProviderType } from '@semcache/shared-types';
-import { DEFAULT_GEMINI_MODEL, DEFAULT_OPENROUTER_MODEL } from '../config/llm.env';
+import { DEFAULT_LM_STUDIO_API_KEY, DEFAULT_PROVIDER_MODELS } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmModelRecord, LlmRoutingConfigRecord } from '../db/schema';
 import { sanitizeProviderErrorMessage } from '../llm/llm-call-builder';
@@ -121,7 +121,14 @@ export class LlmProvidersService {
   }
 
   async createProvider(dto: CreateLlmProviderRequestDto): Promise<LlmProviderResponseDto> {
-    const encryptedApiKey = this.cryptoService.encrypt(dto.apiKey);
+    const rawApiKey =
+      dto.apiKey?.trim() ||
+      (dto.type === LlmProviderType.LM_STUDIO ? DEFAULT_LM_STUDIO_API_KEY : '');
+    if (rawApiKey.length === 0) {
+      throw new BadRequestException('API key is required for this provider type');
+    }
+
+    const encryptedApiKey = this.cryptoService.encrypt(rawApiKey);
     const created = await this.repository.createProvider({
       name: dto.name.trim(),
       type: dto.type,
@@ -325,8 +332,7 @@ export class LlmProvidersService {
     }
 
     const providerType = provider.type as LlmProviderType;
-    const defaultModel =
-      providerType === LlmProviderType.GEMINI ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENROUTER_MODEL;
+    const defaultModel = DEFAULT_PROVIDER_MODELS[providerType];
     const targetModelId =
       dto?.modelId?.trim() ||
       provider.models.find((m) => m.enabled)?.modelId ||

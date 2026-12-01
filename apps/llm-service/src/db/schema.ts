@@ -11,7 +11,11 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-export const llmProviderTypeEnum = pgEnum('llm_provider_type', ['openrouter', 'gemini']);
+export const llmProviderTypeEnum = pgEnum('llm_provider_type', [
+  'openrouter',
+  'gemini',
+  'lmstudio',
+]);
 
 export const llmProviders = pgTable(
   'llm_providers',

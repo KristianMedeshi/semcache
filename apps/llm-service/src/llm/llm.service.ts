@@ -1,10 +1,8 @@
-import type { OpenAICompatibleProvider } from '@ai-sdk/openai-compatible';
 import { AiService } from '@nestjs/ai';
 import {
   BadGatewayException,
   BadRequestException,
   HttpException,
-  Inject,
   Injectable,
   Logger,
   Optional,
@@ -18,7 +16,7 @@ import type {
 } from '@semcache/shared-dtos';
 import { LlmProviderType } from '@semcache/shared-types';
 import { Observable } from 'rxjs';
-import { type LlmEnv, isFreeOpenRouterModel, isLocalLlmModel } from '../config/llm.env';
+import { type LlmEnv, isFreeOpenRouterModel, normalizeLocalModelId } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmProviderRecord } from '../db/schema';
 import { LlmConfigRepository } from '../providers/llm-config.repository';
@@ -28,12 +26,9 @@ import {
   extractPromptMessages,
   formatProviderErrorLog,
   prepareBootstrapLlmCall,
-  prepareLocalLmStudioCall,
   sanitizeProviderErrorMessage,
 } from './llm-call-builder';
 import { LlmProviderClientFactory } from './provider-client.factory';
-
-export const LM_STUDIO_PROVIDER = Symbol('LM_STUDIO_PROVIDER');
 
 @Injectable()
 export class LlmService {
@@ -42,9 +37,6 @@ export class LlmService {
   constructor(
     private readonly aiService: AiService,
     private readonly config: ConfigService<LlmEnv, true>,
-    @Optional()
-    @Inject(LM_STUDIO_PROVIDER)
-    private readonly lmStudioProvider?: OpenAICompatibleProvider | null,
     @Optional() private readonly llmConfigRepository?: LlmConfigRepository,
     @Optional() private readonly apiKeyCryptoService?: ApiKeyCryptoService,
     @Optional() private readonly providerClientFactory?: LlmProviderClientFactory,
@@ -121,23 +113,14 @@ export class LlmService {
   }
 
   private async resolveChatCall(dto: LlmChatCompletionRequestDto): Promise<PreparedChatCall> {
-    const providerEnv = this.config.get('LLM_PROVIDER') ?? 'openrouter';
-    const lmStudioDefaultModel = this.config.get('LM_STUDIO_DEFAULT_MODEL') ?? 'support-llm';
-    const allowedLocalModels = [
-      ...(this.config.get('LM_STUDIO_ALLOWED_MODELS') ?? ['support-llm', 'qwen/qwen3-1.7b']),
-      lmStudioDefaultModel,
-    ];
-    const requestedModel = dto.model?.trim();
-    const useLocalProvider =
-      providerEnv === 'lmstudio' ||
-      (requestedModel !== undefined && isLocalLlmModel(requestedModel, allowedLocalModels));
-
-    if (useLocalProvider) {
-      return prepareLocalLmStudioCall(dto, this.config, this.lmStudioProvider);
-    }
-
     const clientFactory = this.providerClientFactory ?? new LlmProviderClientFactory();
-    if (!this.llmConfigRepository || !this.apiKeyCryptoService) {
+    const hasDatabaseUrl = (this.config.get('DATABASE_URL') ?? '').trim().length > 0;
+    const isTestEnv = this.config.getOrThrow('NODE_ENV') === 'test';
+    const shouldQueryDb =
+      Boolean(this.llmConfigRepository && this.apiKeyCryptoService) &&
+      (isTestEnv || hasDatabaseUrl);
+
+    if (!shouldQueryDb || !this.llmConfigRepository || !this.apiKeyCryptoService) {
       return prepareBootstrapLlmCall(dto, this.config, clientFactory);
     }
 
@@ -147,6 +130,7 @@ export class LlmService {
     }
 
     const { instructions, messages } = extractPromptMessages(dto);
+    const requestedModel = dto.model?.trim();
     let primaryProvider: LlmProviderRecord | null = null;
     let targetModel = '';
     let attachFallback = false;
@@ -186,6 +170,11 @@ export class LlmService {
       }
     }
 
+    const primaryType = primaryProvider.type as LlmProviderType;
+    if (primaryType === LlmProviderType.LM_STUDIO) {
+      targetModel = normalizeLocalModelId(targetModel);
+    }
+
     if (!primaryProvider.encryptedApiKey) {
       throw new ServiceUnavailableException(
         `LLM provider "${primaryProvider.name}" has no stored API key`,
@@ -197,7 +186,7 @@ export class LlmService {
     secrets.push(primaryApiKey);
 
     const primaryLanguageModel = clientFactory.createLanguageModel({
-      type: primaryProvider.type as LlmProviderType,
+      type: primaryType,
       apiKey: primaryApiKey,
       baseUrl: primaryProvider.baseUrl,
       modelId: targetModel,

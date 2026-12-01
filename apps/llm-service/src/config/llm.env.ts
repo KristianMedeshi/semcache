@@ -17,6 +17,19 @@ export const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.co
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_LM_STUDIO_BASE_URL = 'http://localhost:1234/v1';
 export const DEFAULT_LM_STUDIO_MODEL = 'support-llm';
+export const DEFAULT_LM_STUDIO_API_KEY = 'lm-studio';
+
+export const DEFAULT_PROVIDER_MODELS: Record<LlmProviderType, string> = {
+  [LlmProviderType.OPENROUTER]: DEFAULT_OPENROUTER_MODEL,
+  [LlmProviderType.GEMINI]: DEFAULT_GEMINI_MODEL,
+  [LlmProviderType.LM_STUDIO]: DEFAULT_LM_STUDIO_MODEL,
+};
+
+export const DEFAULT_PROVIDER_NAMES: Record<LlmProviderType, string> = {
+  [LlmProviderType.OPENROUTER]: 'OpenRouter',
+  [LlmProviderType.GEMINI]: 'Google Gemini',
+  [LlmProviderType.LM_STUDIO]: 'LM Studio',
+};
 
 const FREE_MODEL_PATTERN = /^(openrouter\/free|[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free)$/;
 
@@ -25,18 +38,6 @@ const FREE_MODEL_PATTERN = /^(openrouter\/free|[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:
  */
 export function isFreeOpenRouterModel(modelId: string): boolean {
   return FREE_MODEL_PATTERN.test(modelId.trim());
-}
-
-/**
- * Returns true if the requested model should be routed to the local LM Studio provider.
- */
-export function isLocalLlmModel(modelId: string, allowedLocalModels: readonly string[]): boolean {
-  const trimmed = modelId.trim();
-  return (
-    allowedLocalModels.includes(trimmed) ||
-    trimmed.startsWith('local/') ||
-    trimmed.endsWith(':local')
-  );
 }
 
 /**
@@ -61,7 +62,7 @@ export function resolveBootstrapModel(provider: LlmProviderType, model?: string)
   if (trimmed && trimmed.length > 0) {
     return trimmed;
   }
-  return provider === LlmProviderType.GEMINI ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENROUTER_MODEL;
+  return DEFAULT_PROVIDER_MODELS[provider];
 }
 
 export const llmEnvSchema = baseEnvSchema
@@ -76,26 +77,13 @@ export const llmEnvSchema = baseEnvSchema
         return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
       },
       z
-        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI])
+        .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
         .default(LlmProviderType.OPENROUTER),
     ),
     BOOTSTRAP_LLM_MODEL: optionalString(),
     BOOTSTRAP_LLM_API_KEY: defaultString(''),
     BOOTSTRAP_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
     LLM_TIMEOUT_MS: positiveInt('LLM_TIMEOUT_MS').default(DEFAULT_LLM_TIMEOUT_MS),
-    LLM_PROVIDER: z.preprocess(
-      emptyToUndefined,
-      z.enum(['openrouter', 'lmstudio']).default('openrouter'),
-    ),
-    LM_STUDIO_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
-    LM_STUDIO_API_KEY: defaultString('lm-studio'),
-    LM_STUDIO_DEFAULT_MODEL: defaultString(DEFAULT_LM_STUDIO_MODEL),
-    LM_STUDIO_ALLOWED_MODELS: defaultString('support-llm,qwen/qwen3-1.7b').transform((val) =>
-      val
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
     INTERNAL_SERVICE_SECRET: defaultString(''),
   })
   .superRefine(checkInternalSecret)
@@ -113,7 +101,10 @@ export const llmEnvSchema = baseEnvSchema
               : 'ENCRYPTION_KEY must be a valid 256-bit hex or base64 key',
         });
       }
-    } else if (data.NODE_ENV === 'production' && data.LLM_PROVIDER !== 'lmstudio') {
+    } else if (
+      data.NODE_ENV === 'production' &&
+      data.BOOTSTRAP_LLM_PROVIDER !== LlmProviderType.LM_STUDIO
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['ENCRYPTION_KEY'],

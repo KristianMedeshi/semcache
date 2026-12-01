@@ -55,8 +55,10 @@ export class GatewayCreateLlmProviderDto extends CreateLlmProviderDto {
   })
   declare baseUrl?: string | null;
 
-  @ApiProperty({ description: 'Write-only API key encrypted at rest using AES-256-GCM' })
-  declare apiKey: string;
+  @ApiPropertyOptional({
+    description: 'Write-only API key encrypted at rest using AES-256-GCM (optional for LM Studio)',
+  })
+  declare apiKey?: string;
 
   @ApiPropertyOptional({ default: true })
   declare enabled?: boolean;

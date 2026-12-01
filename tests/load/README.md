@@ -41,7 +41,7 @@ Isolated Docker Compose stack running production microservice builds with real s
    - Prometheus UI: `http://localhost:19090`
    - API Gateway: `http://localhost:13000`
 
-   _(To run against OpenRouter instead of the `mock-llm` sidecar, start with `LLM_PROVIDER=openrouter OPENROUTER_API_KEY=<your_key> docker compose -f tests/load/docker-compose.loadtest.yml up -d --build`.)_
+   _(To run against OpenRouter instead of the `mock-llm` sidecar, start with `BOOTSTRAP_LLM_PROVIDER=openrouter BOOTSTRAP_LLM_MODEL=openrouter/free BOOTSTRAP_LLM_API_KEY=<your_key> BOOTSTRAP_LLM_BASE_URL= docker compose -f tests/load/docker-compose.loadtest.yml up -d --build`.)_
 
 3. **Run comparative benchmarks (`none`, `fixed`, `adaptive`) with Prometheus Remote Write:**
 

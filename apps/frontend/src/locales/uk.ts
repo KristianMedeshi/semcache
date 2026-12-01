@@ -579,6 +579,7 @@ export const uk = {
     providerTypes: {
       openrouter: 'OpenRouter',
       gemini: 'Google Gemini',
+      lmstudio: 'LM Studio',
     },
     routing: {
       title: 'Активна та резервна маршрутизація',
@@ -653,10 +654,12 @@ export const uk = {
       baseUrlLabel: 'Власний базовий URL (необов’язково)',
       baseUrlPlaceholder: 'Залиште порожнім для стандартного URL',
       apiKeyLabel: 'API-ключ',
+      apiKeyOptionalLabel: 'API-ключ (необов’язково для LM Studio)',
       apiKeyPlaceholder: 'Вставте секретний API-ключ (лише запис)',
       initialModelLabel: 'Початковий ID моделі (необов’язково)',
       initialModelPlaceholderOpenRouter: 'напр., openrouter/free',
       initialModelPlaceholderGemini: 'напр., gemini-2.5-flash',
+      initialModelPlaceholderLmStudio: 'напр., support-llm',
       timeoutLabel: 'Таймаут запиту (мс)',
       createSubmit: 'Створити провайдера',
       editSubmit: 'Зберегти зміни',

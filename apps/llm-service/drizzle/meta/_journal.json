@@ -8,6 +8,13 @@
       "when": 1796121389777,
       "tag": "0000_create_llm_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796138633771,
+      "tag": "0001_add_lmstudio_provider_type",
+      "breakpoints": true
     }
   ]
 }

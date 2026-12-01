@@ -95,7 +95,8 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
     }
 
     const trimmedKey = apiKey.trim();
-    if (!trimmedName || !trimmedKey) {
+    const isLmStudio = type === LlmProviderType.LM_STUDIO;
+    if (!trimmedName || (!isLmStudio && !trimmedKey)) {
       toast.error(t('llmProviders.providerDialog.nameAndKeyRequiredToast'));
       return;
     }
@@ -106,7 +107,7 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
         name: trimmedName,
         type,
         baseUrl: trimmedBaseUrl.length > 0 ? trimmedBaseUrl : null,
-        apiKey: trimmedKey,
+        ...(trimmedKey ? { apiKey: trimmedKey } : {}),
         timeoutMs,
         ...(trimmedInitialModel
           ? { models: [{ modelId: trimmedInitialModel, displayName: trimmedInitialModel }] }
@@ -153,6 +154,9 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
                 <option value={LlmProviderType.GEMINI}>
                   {t('llmProviders.providerTypes.gemini')}
                 </option>
+                <option value={LlmProviderType.LM_STUDIO}>
+                  {t('llmProviders.providerTypes.lmstudio')}
+                </option>
               </select>
             </div>
           ) : null}
@@ -172,7 +176,9 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
           {!isEditing ? (
             <div className="space-y-1.5">
               <Label htmlFor="provider-api-key">
-                {t('llmProviders.providerDialog.apiKeyLabel')}
+                {type === LlmProviderType.LM_STUDIO
+                  ? t('llmProviders.providerDialog.apiKeyOptionalLabel')
+                  : t('llmProviders.providerDialog.apiKeyLabel')}
               </Label>
               <Input
                 id="provider-api-key"
@@ -182,7 +188,7 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={t('llmProviders.providerDialog.apiKeyPlaceholder')}
                 maxLength={LLM_PROVIDER_VALIDATION_LIMITS.API_KEY_MAX_LENGTH}
-                required
+                required={type !== LlmProviderType.LM_STUDIO}
               />
             </div>
           ) : null}
@@ -199,7 +205,9 @@ export function LlmProviderDialog({ open, onOpenChange, provider }: LlmProviderD
                 placeholder={
                   type === LlmProviderType.GEMINI
                     ? t('llmProviders.providerDialog.initialModelPlaceholderGemini')
-                    : t('llmProviders.providerDialog.initialModelPlaceholderOpenRouter')
+                    : type === LlmProviderType.LM_STUDIO
+                      ? t('llmProviders.providerDialog.initialModelPlaceholderLmStudio')
+                      : t('llmProviders.providerDialog.initialModelPlaceholderOpenRouter')
                 }
                 maxLength={LLM_PROVIDER_VALIDATION_LIMITS.MODEL_ID_MAX_LENGTH}
               />
