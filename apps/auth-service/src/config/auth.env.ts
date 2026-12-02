@@ -12,12 +12,12 @@ import {
   z,
 } from '@semcache/shared-config';
 
-export const DEFAULT_SESSION_TTL: DurationValue = '24h';
-export const DEFAULT_SESSION_IDLE_TIMEOUT: DurationValue = '30m';
-export const DEFAULT_RATE_LIMIT_TTL_MS = 60 * 1000; // 1 minute
-export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 100;
-export const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-export const DEFAULT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
+const DEFAULT_SESSION_TTL: DurationValue = '24h';
+const DEFAULT_SESSION_IDLE_TIMEOUT: DurationValue = '30m';
+const DEFAULT_RATE_LIMIT_TTL_MS = 60 * 1000; // 1 minute
+const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 100;
+const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
 
 export const authEnvSchema = baseEnvSchema
   .extend({
