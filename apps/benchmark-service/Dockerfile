@@ -22,10 +22,8 @@ ENV BENCHMARK_SERVICE_PORT=3007
 ENV METRICS_HOST=0.0.0.0
 ENV METRICS_PORT=9107
 ENV BENCHMARK_DATASET_PATH=/app/data/dataset_2000.jsonl
-ENV BENCHMARK_KB_PATH=/app/data/telecom-kb.md
 COPY --from=builder --chown=node:node /prod /app
 COPY --chown=node:node tests/load/data/dataset_2000.jsonl /app/data/dataset_2000.jsonl
-COPY --chown=node:node tests/load/data/telecom-kb.md /app/data/telecom-kb.md
 USER node
 EXPOSE 3007 9107
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \

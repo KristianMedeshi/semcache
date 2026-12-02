@@ -3,19 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type { BenchmarkDatasetInfoDto } from '@semcache/shared-dtos';
-import { QueryCategory } from '@semcache/shared-types';
 import type { BenchmarkEnv } from '../config/benchmark.env';
 import type { BenchmarkDatasetRecord } from './benchmark-stats.util';
-
-export interface ParsedTelecomKbDocument {
-  sourceId: string;
-  category: QueryCategory;
-  title: string;
-  fileName: string;
-  content: string;
-}
-
-const VALID_CATEGORIES = new Set<string>(Object.values(QueryCategory));
 
 function findWorkspaceRoot(startDir: string): string | null {
   let currentDir = resolve(startDir);
@@ -63,28 +52,6 @@ export class DatasetLoaderService {
     );
   }
 
-  private resolveKbPath(): string | null {
-    const configured = this.config.get('BENCHMARK_KB_PATH');
-    if (configured && existsSync(configured)) {
-      return configured;
-    }
-
-    const localKb = resolve(process.cwd(), 'data', 'telecom-kb.md');
-    if (existsSync(localKb)) {
-      return localKb;
-    }
-
-    const workspaceRoot = findWorkspaceRoot(process.cwd());
-    if (workspaceRoot) {
-      const repoKb = join(workspaceRoot, 'tests', 'load', 'data', 'telecom-kb.md');
-      if (existsSync(repoKb)) {
-        return repoKb;
-      }
-    }
-
-    return null;
-  }
-
   getDataset(): readonly BenchmarkDatasetRecord[] {
     if (this.cachedDataset) {
       return this.cachedDataset;
@@ -111,73 +78,6 @@ export class DatasetLoaderService {
     return this.cachedLookup ?? new Map();
   }
 
-  parseTelecomKbDocuments(): ParsedTelecomKbDocument[] {
-    const kbPath = this.resolveKbPath();
-    if (!kbPath) {
-      return [];
-    }
-
-    const raw = readFileSync(kbPath, 'utf8');
-    const lines = raw.split(/\r?\n/);
-    const docs = new Map<
-      string,
-      { sourceId: string; category: QueryCategory; firstHeading: string; sections: string[] }
-    >();
-
-    let currentSourceId: string | null = null;
-    let currentCategory: QueryCategory = QueryCategory.GENERAL;
-    let buffer: string[] = [];
-
-    const flush = () => {
-      if (!currentSourceId || buffer.length === 0) {
-        return;
-      }
-      const content = buffer.join('\n').trim();
-      if (!content) {
-        return;
-      }
-      const existing = docs.get(currentSourceId);
-      const headingMatch = /^##+\s+(.+)$/m.exec(content);
-      const heading = headingMatch ? headingMatch[1].trim() : currentSourceId;
-      if (existing) {
-        existing.sections.push(content);
-      } else {
-        docs.set(currentSourceId, {
-          sourceId: currentSourceId,
-          category: currentCategory,
-          firstHeading: heading,
-          sections: [content],
-        });
-      }
-    };
-
-    const markerRegex = /<!--\s*source_id:\s*([a-z0-9-]+)\s*\|\s*category:\s*([a-z_]+)\s*-->/;
-    for (const line of lines) {
-      const match = markerRegex.exec(line);
-      if (match) {
-        flush();
-        currentSourceId = match[1];
-        currentCategory = VALID_CATEGORIES.has(match[2])
-          ? (match[2] as QueryCategory)
-          : QueryCategory.GENERAL;
-        buffer = [];
-        continue;
-      }
-      if (currentSourceId) {
-        buffer.push(line);
-      }
-    }
-    flush();
-
-    return [...docs.values()].map((doc) => ({
-      sourceId: doc.sourceId,
-      category: doc.category,
-      title: `[${doc.sourceId}] ${doc.firstHeading}`.slice(0, 200),
-      fileName: `${doc.sourceId}.md`,
-      content: doc.sections.join('\n\n---\n\n'),
-    }));
-  }
-
   getDatasetInfo(grafanaBaseUrl: string | null): BenchmarkDatasetInfoDto {
     const dataset = this.getDataset();
     let base = 0;
@@ -190,7 +90,6 @@ export class DatasetLoaderService {
       else if (item.type === 'hard_negative') hardNegative += 1;
     }
 
-    const kbDocs = this.parseTelecomKbDocuments();
     return {
       datasetName: 'dataset_2000.jsonl',
       totalQueries: dataset.length,
@@ -199,8 +98,8 @@ export class DatasetLoaderService {
         paraphrase,
         hard_negative: hardNegative,
       },
-      kbAvailable: kbDocs.length > 0,
-      kbDocumentCount: kbDocs.length,
+      kbAvailable: true,
+      kbDocumentCount: 21,
       grafanaBaseUrl,
     };
   }

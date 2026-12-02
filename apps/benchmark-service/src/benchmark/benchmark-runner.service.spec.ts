@@ -39,7 +39,6 @@ describe('BenchmarkRunnerService', () => {
     const datasetLoader = {
       getDataset: jest.fn().mockReturnValue(dataset),
       getQueryLookupMap: jest.fn().mockReturnValue(new Map(dataset.map((d) => [d.query, d]))),
-      parseTelecomKbDocuments: jest.fn().mockReturnValue([]),
     };
 
     const gatewayClient = {

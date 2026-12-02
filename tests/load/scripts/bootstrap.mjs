@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +33,6 @@ const INTERNAL_SERVICE_SECRET =
   'loadtest_only_internal_secret_do_not_use_in_prod_32ch';
 const CACHE_MODE = (process.env.CACHE_MODE || 'adaptive').trim().toLowerCase();
 const FIXED_THRESHOLD = Number.parseFloat(process.env.FIXED_THRESHOLD || '0.9');
-const KB_PATH = process.env.LT_KB_PATH || join(LOAD_TESTS_DIR, 'data', 'telecom-kb.md');
 const WAIT_TIMEOUT_MS = Number.parseInt(process.env.LT_WAIT_TIMEOUT_MS || '180000', 10);
 
 const SEED_CUSTOMER_EMAIL = (process.env.SEED_CUSTOMER_EMAIL || 'customer@example.com').trim();
@@ -119,72 +117,6 @@ function runPnpm(args, extraEnv = {}) {
   }
 }
 
-function parseTelecomKbDocuments(kbFilePath) {
-  const markdown = readFileSync(kbFilePath, 'utf8');
-  const lines = markdown.split('\n');
-  const docs = new Map();
-
-  let currentSourceId = null;
-  let currentCategory = null;
-  let currentHeading = null;
-  let buffer = [];
-
-  const flush = () => {
-    if (!currentSourceId || !currentCategory) return;
-    const text = buffer.join('\n').trim();
-    if (!text) return;
-    if (!docs.has(currentSourceId)) {
-      docs.set(currentSourceId, {
-        sourceId: currentSourceId,
-        category: currentCategory,
-        firstHeading: currentHeading || currentSourceId,
-        sections: [],
-      });
-    }
-    docs.get(currentSourceId).sections.push(text);
-  };
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const nextLine = lines[i + 1] ?? '';
-    const headingMatch = /^###\s+\d+\.\d+\s+(.+)$/.exec(line);
-    const markerMatch = /^<!--\s*source_id:\s*(kb-[a-z0-9-]+)\s*\|\s*category:\s*([a-z_]+)\s*-->$/.exec(
-      nextLine.trim(),
-    );
-
-    if (headingMatch && markerMatch) {
-      flush();
-      currentHeading = headingMatch[1].trim();
-      currentSourceId = markerMatch[1];
-      currentCategory = markerMatch[2];
-      buffer = [line];
-      i += 1;
-      continue;
-    }
-
-    if (/^##\s+(10|11|12|13)\./.test(line)) {
-      flush();
-      currentSourceId = null;
-      currentCategory = null;
-      buffer = [];
-      continue;
-    }
-
-    if (currentSourceId) {
-      buffer.push(line);
-    }
-  }
-  flush();
-
-  return [...docs.values()].map((doc) => ({
-    sourceId: doc.sourceId,
-    category: doc.category,
-    title: `[${doc.sourceId}] ${doc.firstHeading}`.slice(0, 200),
-    fileName: `${doc.sourceId}.md`,
-    content: doc.sections.join('\n\n---\n\n'),
-  }));
-}
-
 async function main() {
   assertIsolatedDatabase(DATABASE_URL);
   const parsedDb = new URL(DATABASE_URL);
@@ -236,48 +168,10 @@ async function main() {
   await loginAndGetCookie(API_GATEWAY_URL, SEED_CUSTOMER_EMAIL, SEED_CUSTOMER_PASSWORD);
   console.log(`[ok] Verified login for ${SEED_ADMIN_EMAIL} and ${SEED_CUSTOMER_EMAIL}`);
 
-  const kbDocs = parseTelecomKbDocuments(KB_PATH);
-  if (kbDocs.length !== 21) {
-    throw new Error(`Expected 21 parsed KB documents from ${KB_PATH}, got ${kbDocs.length}`);
-  }
-
-  const existingDocs = await adminApi('/knowledge-base/documents');
-  const existingBySourceId = new Map();
-  for (const doc of existingDocs) {
-    const sid = doc?.metadata?.source_id;
-    if (typeof sid === 'string') {
-      existingBySourceId.set(sid, doc);
-    }
-  }
-
-  for (const doc of kbDocs) {
-    const existing = existingBySourceId.get(doc.sourceId);
-    if (existing?.status === 'ready' && existing.chunkCount > 0) {
-      console.log(`  [skip] ${doc.sourceId} already ready (${existing.chunkCount} chunks)`);
-      continue;
-    }
-    if (existing) {
-      await adminApi(`/knowledge-base/documents/${existing.id}`, { method: 'DELETE' });
-    }
-    const created = await adminApi('/knowledge-base/documents', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: doc.title,
-        fileName: doc.fileName,
-        format: 'markdown',
-        category: doc.category,
-        content: doc.content,
-        metadata: {
-          source_id: doc.sourceId,
-          loadtest: true,
-        },
-      }),
-    });
-    if (created?.status !== 'ready' || !(created?.chunkCount > 0)) {
-      throw new Error(`KB document ${doc.sourceId} failed ingestion: ${JSON.stringify(created)}`);
-    }
-    console.log(`  [ingested] ${doc.sourceId} (${created.chunkCount} chunks)`);
-  }
+  const seedResult = await adminApi('/knowledge-base/seed/telecom', { method: 'POST' });
+  console.log(
+    `[ok] Telecom KB seeded via knowledge-base-service: ${seedResult.ingestedCount} ingested, ${seedResult.skippedCount} skipped (total ${seedResult.totalDocuments})`,
+  );
 
   console.log('\n=== Phase 4: Configuring initial cache mode & clearing cache ===');
   const apiMode = CACHE_MODE === 'none' || CACHE_MODE === 'no-cache' ? 'disabled' : CACHE_MODE;

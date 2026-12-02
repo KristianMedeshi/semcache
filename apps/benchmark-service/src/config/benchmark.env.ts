@@ -17,7 +17,6 @@ export const benchmarkEnvSchema = baseEnvSchema
     API_GATEWAY_URL: defaultString('http://127.0.0.1:3000'),
     BENCHMARK_REQUEST_ORIGIN: optionalString(),
     BENCHMARK_DATASET_PATH: optionalString(),
-    BENCHMARK_KB_PATH: optionalString(),
     PROMETHEUS_URL: defaultString('http://127.0.0.1:9090'),
     GRAFANA_URL: defaultString('http://localhost:3100'),
     BENCHMARK_REQUEST_TIMEOUT_MS: positiveInt('BENCHMARK_REQUEST_TIMEOUT_MS').default(90_000),

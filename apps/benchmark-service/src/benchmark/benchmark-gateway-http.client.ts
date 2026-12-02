@@ -5,12 +5,12 @@ import type {
   DialogResponseDto,
   DialogStatsResponseDto,
   KnowledgeDocumentResponseDto,
+  SeedTelecomKnowledgeBaseResponseDto,
   SemanticCacheSettingsResponseDto,
   SemanticCacheStatsResponseDto,
   SendMessageRequestDto,
   SendMessageResponseDto,
   UpdateSemanticCacheSettingsRequestDto,
-  UploadKnowledgeDocumentRequestDto,
 } from '@semcache/shared-dtos';
 import type { BenchmarkEnv } from '../config/benchmark.env';
 
@@ -79,13 +79,11 @@ export class BenchmarkGatewayHttpClient {
     });
   }
 
-  async uploadKnowledgeDocument(
-    dto: UploadKnowledgeDocumentRequestDto,
+  async seedTelecomKnowledgeBase(
     auth: GatewayRequestAuth,
-  ): Promise<KnowledgeDocumentResponseDto> {
-    return this.request<KnowledgeDocumentResponseDto>('/knowledge-base/documents', {
+  ): Promise<SeedTelecomKnowledgeBaseResponseDto> {
+    return this.request<SeedTelecomKnowledgeBaseResponseDto>('/knowledge-base/seed/telecom', {
       method: 'POST',
-      body: dto,
       auth,
     });
   }

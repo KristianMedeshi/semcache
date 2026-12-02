@@ -9,8 +9,6 @@ import {
   BenchmarkModeStatus,
   BenchmarkRunStatus,
   CacheMode,
-  KnowledgeDocumentFormat,
-  KnowledgeDocumentStatus,
 } from '@semcache/shared-types';
 import {
   BenchmarkGatewayHttpClient,
@@ -323,43 +321,10 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async ensureKnowledgeBaseIngested(auth: GatewayRequestAuth): Promise<void> {
-    const kbDocs = this.datasetLoader.parseTelecomKbDocuments();
-    if (kbDocs.length === 0) {
-      return;
-    }
-
-    const existingDocs = await this.gatewayClient.listKnowledgeDocuments(auth);
-    const readySourceIds = new Set<string>();
-    for (const doc of existingDocs) {
-      const sid = doc.metadata?.source_id;
-      if (
-        typeof sid === 'string' &&
-        doc.status === KnowledgeDocumentStatus.READY &&
-        doc.chunkCount > 0
-      ) {
-        readySourceIds.add(sid);
-      }
-    }
-
-    for (const doc of kbDocs) {
-      if (readySourceIds.has(doc.sourceId)) {
-        continue;
-      }
-      await this.gatewayClient.uploadKnowledgeDocument(
-        {
-          title: doc.title,
-          fileName: doc.fileName,
-          format: KnowledgeDocumentFormat.MARKDOWN,
-          category: doc.category,
-          content: doc.content,
-          metadata: {
-            source_id: doc.sourceId,
-            loadtest: true,
-          },
-        },
-        auth,
-      );
-    }
+    const result = await this.gatewayClient.seedTelecomKnowledgeBase(auth);
+    this.logger.log(
+      `Telecom KB seed verified: ${result.ingestedCount} ingested, ${result.skippedCount} skipped (total ${result.totalDocuments})`,
+    );
   }
 
   private async buildDocSourceMap(auth: GatewayRequestAuth): Promise<Record<string, string>> {
