@@ -19,6 +19,6 @@ describe('SemCache Live System E2E (API Gateway)', () => {
     const docsJson = (await docsRes.json()) as { openapi: string; paths: Record<string, unknown> };
     expect(docsJson.openapi).toMatch(/^3\./);
     expect(docsJson.paths['/dialogs']).toBeDefined();
-    expect(docsJson.paths['/admin/semantic-cache/settings']).toBeDefined();
+    expect(docsJson.paths['/semantic-cache/settings']).toBeDefined();
   });
 });

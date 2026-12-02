@@ -32,7 +32,7 @@ export class BenchmarkGatewayHttpClient {
   }
 
   async getCacheSettings(auth: GatewayRequestAuth): Promise<SemanticCacheSettingsResponseDto> {
-    return this.request<SemanticCacheSettingsResponseDto>('/admin/semantic-cache/settings', {
+    return this.request<SemanticCacheSettingsResponseDto>('/semantic-cache/settings', {
       method: 'GET',
       auth,
     });
@@ -42,7 +42,7 @@ export class BenchmarkGatewayHttpClient {
     dto: UpdateSemanticCacheSettingsRequestDto,
     auth: GatewayRequestAuth,
   ): Promise<SemanticCacheSettingsResponseDto> {
-    return this.request<SemanticCacheSettingsResponseDto>('/admin/semantic-cache/settings', {
+    return this.request<SemanticCacheSettingsResponseDto>('/semantic-cache/settings', {
       method: 'PATCH',
       body: dto,
       auth,
@@ -50,21 +50,21 @@ export class BenchmarkGatewayHttpClient {
   }
 
   async clearCache(auth: GatewayRequestAuth): Promise<CacheInvalidationResponseDto> {
-    return this.request<CacheInvalidationResponseDto>('/admin/semantic-cache/entries', {
+    return this.request<CacheInvalidationResponseDto>('/semantic-cache/entries', {
       method: 'DELETE',
       auth,
     });
   }
 
   async getCacheStats(auth: GatewayRequestAuth): Promise<SemanticCacheStatsResponseDto> {
-    return this.request<SemanticCacheStatsResponseDto>('/admin/semantic-cache/stats', {
+    return this.request<SemanticCacheStatsResponseDto>('/semantic-cache/stats', {
       method: 'GET',
       auth,
     });
   }
 
   async getDialogStats(auth: GatewayRequestAuth): Promise<DialogStatsResponseDto> {
-    return this.request<DialogStatsResponseDto>('/admin/dialogs/stats', {
+    return this.request<DialogStatsResponseDto>('/dialogs/stats', {
       method: 'GET',
       auth,
     });

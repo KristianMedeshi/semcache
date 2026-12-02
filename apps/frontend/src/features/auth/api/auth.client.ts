@@ -59,13 +59,13 @@ export async function updateUserProfile(
 }
 
 export async function listUsers(): Promise<UserResponseDto[]> {
-  const { data } = await apiClient.get<UserResponseDto[]>('/admin/users');
+  const { data } = await apiClient.get<UserResponseDto[]>('/users');
   return data;
 }
 
 export async function revokeUserSessions(userId: string): Promise<RevokeUserSessionsResponseDto> {
   const { data } = await apiClient.delete<RevokeUserSessionsResponseDto>(
-    `/admin/users/${encodeURIComponent(userId)}/sessions`,
+    `/users/${encodeURIComponent(userId)}/sessions`,
   );
   return data;
 }

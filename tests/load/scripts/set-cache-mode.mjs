@@ -43,7 +43,7 @@ async function main() {
   );
   const adminApi = createAuthenticatedClient(API_GATEWAY_URL, adminCookie);
 
-  const updated = await adminApi('/admin/semantic-cache/settings', {
+  const updated = await adminApi('/semantic-cache/settings', {
     method: 'PATCH',
     body: JSON.stringify({ mode: apiMode, fixedThreshold: FIXED_THRESHOLD }),
   });

@@ -23,8 +23,8 @@ async function main() {
   );
   const adminApi = createAuthenticatedClient(API_GATEWAY_URL, adminCookie);
 
-  const delJson = await adminApi('/admin/semantic-cache/entries', { method: 'DELETE' });
-  const stats = await adminApi('/admin/semantic-cache/stats');
+  const delJson = await adminApi('/semantic-cache/entries', { method: 'DELETE' });
+  const stats = await adminApi('/semantic-cache/stats');
   if (stats.totalEntries !== 0) {
     throw new Error(`Expected 0 cache entries after clear, got ${stats.totalEntries}`);
   }

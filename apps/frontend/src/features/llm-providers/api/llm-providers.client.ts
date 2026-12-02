@@ -16,14 +16,14 @@ import type {
 import { apiClient } from '@/shared/api/api-client';
 
 export async function listLlmProviders(): Promise<LlmProviderResponseDto[]> {
-  const { data } = await apiClient.get<LlmProviderResponseDto[]>('/admin/llm/providers');
+  const { data } = await apiClient.get<LlmProviderResponseDto[]>('/llm/providers');
   return data;
 }
 
 export async function createLlmProvider(
   dto: CreateLlmProviderRequestDto,
 ): Promise<LlmProviderResponseDto> {
-  const { data } = await apiClient.post<LlmProviderResponseDto>('/admin/llm/providers', dto);
+  const { data } = await apiClient.post<LlmProviderResponseDto>('/llm/providers', dto);
   return data;
 }
 
@@ -32,7 +32,7 @@ export async function updateLlmProvider(
   dto: UpdateLlmProviderRequestDto,
 ): Promise<LlmProviderResponseDto> {
   const { data } = await apiClient.patch<LlmProviderResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}`,
+    `/llm/providers/${encodeURIComponent(providerId)}`,
     dto,
   );
   return data;
@@ -40,7 +40,7 @@ export async function updateLlmProvider(
 
 export async function deleteLlmProvider(providerId: string): Promise<DeleteLlmProviderResponseDto> {
   const { data } = await apiClient.delete<DeleteLlmProviderResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}`,
+    `/llm/providers/${encodeURIComponent(providerId)}`,
   );
   return data;
 }
@@ -50,7 +50,7 @@ export async function replaceLlmProviderApiKey(
   dto: ReplaceLlmProviderApiKeyRequestDto,
 ): Promise<LlmProviderResponseDto> {
   const { data } = await apiClient.put<LlmProviderResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}/api-key`,
+    `/llm/providers/${encodeURIComponent(providerId)}/api-key`,
     dto,
   );
   return data;
@@ -61,7 +61,7 @@ export async function testLlmProviderConnectivity(
   dto: TestLlmProviderRequestDto = {},
 ): Promise<TestLlmProviderResponseDto> {
   const { data } = await apiClient.post<TestLlmProviderResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}/test`,
+    `/llm/providers/${encodeURIComponent(providerId)}/test`,
     dto,
   );
   return data;
@@ -72,7 +72,7 @@ export async function createLlmModel(
   dto: CreateLlmModelInputDto,
 ): Promise<LlmModelResponseDto> {
   const { data } = await apiClient.post<LlmModelResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}/models`,
+    `/llm/providers/${encodeURIComponent(providerId)}/models`,
     dto,
   );
   return data;
@@ -84,7 +84,7 @@ export async function updateLlmModel(
   dto: UpdateLlmModelRequestDto,
 ): Promise<LlmModelResponseDto> {
   const { data } = await apiClient.patch<LlmModelResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}/models/${encodeURIComponent(modelId)}`,
+    `/llm/providers/${encodeURIComponent(providerId)}/models/${encodeURIComponent(modelId)}`,
     dto,
   );
   return data;
@@ -95,19 +95,19 @@ export async function deleteLlmModel(
   modelId: string,
 ): Promise<DeleteLlmModelResponseDto> {
   const { data } = await apiClient.delete<DeleteLlmModelResponseDto>(
-    `/admin/llm/providers/${encodeURIComponent(providerId)}/models/${encodeURIComponent(modelId)}`,
+    `/llm/providers/${encodeURIComponent(providerId)}/models/${encodeURIComponent(modelId)}`,
   );
   return data;
 }
 
 export async function getLlmRoutingConfig(): Promise<LlmRoutingConfigResponseDto> {
-  const { data } = await apiClient.get<LlmRoutingConfigResponseDto>('/admin/llm/settings');
+  const { data } = await apiClient.get<LlmRoutingConfigResponseDto>('/llm/settings');
   return data;
 }
 
 export async function updateLlmRoutingConfig(
   dto: UpdateLlmRoutingConfigRequestDto,
 ): Promise<LlmRoutingConfigResponseDto> {
-  const { data } = await apiClient.patch<LlmRoutingConfigResponseDto>('/admin/llm/settings', dto);
+  const { data } = await apiClient.patch<LlmRoutingConfigResponseDto>('/llm/settings', dto);
   return data;
 }

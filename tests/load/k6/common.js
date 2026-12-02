@@ -128,7 +128,7 @@ export function setupEnvironment() {
     mode: API_CACHE_MODE,
     fixedThreshold: FIXED_THRESHOLD,
   });
-  const settingsRes = http.patch(`${API_BASE_URL}/admin/semantic-cache/settings`, settingsPayload, {
+  const settingsRes = http.patch(`${API_BASE_URL}/semantic-cache/settings`, settingsPayload, {
     headers: authHeaders(adminCookie),
     jar: new http.CookieJar(),
     timeout: '15s',
@@ -140,7 +140,7 @@ export function setupEnvironment() {
   }
 
   if (CLEAR_CACHE_ON_START) {
-    const clearRes = http.del(`${API_BASE_URL}/admin/semantic-cache/entries`, null, {
+    const clearRes = http.del(`${API_BASE_URL}/semantic-cache/entries`, null, {
       headers: authHeaders(adminCookie),
       jar: new http.CookieJar(),
       timeout: '15s',
