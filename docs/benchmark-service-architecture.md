@@ -12,8 +12,8 @@
    - `BenchmarkService` creates a `benchmark_runs` row (`queued`) and `benchmark_mode_results` rows (`pending`), launches `BenchmarkRunnerService.launch(...)` without awaiting completion, and returns **`202 Accepted`**.
 
 2. **Background Execution**:
-   - `BenchmarkRunnerService` loads `tests/load/data/dataset_2000.jsonl` and selects a deterministic subset (~50% `base`, ~40% `paraphrase`, ~10% `hard_negative`, ordered `base` first so cache warm-up precedes paraphrase and hard-negative evaluation).
-   - Optionally triggers `POST /knowledge-base/seed/telecom` so `knowledge-base-service` idempotently ingests any missing `source_id` documents from `tests/load/data/telecom-kb.md`.
+   - `BenchmarkRunnerService` loads `data/dataset_2000.jsonl` and selects a deterministic subset (~40% `base`, ~50% `paraphrase`, ~10% `hard_negative`, ordered `base` first so cache warm-up precedes paraphrase and hard-negative evaluation).
+   - Optionally triggers `POST /knowledge-base/seed/telecom` so `knowledge-base-service` idempotently ingests any missing `source_id` documents from `data/telecom-kb.md`.
    - For each selected `CacheMode` (`disabled`, `fixed`, `adaptive`):
      - Updates semantic cache settings (`PATCH /semantic-cache/settings`) and optionally clears entries (`DELETE /semantic-cache/entries`).
      - Runs a bounded worker pool (`concurrency` virtual users), creating a dialog per VU (`POST /dialogs`) and sending queries (`POST /dialogs/:id/messages`).

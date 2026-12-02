@@ -10,6 +10,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -21,8 +22,7 @@ import {
 
 export class StartBenchmarkRunDto implements StartBenchmarkRunRequestDto {
   @IsInt()
-  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS)
-  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_REQUESTS)
+  @IsIn([...BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS])
   totalRequests!: number;
 
   @IsArray()

@@ -28,6 +28,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -39,13 +40,11 @@ import {
 
 export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto {
   @ApiProperty({
-    minimum: BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS,
-    maximum: BENCHMARK_VALIDATION_LIMITS.MAX_REQUESTS,
+    enum: [...BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS],
     example: 100,
   })
   @IsInt()
-  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS)
-  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_REQUESTS)
+  @IsIn([...BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS])
   totalRequests!: number;
 
   @ApiProperty({
@@ -209,9 +208,7 @@ export class BenchmarkHypothesisValidationSwaggerDto implements BenchmarkHypothe
   allPassed!: boolean | null;
 }
 
-export class BenchmarkInvalidationTestResultSwaggerDto
-  implements BenchmarkInvalidationTestResultDto
-{
+export class BenchmarkInvalidationTestResultSwaggerDto implements BenchmarkInvalidationTestResultDto {
   @ApiProperty()
   passed!: boolean;
   @ApiProperty({ nullable: true })
@@ -311,9 +308,7 @@ export class DeleteBenchmarkRunResponseSwaggerDto implements DeleteBenchmarkRunR
   deleted!: true;
 }
 
-export class DeleteAllBenchmarkRunsResponseSwaggerDto
-  implements DeleteAllBenchmarkRunsResponseDto
-{
+export class DeleteAllBenchmarkRunsResponseSwaggerDto implements DeleteAllBenchmarkRunsResponseDto {
   @ApiProperty({ example: 3 })
   deletedCount!: number;
   @ApiProperty({ example: true })

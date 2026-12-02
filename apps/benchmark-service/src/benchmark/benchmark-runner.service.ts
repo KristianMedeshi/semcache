@@ -26,11 +26,7 @@ import {
   type GatewayRequestAuth,
 } from './benchmark-gateway-http.client';
 import { BenchmarkRepository } from './benchmark.repository';
-import {
-  BenchmarkModeAccumulator,
-  type BenchmarkDatasetRecord,
-  selectDeterministicSubset,
-} from './benchmark-stats.util';
+import { BenchmarkModeAccumulator, type BenchmarkDatasetRecord } from './benchmark-stats.util';
 import { DatasetLoaderService } from './dataset-loader.service';
 import { LlmRpmLimiter, abortableSleep } from './llm-rate-limiter.util';
 import { PrometheusClientService } from './prometheus-client.service';
@@ -201,9 +197,8 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       }
 
       const docIdToSourceId = await this.buildDocSourceMap(auth);
-      const dataset = this.datasetLoader.getDataset();
+      const workload = this.datasetLoader.getDataset(run.totalRequestsPerMode);
       const queryLookup = this.datasetLoader.getQueryLookupMap();
-      const workload = selectDeterministicSubset(dataset, run.totalRequestsPerMode);
       const limiter = new LlmRpmLimiter(run.maxLlmRpm);
 
       let cumulativeCompleted = 0;

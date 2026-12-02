@@ -24,7 +24,6 @@
     "infra:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
     "stack:up": "PROMETHEUS_CONFIG_FILE=../monitoring/prometheus/prometheus.docker.yml docker compose -f infrastructure/docker/docker-compose.yml up -d --build",
     "stack:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
-    "loadtest:dataset": "node tests/load/scripts/generate-dataset.ts",
     "loadtest:up": "docker compose -f tests/load/docker-compose.loadtest.yml up -d --build",
     "loadtest:down": "docker compose -f tests/load/docker-compose.loadtest.yml down -v",
     "loadtest:bootstrap": "node tests/load/scripts/bootstrap.mjs",

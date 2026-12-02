@@ -5,7 +5,7 @@ language: en
 coverage: mobile, home internet, billing, contracts, roaming, SIM/eSIM, service incidents
 intended_use: retrieval-augmented generation (RAG)
 isolated_for: tests/load
-source_basis: tests/load/data/dataset_2000.jsonl
+source_basis: data/dataset_2000.jsonl
 ---
 
 # Customer Support Knowledge Base

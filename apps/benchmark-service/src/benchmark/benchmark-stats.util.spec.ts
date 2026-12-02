@@ -1,12 +1,10 @@
 import { CacheHitStatus, ChatMessageRole, QueryCategory } from '@semcache/shared-types';
 import {
-  BASELINE_TOKENS_PER_REQ,
   type BenchmarkDatasetRecord,
   BenchmarkModeAccumulator,
   computeLatencyStats,
   computePercentile,
   evaluateHypotheses,
-  selectDeterministicSubset,
 } from './benchmark-stats.util';
 
 const sampleDataset: BenchmarkDatasetRecord[] = [
@@ -64,14 +62,6 @@ describe('benchmark-stats.util', () => {
       p99: 99.2,
       max: 100,
     });
-  });
-
-  it('selects deterministic subset ordering base queries before paraphrases and hard negatives', () => {
-    const subset = selectDeterministicSubset(sampleDataset, 4);
-    expect(subset).toHaveLength(4);
-    expect(subset.slice(0, 2).map((r) => r.type)).toEqual(['base', 'base']);
-    expect(subset[2].type).toBe('paraphrase');
-    expect(subset[3].type).toBe('paraphrase');
   });
 
   it('accumulates cache hits, false hits, hard negatives, accuracy, and token savings', () => {

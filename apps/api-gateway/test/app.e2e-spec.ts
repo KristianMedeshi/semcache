@@ -419,7 +419,7 @@ class MockBenchmarkController {
     return {
       datasetName: 'dataset_2000.jsonl',
       totalQueries: 2000,
-      countsByType: { base: 1000, paraphrase: 800, hard_negative: 200 },
+      countsByType: { base: 800, paraphrase: 1000, hard_negative: 200 },
       kbAvailable: true,
       kbDocumentCount: 21,
       grafanaBaseUrl: 'http://localhost:3100',
@@ -932,7 +932,7 @@ describe('API Gateway (e2e)', () => {
       .post('/benchmarks')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .set('Origin', 'http://localhost:5173')
-      .send({ totalRequests: 10, modes: [CacheMode.ADAPTIVE] })
+      .send({ totalRequests: 20, modes: [CacheMode.ADAPTIVE] })
       .expect(202);
     expect(startRes.body.id).toBe('22222222-2222-4222-8222-222222222222');
     expect(capturedBenchmarkRequests[0]?.payload.authCookie).toBe('semcache_sid=admin-test-token');

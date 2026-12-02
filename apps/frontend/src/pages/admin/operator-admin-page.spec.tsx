@@ -168,7 +168,7 @@ function setupAdminTest() {
   vi.mocked(adminClient.getBenchmarkDatasetInfo).mockResolvedValue({
     datasetName: 'dataset_2000.jsonl',
     totalQueries: 2000,
-    countsByType: { base: 1000, paraphrase: 800, hard_negative: 200 },
+    countsByType: { base: 800, paraphrase: 1000, hard_negative: 200 },
     kbAvailable: true,
     kbDocumentCount: 21,
     grafanaBaseUrl: 'http://localhost:3100',

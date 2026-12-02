@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
-import type { BenchmarkDatasetInfoDto } from '@semcache/shared-dtos';
+import { BENCHMARK_VALIDATION_LIMITS, type BenchmarkDatasetInfoDto } from '@semcache/shared-dtos';
 import type { BenchmarkEnv } from '../config/benchmark.env';
 import type { BenchmarkDatasetRecord } from './benchmark-stats.util';
 
@@ -20,44 +20,60 @@ function findWorkspaceRoot(startDir: string): string | null {
   }
 }
 
+const ALLOWED_DATASET_SIZES = new Set<number>(BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS);
+
 @Injectable()
 export class DatasetLoaderService {
   private readonly logger = new Logger(DatasetLoaderService.name);
-  private cachedDataset: BenchmarkDatasetRecord[] | null = null;
+  private readonly cachedDatasets = new Map<string, BenchmarkDatasetRecord[]>();
   private cachedLookup: Map<string, BenchmarkDatasetRecord> | null = null;
 
   constructor(private readonly config: ConfigService<BenchmarkEnv, true>) {}
 
-  private resolveDatasetPath(): string {
+  private resolveDatasetPath(fileName = 'dataset_2000.jsonl'): string {
     const configured = this.config.get('BENCHMARK_DATASET_PATH');
-    if (configured && existsSync(configured)) {
-      return configured;
+    if (configured) {
+      if (fileName === 'dataset_2000.jsonl' && existsSync(configured)) {
+        return configured;
+      }
+      const sibling = join(dirname(configured), fileName);
+      if (existsSync(sibling)) {
+        return sibling;
+      }
     }
 
-    const localData = resolve(process.cwd(), 'data', 'dataset_2000.jsonl');
+    const localData = resolve(process.cwd(), 'data', fileName);
     if (existsSync(localData)) {
       return localData;
     }
 
     const workspaceRoot = findWorkspaceRoot(process.cwd());
     if (workspaceRoot) {
-      const repoData = join(workspaceRoot, 'tests', 'load', 'data', 'dataset_2000.jsonl');
+      const repoData = join(workspaceRoot, 'data', fileName);
       if (existsSync(repoData)) {
         return repoData;
       }
     }
 
     throw new Error(
-      'Unable to locate dataset_2000.jsonl. Set BENCHMARK_DATASET_PATH or ensure tests/load/data/dataset_2000.jsonl exists.',
+      `Unable to locate ${fileName}. Ensure data/${fileName} exists or set BENCHMARK_DATASET_PATH.`,
     );
   }
 
-  getDataset(): readonly BenchmarkDatasetRecord[] {
-    if (this.cachedDataset) {
-      return this.cachedDataset;
+  getDataset(totalRequests: number = 2000): readonly BenchmarkDatasetRecord[] {
+    if (!ALLOWED_DATASET_SIZES.has(totalRequests)) {
+      throw new BadRequestException(
+        `Unsupported benchmark request count: ${totalRequests}. Allowed values: ${BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS.join(', ')}`,
+      );
     }
 
-    const datasetPath = this.resolveDatasetPath();
+    const fileName = `dataset_${totalRequests}.jsonl`;
+    const datasetPath = this.resolveDatasetPath(fileName);
+    const cached = this.cachedDatasets.get(datasetPath);
+    if (cached) {
+      return cached;
+    }
+
     const raw = readFileSync(datasetPath, 'utf8');
     const records = raw
       .split('\n')
@@ -65,10 +81,13 @@ export class DatasetLoaderService {
       .filter((line) => line.length > 0)
       .map((line) => JSON.parse(line) as BenchmarkDatasetRecord);
 
-    this.cachedDataset = records;
-    this.cachedLookup = new Map(records.map((item) => [item.query.trim(), item]));
+    this.cachedDatasets.set(datasetPath, records);
+    this.cachedLookup ??= new Map();
+    for (const item of records) {
+      this.cachedLookup.set(item.query.trim(), item);
+    }
     this.logger.log(`Loaded ${records.length} benchmark queries from ${datasetPath}`);
-    return this.cachedDataset;
+    return records;
   }
 
   getQueryLookupMap(): ReadonlyMap<string, BenchmarkDatasetRecord> {

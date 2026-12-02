@@ -138,7 +138,7 @@ describe('Benchmark Service (TCP e2e)', () => {
       SERVICE_TCP_PATTERNS.BENCHMARKS_START,
       {
         headers: createHeaders(UserRole.CUSTOMER),
-        body: { totalRequests: 2, modes: [CacheMode.ADAPTIVE] },
+        body: { totalRequests: 20, modes: [CacheMode.ADAPTIVE] },
       },
       403,
     );
@@ -158,7 +158,7 @@ describe('Benchmark Service (TCP e2e)', () => {
       client.send<BenchmarkRunDetailDto>(SERVICE_TCP_PATTERNS.BENCHMARKS_START, {
         headers: adminHeaders,
         body: {
-          totalRequests: 2,
+          totalRequests: 20,
           modes: [CacheMode.DISABLED, CacheMode.ADAPTIVE],
           concurrency: 1,
           ensureKbIngested: false,

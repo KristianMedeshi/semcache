@@ -23,7 +23,7 @@ ENV METRICS_HOST=0.0.0.0
 ENV METRICS_PORT=9105
 ENV TELECOM_KB_PATH=/app/data/telecom-kb.md
 COPY --from=builder --chown=node:node /prod /app
-COPY --chown=node:node tests/load/data/telecom-kb.md /app/data/telecom-kb.md
+COPY --chown=node:node data/telecom-kb.md /app/data/telecom-kb.md
 USER node
 EXPOSE 3005 9105
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \

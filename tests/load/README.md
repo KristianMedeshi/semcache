@@ -9,9 +9,11 @@ Isolated Docker Compose stack running production microservice builds with real s
 | [`docker-compose.loadtest.yml`](./docker-compose.loadtest.yml) | Isolated stack (`semcache-loadtest` project, ports `13000`/`15432`/`19090`/`13100`)       |
 | [`.env.example`](./.env.example)                               | Template for seeded credentials & load-test endpoints (`tests/load/.env`)                 |
 | [`mock-llm/server.mjs`](./mock-llm/server.mjs)                 | Standalone OpenAI-compatible mock LLM sidecar for high-RPS runs without cloud rate limits |
-| [`data/telecom-kb.md`](./data/telecom-kb.md)                   | Dedicated telecom KB with 21 stable `source_id` markers                                   |
-| [`data/dataset_2000.jsonl`](./data/dataset_2000.jsonl)         | 2,000 English queries (1,000 `base`, 800 `paraphrase`, 200 `hard_negative`)               |
-| [`scripts/generate-dataset.ts`](./scripts/generate-dataset.ts) | Deterministic dataset generator                                                           |
+| [`../../data/telecom-kb.md`](../../data/telecom-kb.md)                   | Dedicated telecom KB with 21 stable `source_id` markers                                   |
+| [`../../data/dataset_2000.jsonl`](../../data/dataset_2000.jsonl)         | 2,000 English queries (800 `base`, 1,000 `paraphrase`, 200 `hard_negative`)               |
+| [`../../data/dataset_500.jsonl`](../../data/dataset_500.jsonl)           | 500-query subset (200 `base`, 250 `paraphrase`, 50 `hard_negative`, ordered by type)      |
+| [`../../data/dataset_100.jsonl`](../../data/dataset_100.jsonl)           | 100-query subset (40 `base`, 50 `paraphrase`, 10 `hard_negative`, ordered by type)        |
+| [`../../data/dataset_20.jsonl`](../../data/dataset_20.jsonl)             | 20-query subset (8 `base`, 10 `paraphrase`, 2 `hard_negative`, ordered by type)           |
 | [`scripts/auth.mjs`](./scripts/auth.mjs)                       | Real `POST /auth/login` session cookie & `Origin` helper                                  |
 | [`scripts/bootstrap.mjs`](./scripts/bootstrap.mjs)             | Waits for health, runs migrations/seeds, logs in as admin, ingests KB                     |
 | [`scripts/clear-cache.mjs`](./scripts/clear-cache.mjs)         | Logs in as admin and clears `semantic_cache_entries` between runs                         |

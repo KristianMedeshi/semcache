@@ -85,9 +85,9 @@ describe('admin.client', () => {
     expect(dataset.totalQueries).toBe(2000);
 
     vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { id: 'run-1', status: 'queued' } });
-    const started = await startBenchmarkRun({ totalRequests: 50, modes: [CacheMode.ADAPTIVE] });
+    const started = await startBenchmarkRun({ totalRequests: 20, modes: [CacheMode.ADAPTIVE] });
     expect(apiClient.post).toHaveBeenCalledWith('/benchmarks', {
-      totalRequests: 50,
+      totalRequests: 20,
       modes: [CacheMode.ADAPTIVE],
     });
     expect(started.id).toBe('run-1');

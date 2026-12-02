@@ -27,7 +27,7 @@ function findWorkspaceRoot(startDir: string): string | null {
 }
 
 /**
- * Resolves the path to `telecom-kb.md` from explicit config, container `/app/data`, or monorepo `tests/load/data`.
+ * Resolves the path to `telecom-kb.md` from explicit config, container `/app/data`, or monorepo `data`.
  */
 export function resolveTelecomKbPath(configuredPath?: string): string {
   if (configuredPath && existsSync(configuredPath)) {
@@ -41,14 +41,14 @@ export function resolveTelecomKbPath(configuredPath?: string): string {
 
   const workspaceRoot = findWorkspaceRoot(process.cwd());
   if (workspaceRoot) {
-    const repoKb = join(workspaceRoot, 'tests', 'load', 'data', 'telecom-kb.md');
+    const repoKb = join(workspaceRoot, 'data', 'telecom-kb.md');
     if (existsSync(repoKb)) {
       return repoKb;
     }
   }
 
   throw new Error(
-    'Unable to locate telecom-kb.md. Set TELECOM_KB_PATH or ensure tests/load/data/telecom-kb.md exists.',
+    'Unable to locate telecom-kb.md. Set TELECOM_KB_PATH or ensure data/telecom-kb.md exists.',
   );
 }
 

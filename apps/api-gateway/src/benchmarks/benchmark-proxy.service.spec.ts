@@ -24,7 +24,7 @@ describe('BenchmarkProxyService', () => {
       'semcache_sid=admin-token',
       SERVICE_TCP_PATTERNS.BENCHMARKS_START,
       {
-        body: { totalRequests: 10, modes: ['adaptive'] },
+        body: { totalRequests: 20, modes: ['adaptive'] },
         authCookie: 'semcache_sid=admin-token',
         requestOrigin: 'http://localhost:5173',
       },
@@ -36,7 +36,7 @@ describe('BenchmarkProxyService', () => {
         'x-internal-user-id': 'admin-1',
         'x-internal-auth-signature': 'sig',
       },
-      body: { totalRequests: 10, modes: ['adaptive'] },
+      body: { totalRequests: 20, modes: ['adaptive'] },
       authCookie: 'semcache_sid=admin-token',
       requestOrigin: 'http://localhost:5173',
     });

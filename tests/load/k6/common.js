@@ -15,8 +15,18 @@ export const API_BASE_URL = (__ENV.API_BASE_URL || 'http://127.0.0.1:13000').rep
 const API_ORIGIN_MATCH = /^(https?:\/\/[^/]+)/.exec(API_BASE_URL);
 const API_ORIGIN = API_ORIGIN_MATCH ? API_ORIGIN_MATCH[1] : API_BASE_URL;
 
+const SPECIAL_DATASET_SIZES = new Set([20, 100, 500, 2000]);
+const RAW_TOTAL_REQUESTS = (__ENV.TOTAL_REQUESTS || '').trim();
+const REQUESTED_TOTAL = RAW_TOTAL_REQUESTS ? Number.parseInt(RAW_TOTAL_REQUESTS, 10) : 2000;
+if (!SPECIAL_DATASET_SIZES.has(REQUESTED_TOTAL)) {
+  throw new Error(
+    `Invalid TOTAL_REQUESTS "${RAW_TOTAL_REQUESTS}". Allowed values: 20, 100, 500, 2000`,
+  );
+}
+const DEFAULT_DATASET_PATH = `../../../data/dataset_${REQUESTED_TOTAL}.jsonl`;
+
 export const FIXED_THRESHOLD = Number.parseFloat(__ENV.FIXED_THRESHOLD || '0.90');
-export const DATASET_PATH = __ENV.DATASET_PATH || '../data/dataset_2000.jsonl';
+export const DATASET_PATH = __ENV.DATASET_PATH || DEFAULT_DATASET_PATH;
 export const MODEL = (__ENV.MODEL || '').trim();
 export const REQUEST_TIMEOUT = __ENV.REQUEST_TIMEOUT || '90s';
 export const MAX_LLM_RPM = Math.max(0, Number.parseInt(__ENV.MAX_LLM_RPM || '0', 10));

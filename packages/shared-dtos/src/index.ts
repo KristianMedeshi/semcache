@@ -1009,8 +1009,7 @@ export interface LlmAdminTcpRequestDto<TBody = undefined> {
  * Shared validation limits and defaults for background load-testing benchmarks.
  */
 export const BENCHMARK_VALIDATION_LIMITS = {
-  MIN_REQUESTS: 1,
-  MAX_REQUESTS: 2000,
+  ALLOWED_REQUEST_COUNTS: [20, 100, 500, 2000] as const,
   DEFAULT_REQUESTS: 100,
   MIN_CONCURRENCY: 1,
   MAX_CONCURRENCY: 16,
@@ -1239,9 +1238,7 @@ export interface BenchmarkStreamErrorEventDto {
  * Union of stream events emitted by `benchmark-service` (`benchmarks.stream`) and `api-gateway` SSE.
  */
 export type BenchmarkStreamEventDto =
-  | BenchmarkStreamSnapshotEventDto
-  | BenchmarkStreamDoneEventDto
-  | BenchmarkStreamErrorEventDto;
+  BenchmarkStreamSnapshotEventDto | BenchmarkStreamDoneEventDto | BenchmarkStreamErrorEventDto;
 
 /**
  * TCP RPC request envelope forwarded from `api-gateway` to `benchmark-service`.

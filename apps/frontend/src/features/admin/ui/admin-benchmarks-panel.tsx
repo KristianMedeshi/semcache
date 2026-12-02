@@ -27,7 +27,8 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
 const ALL_MODES: readonly CacheMode[] = [CacheMode.DISABLED, CacheMode.FIXED, CacheMode.ADAPTIVE];
-const REQUEST_PRESETS = [25, 100, 500, 2000] as const;
+const REQUEST_PRESETS = BENCHMARK_VALIDATION_LIMITS.ALLOWED_REQUEST_COUNTS;
+type RequestPreset = (typeof REQUEST_PRESETS)[number];
 
 export function AdminBenchmarksPanel() {
   const { t, i18n } = useTranslation();
@@ -35,7 +36,7 @@ export function AdminBenchmarksPanel() {
   const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
   const modeLabels = getCacheModeShortLabels(t);
 
-  const [totalRequests, setTotalRequests] = useState<number>(
+  const [totalRequests, setTotalRequests] = useState<RequestPreset>(
     BENCHMARK_VALIDATION_LIMITS.DEFAULT_REQUESTS,
   );
   const [concurrency, setConcurrency] = useState<number>(
@@ -164,9 +165,7 @@ export function AdminBenchmarksPanel() {
       const result = await deleteAllMutation.mutateAsync();
       setSelectedRunId(null);
       setResetDialogOpen(false);
-      toast.success(
-        t('admin.benchmarks.resetSuccessToast', { count: result.deletedCount }),
-      );
+      toast.success(t('admin.benchmarks.resetSuccessToast', { count: result.deletedCount }));
     } catch {
       toast.error(t('admin.benchmarks.resetErrorToast'));
     }
@@ -213,35 +212,20 @@ export function AdminBenchmarksPanel() {
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
-              <Label htmlFor="benchmark-total-requests">
-                {t('admin.benchmarks.totalRequestsLabel')}
-              </Label>
-              <Input
+              <Label>{t('admin.benchmarks.totalRequestsLabel')}</Label>
+              <div
                 id="benchmark-total-requests"
-                type="number"
-                min={BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS}
-                max={BENCHMARK_VALIDATION_LIMITS.MAX_REQUESTS}
-                value={totalRequests}
-                onChange={(e) =>
-                  setTotalRequests(
-                    Math.max(
-                      BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS,
-                      Math.min(
-                        BENCHMARK_VALIDATION_LIMITS.MAX_REQUESTS,
-                        Number(e.target.value) || BENCHMARK_VALIDATION_LIMITS.MIN_REQUESTS,
-                      ),
-                    ),
-                  )
-                }
-              />
-              <div className="flex flex-wrap gap-1.5 pt-1">
+                role="group"
+                aria-label={t('admin.benchmarks.totalRequestsLabel')}
+                className="flex gap-1.5"
+              >
                 {REQUEST_PRESETS.map((preset) => (
                   <Button
                     key={preset}
                     type="button"
                     size="sm"
                     variant={totalRequests === preset ? 'default' : 'outline'}
-                    className="h-6 px-2 text-xs"
+                    className="h-9 flex-1 px-2 text-xs"
                     onClick={() => setTotalRequests(preset)}
                   >
                     {preset}
@@ -300,9 +284,7 @@ export function AdminBenchmarksPanel() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="benchmark-max-llm-rpm">
-                {t('admin.benchmarks.maxLlmRpmLabel')}
-              </Label>
+              <Label htmlFor="benchmark-max-llm-rpm">{t('admin.benchmarks.maxLlmRpmLabel')}</Label>
               <Input
                 id="benchmark-max-llm-rpm"
                 type="number"
@@ -460,7 +442,9 @@ export function AdminBenchmarksPanel() {
             type="button"
             variant="outline"
             size="sm"
-            disabled={(runsListQuery.data ?? []).length === 0 || isRunActive || deleteAllMutation.isPending}
+            disabled={
+              (runsListQuery.data ?? []).length === 0 || isRunActive || deleteAllMutation.isPending
+            }
             onClick={() => setResetDialogOpen(true)}
           >
             <Trash2 className="size-4" />
@@ -492,7 +476,11 @@ export function AdminBenchmarksPanel() {
                       className="flex min-w-0 flex-1 flex-col text-left"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={run.status === BenchmarkRunStatus.COMPLETED ? 'success' : 'secondary'}>
+                        <Badge
+                          variant={
+                            run.status === BenchmarkRunStatus.COMPLETED ? 'success' : 'secondary'
+                          }
+                        >
                           {t(`admin.benchmarks.statuses.${run.status}`)}
                         </Badge>
                         <span className="text-xs font-medium">
