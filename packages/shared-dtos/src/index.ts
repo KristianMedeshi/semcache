@@ -1168,6 +1168,39 @@ export interface DeleteAllBenchmarkRunsResponseDto {
 }
 
 /**
+ * Progress snapshot event emitted over `benchmarks.stream` while a benchmark run is active.
+ */
+export interface BenchmarkStreamSnapshotEventDto {
+  type: 'snapshot';
+  run: BenchmarkRunDetailDto;
+}
+
+/**
+ * Terminal event emitted over `benchmarks.stream` when a benchmark run finishes.
+ */
+export interface BenchmarkStreamDoneEventDto {
+  type: 'done';
+  run: BenchmarkRunDetailDto;
+}
+
+/**
+ * Error event emitted as SSE when a failure occurs during `benchmarks.stream`.
+ */
+export interface BenchmarkStreamErrorEventDto {
+  type: 'error';
+  statusCode: number;
+  message: string;
+}
+
+/**
+ * Union of stream events emitted by `benchmark-service` (`benchmarks.stream`) and `api-gateway` SSE.
+ */
+export type BenchmarkStreamEventDto =
+  | BenchmarkStreamSnapshotEventDto
+  | BenchmarkStreamDoneEventDto
+  | BenchmarkStreamErrorEventDto;
+
+/**
  * TCP RPC request envelope forwarded from `api-gateway` to `benchmark-service`.
  */
 export interface BenchmarkTcpRequestDto<TBody = undefined> {

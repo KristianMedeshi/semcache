@@ -232,6 +232,7 @@ export const SERVICE_TCP_PATTERNS = {
   BENCHMARKS_START: 'benchmarks.start',
   BENCHMARKS_LIST: 'benchmarks.list',
   BENCHMARKS_GET: 'benchmarks.get',
+  BENCHMARKS_STREAM: 'benchmarks.stream',
   BENCHMARKS_CANCEL: 'benchmarks.cancel',
   BENCHMARKS_DELETE: 'benchmarks.delete',
   BENCHMARKS_DELETE_ALL: 'benchmarks.deleteAll',
