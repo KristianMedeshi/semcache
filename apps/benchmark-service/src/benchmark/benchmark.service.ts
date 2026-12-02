@@ -4,11 +4,13 @@ import {
   type BenchmarkDatasetInfoDto,
   type BenchmarkRunDetailDto,
   type BenchmarkRunSummaryDto,
+  type BenchmarkStreamEventDto,
   type DeleteAllBenchmarkRunsResponseDto,
   type DeleteBenchmarkRunResponseDto,
   type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
 import { BenchmarkRunStatus } from '@semcache/shared-types';
+import { concat, from, Observable, of, switchMap } from 'rxjs';
 import { BenchmarkRepository } from './benchmark.repository';
 import { BenchmarkRunnerService } from './benchmark-runner.service';
 import { DatasetLoaderService } from './dataset-loader.service';
@@ -70,6 +72,24 @@ export class BenchmarkService {
       throw new NotFoundException(`Benchmark run ${runId} not found`);
     }
     return run;
+  }
+
+  streamRun(runId: string): Observable<BenchmarkStreamEventDto> {
+    return from(this.getRun(runId)).pipe(
+      switchMap((run) => {
+        const isTerminal =
+          run.status === BenchmarkRunStatus.COMPLETED ||
+          run.status === BenchmarkRunStatus.FAILED ||
+          run.status === BenchmarkRunStatus.CANCELLED;
+        if (isTerminal) {
+          return of<BenchmarkStreamEventDto>({ type: 'done', run });
+        }
+        return concat(
+          of<BenchmarkStreamEventDto>({ type: 'snapshot', run }),
+          this.runner.subscribeToRun(runId),
+        );
+      }),
+    );
   }
 
   async cancelRun(runId: string): Promise<BenchmarkRunDetailDto> {

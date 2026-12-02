@@ -3,6 +3,7 @@ import type {
   BenchmarkDbStatsSnapshotDto,
   BenchmarkModeResultDto,
   BenchmarkRunDetailDto,
+  BenchmarkStreamEventDto,
   SemanticCacheSettingsResponseDto,
 } from '@semcache/shared-dtos';
 import {
@@ -10,6 +11,7 @@ import {
   BenchmarkRunStatus,
   CacheMode,
 } from '@semcache/shared-types';
+import { type Observable, Subject } from 'rxjs';
 import {
   BenchmarkGatewayHttpClient,
   type GatewayRequestAuth,
@@ -28,6 +30,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BenchmarkRunnerService.name);
   private readonly activeControllers = new Map<string, AbortController>();
   private readonly activePromises = new Map<string, Promise<void>>();
+  private readonly runStreams = new Map<string, Subject<BenchmarkStreamEventDto>>();
 
   constructor(
     private readonly repository: BenchmarkRepository,
@@ -57,6 +60,39 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     for (const controller of this.activeControllers.values()) {
       controller.abort();
+    }
+    for (const subject of this.runStreams.values()) {
+      subject.complete();
+    }
+    this.runStreams.clear();
+  }
+
+  subscribeToRun(runId: string): Observable<BenchmarkStreamEventDto> {
+    return this.getOrCreateStream(runId).asObservable();
+  }
+
+  private getOrCreateStream(runId: string): Subject<BenchmarkStreamEventDto> {
+    let subject = this.runStreams.get(runId);
+    if (!subject) {
+      subject = new Subject<BenchmarkStreamEventDto>();
+      this.runStreams.set(runId, subject);
+    }
+    return subject;
+  }
+
+  private async emitRunSnapshot(runId: string, terminal = false): Promise<void> {
+    const subject = this.runStreams.get(runId);
+    if (!subject && !terminal) {
+      return;
+    }
+    const detail = await this.repository.findRunDetailById(runId).catch(() => null);
+    if (detail) {
+      const target = subject ?? this.getOrCreateStream(runId);
+      target.next({ type: terminal ? 'done' : 'snapshot', run: detail });
+    }
+    if (terminal && subject) {
+      subject.complete();
+      this.runStreams.delete(runId);
     }
   }
 
@@ -106,6 +142,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       status: BenchmarkRunStatus.RUNNING,
       startedAt: runStartedAt,
     });
+    await this.emitRunSnapshot(run.id);
 
     let originalSettings: SemanticCacheSettingsResponseDto | null = null;
     try {
@@ -156,6 +193,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         finishedAt: runFinishedAt,
         grafanaUrl: this.prometheusClient.buildGrafanaUrl(runStartedAt, runFinishedAt),
       });
+      await this.emitRunSnapshot(run.id, true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Benchmark run ${run.id} failed: ${message}`);
@@ -167,6 +205,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         finishedAt: runFinishedAt,
         grafanaUrl: this.prometheusClient.buildGrafanaUrl(runStartedAt, runFinishedAt),
       });
+      await this.emitRunSnapshot(run.id, true);
     } finally {
       if (originalSettings) {
         await this.gatewayClient
@@ -208,6 +247,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       status: BenchmarkModeStatus.RUNNING,
       startedAt: modeStartedAt,
     });
+    await this.emitRunSnapshot(run.id);
 
     try {
       await this.gatewayClient.updateCacheSettings(
@@ -282,6 +322,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
             await this.repository.updateRun(run.id, {
               completedRequests: baseCompletedOffset + completedNow,
             });
+            await this.emitRunSnapshot(run.id);
           }
         }
       });
@@ -305,6 +346,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         grafanaUrl: this.prometheusClient.buildGrafanaUrl(modeStartedAt, modeFinishedAt),
         finishedAt: modeFinishedAt,
       });
+      await this.emitRunSnapshot(run.id);
 
       return metrics.completedRequests;
     } catch (error) {

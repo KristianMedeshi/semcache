@@ -6,10 +6,12 @@ import type {
   BenchmarkDatasetInfoDto,
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
+  BenchmarkStreamEventDto,
   DeleteAllBenchmarkRunsResponseDto,
   DeleteBenchmarkRunResponseDto,
 } from '@semcache/shared-dtos';
 import { type AuthenticatedUser, SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
+import type { Observable } from 'rxjs';
 import { BenchmarkPolicy } from '../policies/benchmark.policy';
 import { BenchmarkService } from './benchmark.service';
 import { StartBenchmarkRunDto } from './dto/benchmark.dto';
@@ -45,6 +47,12 @@ export class BenchmarkController {
   @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_GET)
   async getRun(@Payload('runId', ParseUUIDPipe) runId: string): Promise<BenchmarkRunDetailDto> {
     return this.benchmarkService.getRun(runId);
+  }
+
+  @Can(BenchmarkPolicy, 'manageBenchmarks')
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_STREAM)
+  streamRun(@Payload('runId', ParseUUIDPipe) runId: string): Observable<BenchmarkStreamEventDto> {
+    return this.benchmarkService.streamRun(runId);
   }
 
   @Can(BenchmarkPolicy, 'manageBenchmarks')

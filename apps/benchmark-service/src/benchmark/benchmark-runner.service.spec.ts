@@ -32,6 +32,7 @@ describe('BenchmarkRunnerService', () => {
 
     const repository = {
       markInterruptedRunsFailed: jest.fn().mockResolvedValue(0),
+      findRunDetailById: jest.fn().mockResolvedValue(null),
       updateRun: jest.fn().mockResolvedValue(undefined),
       updateModeResult: jest.fn().mockResolvedValue(undefined),
     };

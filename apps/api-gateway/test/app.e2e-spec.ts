@@ -481,6 +481,37 @@ class MockBenchmarkController {
       modeResults: [],
     };
   }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_STREAM)
+  streamRun(@Payload() payload: BenchmarkTcpRequestDto<unknown>) {
+    capturedBenchmarkRequests.push({ pattern: SERVICE_TCP_PATTERNS.BENCHMARKS_STREAM, payload });
+    return of({
+      type: 'done',
+      run: {
+        id: payload.runId,
+        status: 'completed',
+        totalRequestsPerMode: 10,
+        concurrency: 2,
+        fixedThreshold: 0.9,
+        model: null,
+        modes: [CacheMode.ADAPTIVE],
+        currentMode: null,
+        completedRequests: 10,
+        totalPlannedRequests: 10,
+        progressPercent: 100,
+        clearCacheBeforeEachMode: true,
+        ensureKbIngested: true,
+        triggeredBy: '99999999-9999-4999-8999-999999999999',
+        grafanaUrl: 'http://localhost:3100/d/semcache-overview',
+        errorMessage: null,
+        startedAt: '2026-01-01T00:00:00.000Z',
+        finishedAt: '2026-01-01T00:00:05.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:05.000Z',
+        modeResults: [],
+      },
+    });
+  }
 }
 
 @Module({
@@ -913,6 +944,13 @@ describe('API Gateway (e2e)', () => {
       .expect(200);
     expect(getRes.body.status).toBe('completed');
     expect(getRes.body.progressPercent).toBe(100);
+
+    const streamRes = await request(app.getHttpServer())
+      .get('/benchmarks/22222222-2222-4222-8222-222222222222/stream')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .expect(200);
+    expect(streamRes.headers['content-type']).toContain('text/event-stream');
+    expect(streamRes.text).toContain('"type":"done"');
   });
 
   it('serves OpenAPI JSON at /docs-json and Swagger UI at /docs/', async () => {

@@ -10,6 +10,7 @@ import type {
   BenchmarkDatasetInfoDto,
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
+  BenchmarkStreamEventDto,
 } from '@semcache/shared-dtos';
 import {
   BenchmarkRunStatus,
@@ -21,7 +22,7 @@ import {
   ServiceName,
   UserRole,
 } from '@semcache/shared-types';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, toArray } from 'rxjs';
 import { AppModule } from '../src/app.module';
 import { BenchmarkGatewayHttpClient } from '../src/benchmark/benchmark-gateway-http.client';
 import { BenchmarkRepository } from '../src/benchmark/benchmark.repository';
@@ -184,6 +185,19 @@ describe('Benchmark Service (TCP e2e)', () => {
     expect(polled.status).toBe(BenchmarkRunStatus.COMPLETED);
     expect(polled.progressPercent).toBe(100);
     expect(polled.modeResults).toHaveLength(2);
+
+    const streamEvents = await firstValueFrom(
+      client
+        .send<BenchmarkStreamEventDto>(SERVICE_TCP_PATTERNS.BENCHMARKS_STREAM, {
+          headers: adminHeaders,
+          runId: started.id,
+        })
+        .pipe(toArray()),
+    );
+    expect(streamEvents.at(-1)).toMatchObject({
+      type: 'done',
+      run: { id: started.id, status: BenchmarkRunStatus.COMPLETED },
+    });
 
     const list = await firstValueFrom(
       client.send<BenchmarkRunSummaryDto[]>(SERVICE_TCP_PATTERNS.BENCHMARKS_LIST, {
