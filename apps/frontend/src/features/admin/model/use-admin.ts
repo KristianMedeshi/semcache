@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelBenchmarkRun,
   clearAllSemanticCache,
+  deleteAllBenchmarkRuns,
   deleteBenchmarkRun,
   getAdminDialogStats,
   getBenchmarkDatasetInfo,
@@ -134,6 +135,17 @@ export function useDeleteBenchmarkRunMutation() {
     onSuccess: (_deleted, runId) => {
       client.removeQueries({ queryKey: queryKeys.benchmarks.detail(runId) });
       void client.invalidateQueries({ queryKey: queryKeys.benchmarks.list() });
+    },
+  });
+}
+
+export function useDeleteAllBenchmarkRunsMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => deleteAllBenchmarkRuns(),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.benchmarks.all });
     },
   });
 }

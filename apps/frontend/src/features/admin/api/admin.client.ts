@@ -3,6 +3,7 @@ import type {
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
   CacheInvalidationResponseDto,
+  DeleteAllBenchmarkRunsResponseDto,
   DeleteBenchmarkRunResponseDto,
   DialogStatsResponseDto,
   InvalidateCacheBySourcesRequestDto,
@@ -104,5 +105,10 @@ export async function deleteBenchmarkRun(runId: string): Promise<DeleteBenchmark
   const { data } = await apiClient.delete<DeleteBenchmarkRunResponseDto>(
     `/admin/benchmarks/${encodeURIComponent(runId)}`,
   );
+  return data;
+}
+
+export async function deleteAllBenchmarkRuns(): Promise<DeleteAllBenchmarkRunsResponseDto> {
+  const { data } = await apiClient.delete<DeleteAllBenchmarkRunsResponseDto>('/admin/benchmarks');
   return data;
 }

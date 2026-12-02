@@ -11,6 +11,7 @@ import {
   useBenchmarkRunDetailQuery,
   useBenchmarkRunsQuery,
   useCancelBenchmarkRunMutation,
+  useDeleteAllBenchmarkRunsMutation,
   useDeleteBenchmarkRunMutation,
   useStartBenchmarkRunMutation,
 } from '@/features/admin/model/use-admin';
@@ -20,6 +21,7 @@ import { queryKeys } from '@/shared/api/query-client';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
@@ -49,6 +51,7 @@ export function AdminBenchmarksPanel() {
   const [clearCacheBeforeEachMode, setClearCacheBeforeEachMode] = useState(true);
   const [ensureKbIngested, setEnsureKbIngested] = useState(true);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const datasetQuery = useBenchmarkDatasetInfoQuery();
   const runsListQuery = useBenchmarkRunsQuery(false);
@@ -61,6 +64,7 @@ export function AdminBenchmarksPanel() {
   const startMutation = useStartBenchmarkRunMutation();
   const cancelMutation = useCancelBenchmarkRunMutation();
   const deleteMutation = useDeleteBenchmarkRunMutation();
+  const deleteAllMutation = useDeleteAllBenchmarkRunsMutation();
 
   const currentDetail = detailQuery.data;
   const isRunActive =
@@ -144,6 +148,19 @@ export function AdminBenchmarksPanel() {
       toast.success(t('admin.benchmarks.deletedToast'));
     } catch {
       toast.error(t('admin.benchmarks.deleteErrorToast'));
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    try {
+      const result = await deleteAllMutation.mutateAsync();
+      setSelectedRunId(null);
+      setResetDialogOpen(false);
+      toast.success(
+        t('admin.benchmarks.resetSuccessToast', { count: result.deletedCount }),
+      );
+    } catch {
+      toast.error(t('admin.benchmarks.resetErrorToast'));
     }
   };
 
@@ -393,8 +410,18 @@ export function AdminBenchmarksPanel() {
       {currentDetail ? <BenchmarkResultsView run={currentDetail} /> : null}
 
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
           <CardTitle className="text-base">{t('admin.benchmarks.historyTitle')}</CardTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={(runsListQuery.data ?? []).length === 0 || isRunActive || deleteAllMutation.isPending}
+            onClick={() => setResetDialogOpen(true)}
+          >
+            <Trash2 className="size-4" />
+            <span>{t('admin.benchmarks.resetButton')}</span>
+          </Button>
         </CardHeader>
         <CardContent>
           {(runsListQuery.data ?? []).length === 0 ? (
@@ -454,6 +481,20 @@ export function AdminBenchmarksPanel() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={resetDialogOpen}
+        onOpenChange={setResetDialogOpen}
+        title={t('admin.benchmarks.resetDialogTitle')}
+        description={t('admin.benchmarks.resetDialogDescription', {
+          count: (runsListQuery.data ?? []).length,
+        })}
+        confirmLabel={t('admin.benchmarks.resetConfirmButton')}
+        pendingLabel={t('common.deleting')}
+        isPending={deleteAllMutation.isPending}
+        onConfirm={() => void handleConfirmReset()}
+        contentClassName="max-w-md"
+      />
     </div>
   );
 }

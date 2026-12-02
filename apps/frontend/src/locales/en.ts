@@ -515,6 +515,13 @@ export const en = {
       historyTitle: 'Run History',
       historyEmpty: 'No benchmark runs recorded yet. Configure and start a load test above.',
       historyItemMeta: '{{requests}} req/mode • {{concurrency}} VUs • {{date}}',
+      resetButton: 'Reset Benchmarks',
+      resetDialogTitle: 'Reset Benchmark History',
+      resetDialogDescription:
+        'Are you sure you want to permanently delete all {{count}} benchmark run(s) and their collected mode metrics?',
+      resetConfirmButton: 'Confirm Reset',
+      resetSuccessToast: 'Benchmark history cleared ({{count}} run(s) deleted).',
+      resetErrorToast: 'Failed to reset benchmark history.',
     },
   },
   knowledgeBase: {

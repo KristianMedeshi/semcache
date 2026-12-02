@@ -57,6 +57,7 @@ vi.mock('@/features/admin/api/admin.client', () => ({
   getBenchmarkRun: vi.fn(),
   cancelBenchmarkRun: vi.fn(),
   deleteBenchmarkRun: vi.fn(),
+  deleteAllBenchmarkRuns: vi.fn(),
 }));
 
 vi.mock('@/features/knowledge-base/api/knowledge-base.client', () => ({

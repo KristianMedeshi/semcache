@@ -549,6 +549,13 @@ export const uk = {
       historyEmpty:
         'Ще немає жодного запуску бенчмарку. Налаштуйте та запустіть тест вище.',
       historyItemMeta: '{{requests}} зап./режим • {{concurrency}} VU • {{date}}',
+      resetButton: 'Скинути бенчмарки',
+      resetDialogTitle: 'Скинути історію бенчмарків',
+      resetDialogDescription:
+        'Ви впевнені, що хочете назавжди видалити всі {{count}} запуск(ів) бенчмарку та зібрані метрики режимів?',
+      resetConfirmButton: 'Підтвердити скидання',
+      resetSuccessToast: 'Історію бенчмарків очищено (видалено запусків: {{count}}).',
+      resetErrorToast: 'Не вдалося скинути історію бенчмарків.',
     },
   },
   knowledgeBase: {
