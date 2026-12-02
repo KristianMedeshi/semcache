@@ -47,15 +47,18 @@ import {
 } from './dto/gateway-llm.dto';
 import { LlmProxyService } from './llm-proxy.service';
 
-@ApiTags('Admin LLM Providers')
+@ApiTags('LLM Providers')
 @ApiCookieAuth(SWAGGER_COOKIE_AUTH_NAME)
 @Can(GatewayAccessPolicy, 'manageLlmProviders')
-@Controller('admin/llm')
+@Controller('llm')
 export class GatewayLlmController {
   constructor(private readonly llmProxyService: LlmProxyService) {}
 
   @Get('providers')
-  @ApiOperation({ summary: 'List configured LLM providers and their models (admin only)' })
+  @ApiOperation({
+    summary: 'List configured LLM providers and their models',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: [LlmProviderResponseSwaggerDto] })
   @ApiStandardErrors({ auth: true, forbidden: true })
   async listProviders(@Headers('cookie') cookie?: string): Promise<LlmProviderResponseDto[]> {
@@ -66,7 +69,10 @@ export class GatewayLlmController {
   }
 
   @Get('providers/:id')
-  @ApiOperation({ summary: 'Get a single LLM provider configuration (admin only)' })
+  @ApiOperation({
+    summary: 'Get a single LLM provider configuration',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: LlmProviderResponseSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, notFound: true })
   async getProvider(
@@ -81,7 +87,10 @@ export class GatewayLlmController {
   }
 
   @Post('providers')
-  @ApiOperation({ summary: 'Create a new LLM provider with encrypted API key (admin only)' })
+  @ApiOperation({
+    summary: 'Create a new LLM provider with encrypted API key',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiCreatedResponse({ type: LlmProviderResponseSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true })
   async createProvider(

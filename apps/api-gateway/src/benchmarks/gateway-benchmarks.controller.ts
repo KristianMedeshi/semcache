@@ -39,15 +39,18 @@ import {
   GatewayStartBenchmarkRunDto,
 } from './dto/gateway-benchmarks.dto';
 
-@ApiTags('Admin Benchmarks')
+@ApiTags('Benchmarks')
 @ApiCookieAuth(SWAGGER_COOKIE_AUTH_NAME)
 @Can(GatewayAccessPolicy, 'manageBenchmarks')
-@Controller('admin/benchmarks')
+@Controller('benchmarks')
 export class GatewayBenchmarksController {
   constructor(private readonly benchmarkProxyService: BenchmarkProxyService) {}
 
   @Get('dataset')
-  @ApiOperation({ summary: 'Get benchmark dataset metadata and Grafana base URL (admin only)' })
+  @ApiOperation({
+    summary: 'Get benchmark dataset metadata and Grafana base URL',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: BenchmarkDatasetInfoSwaggerDto })
   @ApiStandardErrors({ auth: true, forbidden: true })
   async getDatasetInfo(@Headers('cookie') cookie?: string): Promise<BenchmarkDatasetInfoDto> {
@@ -60,7 +63,8 @@ export class GatewayBenchmarksController {
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
-    summary: 'Start an asynchronous multi-mode background benchmark run (admin only)',
+    summary: 'Start an asynchronous multi-mode background benchmark run',
+    description: 'Authorized roles: ADMIN',
   })
   @ApiAcceptedResponse({ type: BenchmarkRunDetailSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, conflict: true })
@@ -80,7 +84,10 @@ export class GatewayBenchmarksController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List historical and active benchmark runs (admin only)' })
+  @ApiOperation({
+    summary: 'List historical and active benchmark runs',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: [BenchmarkRunSummarySwaggerDto] })
   @ApiStandardErrors({ auth: true, forbidden: true })
   async listRuns(@Headers('cookie') cookie?: string): Promise<BenchmarkRunSummaryDto[]> {
@@ -91,7 +98,10 @@ export class GatewayBenchmarksController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get benchmark run status and per-mode metrics (admin only)' })
+  @ApiOperation({
+    summary: 'Get benchmark run status and per-mode metrics',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: BenchmarkRunDetailSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, notFound: true })
   async getRun(
@@ -107,7 +117,10 @@ export class GatewayBenchmarksController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Cancel an active benchmark run (admin only)' })
+  @ApiOperation({
+    summary: 'Cancel an active benchmark run',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: BenchmarkRunDetailSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, notFound: true, conflict: true })
   async cancelRun(
@@ -122,7 +135,10 @@ export class GatewayBenchmarksController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a finished benchmark run (admin only)' })
+  @ApiOperation({
+    summary: 'Delete a finished benchmark run',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: DeleteBenchmarkRunResponseSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, notFound: true, conflict: true })
   async deleteRun(
@@ -137,7 +153,10 @@ export class GatewayBenchmarksController {
   }
 
   @Delete()
-  @ApiOperation({ summary: 'Delete all finished benchmark runs (admin only)' })
+  @ApiOperation({
+    summary: 'Delete all finished benchmark runs',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ type: DeleteAllBenchmarkRunsResponseSwaggerDto })
   @ApiStandardErrors({ auth: true, forbidden: true, conflict: true })
   async deleteAllRuns(

@@ -598,7 +598,7 @@ describe('API Gateway (e2e)', () => {
 
   it('strips forged x-internal-* headers before forwarding requests over TCP', async () => {
     await request(app.getHttpServer())
-      .get('/admin/users')
+      .get('/users')
       .set('x-internal-user-id', 'forged-admin')
       .set('x-internal-user-role', UserRole.ADMIN)
       .set('x-internal-auth-signature', 'deadbeef')
@@ -653,13 +653,13 @@ describe('API Gateway (e2e)', () => {
       .expect(400);
 
     await request(app.getHttpServer())
-      .patch('/admin/semantic-cache/settings')
+      .patch('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({ fixedThreshold: null })
       .expect(400);
 
     await request(app.getHttpServer())
-      .patch('/admin/semantic-cache/settings')
+      .patch('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({})
       .expect(200);
@@ -760,55 +760,55 @@ describe('API Gateway (e2e)', () => {
     ]);
   });
 
-  it('enforces ADMIN RBAC, validates payloads, and proxies /admin/semantic-cache/* over TCP', async () => {
-    await request(app.getHttpServer()).get('/admin/semantic-cache/settings').expect(401);
+  it('enforces ADMIN RBAC, validates payloads, and proxies /semantic-cache/* over TCP', async () => {
+    await request(app.getHttpServer()).get('/semantic-cache/settings').expect(401);
 
     await request(app.getHttpServer())
-      .get('/admin/semantic-cache/settings')
+      .get('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=opaque-test-token')
       .expect(403);
 
     await request(app.getHttpServer())
-      .patch('/admin/semantic-cache/settings')
+      .patch('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({ fixedThreshold: 1.5 })
       .expect(400);
 
     const getRes = await request(app.getHttpServer())
-      .get('/admin/semantic-cache/settings')
+      .get('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(getRes.body.mode).toBe(CacheMode.ADAPTIVE);
 
     const patchRes = await request(app.getHttpServer())
-      .patch('/admin/semantic-cache/settings')
+      .patch('/semantic-cache/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({ mode: CacheMode.FIXED, fixedThreshold: 0.92 })
       .expect(200);
     expect(patchRes.body.mode).toBe(CacheMode.FIXED);
 
     const statsRes = await request(app.getHttpServer())
-      .get('/admin/semantic-cache/stats')
+      .get('/semantic-cache/stats')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(statsRes.body.totalEntries).toBe(4);
 
     const docId = '11111111-1111-4111-8111-111111111111';
     const invSourcesRes = await request(app.getHttpServer())
-      .post('/admin/semantic-cache/invalidate/sources')
+      .post('/semantic-cache/invalidate/sources')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({ documentIds: [docId] })
       .expect(200);
     expect(invSourcesRes.body.invalidatedCount).toBe(2);
 
     const invCatRes = await request(app.getHttpServer())
-      .delete(`/admin/semantic-cache/entries/category/${QueryCategory.BILLING}`)
+      .delete(`/semantic-cache/entries/category/${QueryCategory.BILLING}`)
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(invCatRes.body.scope).toBe('category');
 
     const clearRes = await request(app.getHttpServer())
-      .delete('/admin/semantic-cache/entries')
+      .delete('/semantic-cache/entries')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(clearRes.body.scope).toBe('all');
@@ -823,16 +823,16 @@ describe('API Gateway (e2e)', () => {
     ]);
   });
 
-  it('enforces ADMIN RBAC and proxies GET /admin/dialogs/stats over TCP', async () => {
-    await request(app.getHttpServer()).get('/admin/dialogs/stats').expect(401);
+  it('enforces ADMIN RBAC and proxies GET /dialogs/stats over TCP', async () => {
+    await request(app.getHttpServer()).get('/dialogs/stats').expect(401);
 
     await request(app.getHttpServer())
-      .get('/admin/dialogs/stats')
+      .get('/dialogs/stats')
       .set('Cookie', 'semcache_sid=opaque-test-token')
       .expect(403);
 
     const statsRes = await request(app.getHttpServer())
-      .get('/admin/dialogs/stats')
+      .get('/dialogs/stats')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(statsRes.body.totalDialogs).toBe(5);
@@ -842,23 +842,23 @@ describe('API Gateway (e2e)', () => {
     ]);
   });
 
-  it('enforces ADMIN RBAC and proxies /admin/llm/* endpoints over TCP', async () => {
-    await request(app.getHttpServer()).get('/admin/llm/providers').expect(401);
+  it('enforces ADMIN RBAC and proxies /llm/* endpoints over TCP', async () => {
+    await request(app.getHttpServer()).get('/llm/providers').expect(401);
 
     await request(app.getHttpServer())
-      .get('/admin/llm/providers')
+      .get('/llm/providers')
       .set('Cookie', 'semcache_sid=opaque-test-token')
       .expect(403);
 
     const listRes = await request(app.getHttpServer())
-      .get('/admin/llm/providers')
+      .get('/llm/providers')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(listRes.body).toHaveLength(1);
     expect(listRes.body[0].type).toBe(LlmProviderType.GEMINI);
 
     const createRes = await request(app.getHttpServer())
-      .post('/admin/llm/providers')
+      .post('/llm/providers')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({
         name: 'OpenRouter',
@@ -869,14 +869,14 @@ describe('API Gateway (e2e)', () => {
     expect(createRes.body.hasApiKey).toBe(true);
 
     const testRes = await request(app.getHttpServer())
-      .post('/admin/llm/providers/11111111-1111-4111-8111-111111111111/test')
+      .post('/llm/providers/11111111-1111-4111-8111-111111111111/test')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .send({})
       .expect(200);
     expect(testRes.body.ok).toBe(true);
 
     const settingsRes = await request(app.getHttpServer())
-      .get('/admin/llm/settings')
+      .get('/llm/settings')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(settingsRes.body.activeProviderId).toBe('11111111-1111-4111-8111-111111111111');
@@ -889,16 +889,16 @@ describe('API Gateway (e2e)', () => {
     ]);
   });
 
-  it('enforces admin-only RBAC and proxies /admin/benchmarks/* over TCP', async () => {
-    await request(app.getHttpServer()).get('/admin/benchmarks/dataset').expect(401);
+  it('enforces admin-only RBAC and proxies /benchmarks/* over TCP', async () => {
+    await request(app.getHttpServer()).get('/benchmarks/dataset').expect(401);
 
     await request(app.getHttpServer())
-      .get('/admin/benchmarks/dataset')
+      .get('/benchmarks/dataset')
       .set('Cookie', 'semcache_sid=customer-test-token')
       .expect(403);
 
     const startRes = await request(app.getHttpServer())
-      .post('/admin/benchmarks')
+      .post('/benchmarks')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .set('Origin', 'http://localhost:5173')
       .send({ totalRequests: 10, modes: [CacheMode.ADAPTIVE] })
@@ -908,7 +908,7 @@ describe('API Gateway (e2e)', () => {
     expect(capturedBenchmarkRequests[0]?.payload.requestOrigin).toBe('http://localhost:5173');
 
     const getRes = await request(app.getHttpServer())
-      .get('/admin/benchmarks/22222222-2222-4222-8222-222222222222')
+      .get('/benchmarks/22222222-2222-4222-8222-222222222222')
       .set('Cookie', 'semcache_sid=admin-test-token')
       .expect(200);
     expect(getRes.body.status).toBe('completed');
@@ -929,8 +929,8 @@ describe('API Gateway (e2e)', () => {
     expect(jsonRes.body.paths['/auth/login']).toBeDefined();
     expect(jsonRes.body.paths['/dialogs/{id}/messages/stream']).toBeDefined();
     expect(jsonRes.body.paths['/knowledge-base/documents']).toBeDefined();
-    expect(jsonRes.body.paths['/admin/semantic-cache/settings']).toBeDefined();
-    expect(jsonRes.body.paths['/admin/dialogs/stats']).toBeDefined();
+    expect(jsonRes.body.paths['/semantic-cache/settings']).toBeDefined();
+    expect(jsonRes.body.paths['/dialogs/stats']).toBeDefined();
     expect(Object.keys(jsonRes.body.components?.schemas ?? {})).toEqual(
       expect.arrayContaining([
         'GatewayRegisterDto',

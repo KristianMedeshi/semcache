@@ -27,6 +27,10 @@ export function setupSwagger(app: INestApplication): void {
         '### Semantic Caching & Streaming',
         '- Dialog turn endpoints (`POST /dialogs/:id/messages`, `POST /dialogs/:id/messages/:messageId/edit`) emit `X-Cache-Status` (`HIT` | `MISS` | `BYPASS`) and `X-Cache-Mode` (`adaptive` | `fixed` | `disabled`) response headers.',
         '- Streaming endpoints emit Server-Sent Events (`text/event-stream`) with `user_message`, `delta`, `done`, and `error` event payloads.',
+        '',
+        '### Role-Based Access Control (RBAC)',
+        '- Every endpoint specifies its **Authorized roles** in its operation description (`Public`, `CUSTOMER, ADMIN`, or `ADMIN`).',
+        '- See `docs/api-authorization-matrix.md` for the full route-by-route authorization matrix.',
       ].join('\n'),
     )
     .setVersion('1.0.0')
@@ -43,13 +47,12 @@ export function setupSwagger(app: INestApplication): void {
     .addTag('Health', 'Service liveness endpoint')
     .addTag('Metrics', 'Prometheus exposition metrics')
     .addTag('Auth', 'Customer registration, login, logout, and current session')
-    .addTag('Users', 'User profile read and update')
-    .addTag('Admin Users', 'Admin user listing and session revocation')
-    .addTag('Dialogs', 'Conversation threads, branching, and LLM/RAG/cache turns')
-    .addTag('Knowledge Base', 'Knowledge base document ingestion and vector search')
-    .addTag('Admin Semantic Cache', 'Adaptive/fixed cache settings, stats, and invalidation')
-    .addTag('Admin LLM Providers', 'Dynamic LLM provider, model, and routing management')
-    .addTag('Admin Benchmarks', 'Background load testing and comparative semantic cache benchmarking')
+    .addTag('Users', 'User profile read/update (self or ADMIN) and user/session management (ADMIN)')
+    .addTag('Dialogs', 'Conversation threads, branching, LLM/RAG/cache turns (CUSTOMER, ADMIN), and aggregate stats (ADMIN)')
+    .addTag('Knowledge Base', 'Knowledge base document search/read (CUSTOMER, ADMIN) and ingestion/reset/management (ADMIN)')
+    .addTag('Semantic Cache', 'Adaptive/fixed cache settings, stats, and invalidation (ADMIN)')
+    .addTag('LLM Providers', 'Dynamic LLM provider, model, and routing management (ADMIN)')
+    .addTag('Benchmarks', 'Background load testing and comparative semantic cache benchmarking (ADMIN)')
     .addTag('Documentation', 'OpenAPI specification')
     .build();
 

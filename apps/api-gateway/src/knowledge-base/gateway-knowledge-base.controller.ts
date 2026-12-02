@@ -55,7 +55,8 @@ export class GatewayKnowledgeBaseController {
   @Post('seed/telecom')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Seed built-in telecom Knowledge Base documents idempotently (admin only)',
+    summary: 'Seed built-in telecom Knowledge Base documents idempotently',
+    description: 'Authorized roles: ADMIN',
   })
   @ApiOkResponse({
     description: 'Telecom Knowledge Base seed summary',
@@ -73,7 +74,10 @@ export class GatewayKnowledgeBaseController {
 
   @Can(GatewayAccessPolicy, 'manageKnowledgeBase')
   @Post('documents')
-  @ApiOperation({ summary: 'Upload, chunk, and embed a new knowledge base document (admin only)' })
+  @ApiOperation({
+    summary: 'Upload, chunk, and embed a new knowledge base document',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiCreatedResponse({
     description: 'Knowledge document ingested and indexed',
     type: KnowledgeDocumentDetailResponseSwaggerDto,
@@ -91,7 +95,10 @@ export class GatewayKnowledgeBaseController {
 
   @Can(GatewayAccessPolicy, 'readKnowledgeBase')
   @Get('documents')
-  @ApiOperation({ summary: 'List knowledge base documents with optional category/status filters' })
+  @ApiOperation({
+    summary: 'List knowledge base documents with optional category/status filters',
+    description: 'Authorized roles: CUSTOMER, ADMIN',
+  })
   @ApiOkResponse({
     description: 'Knowledge document summaries',
     type: [KnowledgeDocumentResponseSwaggerDto],
@@ -109,7 +116,10 @@ export class GatewayKnowledgeBaseController {
 
   @Can(GatewayAccessPolicy, 'readKnowledgeBase')
   @Get('documents/:id')
-  @ApiOperation({ summary: 'Get a knowledge base document with extracted content and chunks' })
+  @ApiOperation({
+    summary: 'Get a knowledge base document with extracted content and chunks',
+    description: 'Authorized roles: CUSTOMER, ADMIN',
+  })
   @ApiUuidParam('id', 'Knowledge document UUID')
   @ApiOkResponse({
     description: 'Detailed knowledge document',
@@ -154,7 +164,8 @@ export class GatewayKnowledgeBaseController {
   @Can(GatewayAccessPolicy, 'manageKnowledgeBase')
   @Delete('documents')
   @ApiOperation({
-    summary: 'Delete all knowledge base documents, chunks, and linked cache entries (admin only)',
+    summary: 'Delete all knowledge base documents, chunks, and linked cache entries',
+    description: 'Authorized roles: ADMIN',
   })
   @ApiOkResponse({
     description: 'Knowledge base reset summary',

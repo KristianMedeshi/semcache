@@ -9,15 +9,18 @@ import { SWAGGER_COOKIE_AUTH_NAME } from '../swagger';
 import { DialogProxyService } from './dialog-proxy.service';
 import { DialogStatsResponseSwaggerDto } from './dto/gateway-dialogs.dto';
 
-@ApiTags('Admin Dialogs')
+@ApiTags('Dialogs')
 @ApiCookieAuth(SWAGGER_COOKIE_AUTH_NAME)
 @Can(GatewayAccessPolicy, 'viewDialogStats')
-@Controller('admin/dialogs')
+@Controller('dialogs')
 export class GatewayAdminDialogsController {
   constructor(private readonly dialogProxyService: DialogProxyService) {}
 
   @Get('stats')
-  @ApiOperation({ summary: 'Get aggregate dialog, latency, and token statistics (admin only)' })
+  @ApiOperation({
+    summary: 'Get aggregate dialog, latency, and token statistics',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({
     description: 'Aggregate dialog statistics',
     type: DialogStatsResponseSwaggerDto,

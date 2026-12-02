@@ -31,16 +31,17 @@ import {
 } from './dto/gateway-semantic-cache.dto';
 import { SemanticCacheProxyService } from './semantic-cache-proxy.service';
 
-@ApiTags('Admin Semantic Cache')
+@ApiTags('Semantic Cache')
 @ApiCookieAuth(SWAGGER_COOKIE_AUTH_NAME)
 @Can(GatewayAccessPolicy, 'manageSemanticCache')
-@Controller('admin/semantic-cache')
+@Controller('semantic-cache')
 export class GatewaySemanticCacheController {
   constructor(private readonly semanticCacheProxyService: SemanticCacheProxyService) {}
 
   @Get('settings')
   @ApiOperation({
-    summary: 'Get current semantic cache regime and adaptive threshold settings (admin only)',
+    summary: 'Get current semantic cache regime and adaptive threshold settings',
+    description: 'Authorized roles: ADMIN',
   })
   @ApiOkResponse({
     description: 'Semantic cache settings',
@@ -56,7 +57,8 @@ export class GatewaySemanticCacheController {
 
   @Patch('settings')
   @ApiOperation({
-    summary: 'Update semantic cache regime and adaptive threshold parameters (admin only)',
+    summary: 'Update semantic cache regime and adaptive threshold parameters',
+    description: 'Authorized roles: ADMIN',
   })
   @ApiOkResponse({
     description: 'Updated semantic cache settings',
@@ -74,7 +76,10 @@ export class GatewaySemanticCacheController {
   }
 
   @Get('stats')
-  @ApiOperation({ summary: 'Get aggregate semantic cache entry and hit statistics (admin only)' })
+  @ApiOperation({
+    summary: 'Get aggregate semantic cache entry and hit statistics',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({
     description: 'Semantic cache statistics',
     type: SemanticCacheStatsResponseSwaggerDto,

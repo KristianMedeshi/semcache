@@ -35,7 +35,10 @@ export class GatewayUsersController {
   constructor(private readonly authProxyService: AuthProxyService) {}
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a user profile by ID (self or admin)' })
+  @ApiOperation({
+    summary: 'Get a user profile by ID',
+    description: 'Authorized roles: CUSTOMER (self only), ADMIN (any user)',
+  })
   @ApiUuidParam('id', 'Target user UUID')
   @ApiOkResponse({ description: 'User profile', type: UserResponseSwaggerDto })
   @ApiStandardErrors({ badRequest: true, auth: true, forbidden: true, notFound: true })
@@ -52,7 +55,10 @@ export class GatewayUsersController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update a user email or password (self or admin)' })
+  @ApiOperation({
+    summary: 'Update a user email or password',
+    description: 'Authorized roles: CUSTOMER (self only), ADMIN (any user)',
+  })
   @ApiUuidParam('id', 'Target user UUID')
   @ApiOkResponse({
     description: 'Updated user profile (rotates session cookie if own password changed)',
@@ -81,16 +87,19 @@ export class GatewayUsersController {
   }
 }
 
-@ApiTags('Admin Users')
+@ApiTags('Users')
 @ApiCookieAuth(SWAGGER_COOKIE_AUTH_NAME)
 @Public()
 @Can(GatewayAccessPolicy, 'proxyAuthRequest')
-@Controller('admin/users')
+@Controller('users')
 export class GatewayAdminUsersController {
   constructor(private readonly authProxyService: AuthProxyService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all user accounts (admin only)' })
+  @ApiOperation({
+    summary: 'List all user accounts',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiOkResponse({ description: 'List of all users', type: [UserResponseSwaggerDto] })
   @ApiStandardErrors({ auth: true, forbidden: true })
   async listUsers(@Req() req: Request): Promise<UserResponseDto[]> {
@@ -102,7 +111,10 @@ export class GatewayAdminUsersController {
   }
 
   @Delete(':id/sessions')
-  @ApiOperation({ summary: 'Revoke all active sessions for a user (admin only)' })
+  @ApiOperation({
+    summary: 'Revoke all active sessions for a user',
+    description: 'Authorized roles: ADMIN',
+  })
   @ApiUuidParam('id', 'Target user UUID')
   @ApiOkResponse({
     description: 'Revoked session count',
