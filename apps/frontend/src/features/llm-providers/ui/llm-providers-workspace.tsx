@@ -1,8 +1,4 @@
-import type {
-  LlmModelResponseDto,
-  LlmProviderResponseDto,
-  UserResponseDto,
-} from '@semcache/shared-dtos';
+import type { LlmModelResponseDto, LlmProviderResponseDto } from '@semcache/shared-dtos';
 import { Cpu, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,13 +13,8 @@ import { LlmProviderDialog } from '@/features/llm-providers/ui/llm-provider-dial
 import { LlmRoutingConfigCard } from '@/features/llm-providers/ui/llm-routing-config-card';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
-import { OperatorWorkspaceShell } from '@/widgets/operator-workspace-shell/ui/operator-workspace-shell';
 
-export interface LlmProvidersWorkspaceProps {
-  user: UserResponseDto;
-}
-
-export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
+export function LlmProvidersWorkspace() {
   const { t } = useTranslation();
 
   const providersQuery = useLlmProvidersQuery();
@@ -55,14 +46,16 @@ export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
 
   return (
     <>
-      <OperatorWorkspaceShell
-        currentSection="llm-providers"
-        title={t('llmProviders.pageTitle')}
-        badgeIcon={<Cpu className="size-3" />}
-        badgeLabel={t('admin.adminBadge')}
-        userEmail={user.email}
-        toolbarRight={
-          <>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              {t('llmProviders.pageTitle')}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t('llmProviders.pageSubtitle')}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -77,9 +70,8 @@ export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
               <Plus className="size-4" />
               <span>{t('llmProviders.addProvider')}</span>
             </Button>
-          </>
-        }
-      >
+          </div>
+        </div>
         <LlmRoutingConfigCard
           providers={providers}
           routingConfig={routingQuery.data}
@@ -140,7 +132,7 @@ export function LlmProvidersWorkspace({ user }: LlmProvidersWorkspaceProps) {
             ))}
           </div>
         )}
-      </OperatorWorkspaceShell>
+      </div>
 
       <LlmProviderDialog
         open={providerDialogOpen}

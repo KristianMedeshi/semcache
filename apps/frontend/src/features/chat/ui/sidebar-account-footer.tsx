@@ -1,10 +1,8 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import {
-  BookOpen,
   Check,
   ChevronsUpDown,
-  Cpu,
   Languages,
   LogOut,
   Monitor,
@@ -14,7 +12,6 @@ import {
   SlidersHorizontal,
   Sun,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,12 +44,12 @@ import {
 export interface SidebarAccountFooterProps {
   user: UserResponseDto;
   onOpenProfileSettings: () => void;
-  onOpenAdminDirectory: () => void;
   onSignOut: () => void;
   isSigningOut?: boolean;
   onDeleteAllActivity?: () => Promise<void> | void;
   hasDialogs?: boolean;
   isDeletingAllActivity?: boolean;
+  showAdminLink?: boolean;
 }
 
 function getUserInitials(email: string): string {
@@ -73,12 +70,12 @@ const THEME_OPTIONS: ReadonlyArray<{
 export function SidebarAccountFooter({
   user,
   onOpenProfileSettings,
-  onOpenAdminDirectory,
   onSignOut,
   isSigningOut,
   onDeleteAllActivity,
   hasDialogs = false,
   isDeletingAllActivity = false,
+  showAdminLink = true,
 }: SidebarAccountFooterProps) {
   const adminUser = isAdmin(user);
   const { theme, setTheme } = useTheme();
@@ -215,31 +212,13 @@ export function SidebarAccountFooter({
               {t('chat.accountFooter.deleteAllActivity')}
             </DropdownMenuItem>
           ) : null}
-          {adminUser ? (
-            <>
-              <DropdownMenuItem onSelect={onOpenAdminDirectory}>
-                <Users className="size-4 text-muted-foreground" />
-                {t('chat.accountFooter.operatorDirectory')}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/$lang/admin" params={{ lang: activeLanguage }}>
-                  <SlidersHorizontal className="size-4 text-muted-foreground" />
-                  {t('common.adminPanel')}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/$lang/admin/llm-providers" params={{ lang: activeLanguage }}>
-                  <Cpu className="size-4 text-muted-foreground" />
-                  {t('common.llmProviders')}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/$lang/knowledge-base" params={{ lang: activeLanguage }}>
-                  <BookOpen className="size-4 text-muted-foreground" />
-                  {t('common.knowledgeBase')}
-                </Link>
-              </DropdownMenuItem>
-            </>
+          {adminUser && showAdminLink ? (
+            <DropdownMenuItem asChild>
+              <Link to="/$lang/admin" params={{ lang: activeLanguage }}>
+                <SlidersHorizontal className="size-4 text-muted-foreground" />
+                {t('common.adminPanel')}
+              </Link>
+            </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem

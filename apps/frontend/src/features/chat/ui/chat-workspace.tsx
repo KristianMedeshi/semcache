@@ -1,7 +1,5 @@
 import type { UserResponseDto } from '@semcache/shared-dtos';
 import { useTranslation } from 'react-i18next';
-import { AdminOperatorDialog } from '@/features/auth/ui/admin-operator-dialog';
-import { ProfileSettingsDialog } from '@/features/auth/ui/profile-settings-dialog';
 import { useChatWorkspace } from '@/features/chat/model/use-chat-workspace';
 import {
   MAX_SIDEBAR_WIDTH,
@@ -18,6 +16,7 @@ import {
   MobileConversationDrawer,
 } from '@/features/chat/ui/conversation-sidebar';
 import { SidebarAccountFooter } from '@/features/chat/ui/sidebar-account-footer';
+import { ProfileSettingsDialog } from '@/features/auth/ui/profile-settings-dialog';
 import { cn } from '@/shared/lib/utils';
 
 export interface ChatWorkspaceProps {
@@ -35,7 +34,6 @@ export function ChatWorkspace({ user, routeDialogId }: ChatWorkspaceProps) {
     <SidebarAccountFooter
       user={user}
       onOpenProfileSettings={() => ws.setProfileOpen(true)}
-      onOpenAdminDirectory={() => ws.setAdminOpen(true)}
       onSignOut={ws.handleSignOut}
       isSigningOut={ws.isSigningOut}
       onDeleteAllActivity={ws.handleDeleteAllDialogs}
@@ -60,7 +58,6 @@ export function ChatWorkspace({ user, routeDialogId }: ChatWorkspaceProps) {
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background">
       <ChatHeader
-        user={user}
         isSidebarOpen={ws.isSidebarOpen}
         onToggleSidebar={ws.toggleSidebar}
         onOpenMobileHistory={() => ws.setMobileHistoryOpen(true)}
@@ -148,8 +145,6 @@ export function ChatWorkspace({ user, routeDialogId }: ChatWorkspaceProps) {
       />
 
       <ProfileSettingsDialog user={user} open={ws.profileOpen} onOpenChange={ws.setProfileOpen} />
-
-      <AdminOperatorDialog open={ws.adminOpen} onOpenChange={ws.setAdminOpen} />
     </div>
   );
 }

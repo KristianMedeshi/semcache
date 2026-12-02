@@ -11,7 +11,7 @@ export function LlmProvidersPage() {
       forbiddenDescription={t('llmProviders.forbiddenDescription')}
       redirectTo="/admin/llm-providers"
     >
-      {(user) => <LlmProvidersWorkspace user={user} />}
+      {() => <LlmProvidersWorkspace />}
     </AdminAccessGuard>
   );
 }

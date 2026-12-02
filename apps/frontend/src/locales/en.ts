@@ -285,6 +285,49 @@ export const en = {
     adminBadge: 'Admin',
     subscribers: 'Subscribers',
     msUnit: 'ms',
+    sidebar: {
+      navAriaLabel: 'Admin configuration sections',
+      openMenuAriaLabel: 'Open admin navigation',
+      collapseAriaLabel: 'Collapse admin sidebar',
+      expandAriaLabel: 'Expand admin sidebar',
+      resizeAriaLabel: 'Resize admin sidebar',
+      mobileTitle: 'Admin Navigation',
+      mobileDescription: 'Switch between monitoring, configuration, and access sections.',
+      groups: {
+        monitoring: 'Monitoring',
+        configuration: 'Configuration',
+        access: 'Access Control',
+      },
+    },
+    sections: {
+      overview: {
+        navLabel: 'Overview',
+        title: 'System Overview & Analytics',
+        description:
+          'Monitor dialog volume, semantic cache hit rate, token usage, and response latency.',
+      },
+      providers: {
+        navLabel: 'LLM Providers',
+      },
+      cache: {
+        navLabel: 'Semantic Cache',
+        title: 'Semantic Cache Configuration',
+        description:
+          'Tune similarity thresholds, density adaptation, category weights, and cache invalidation.',
+      },
+      knowledgeBase: {
+        navLabel: 'Knowledge Base',
+        description:
+          'Upload, index, and test retrieval across telecom support RAG knowledge documents.',
+      },
+      users: {
+        navLabel: 'Users & Sessions',
+        title: 'Users & Session Control',
+        description:
+          'Inspect registered operator and subscriber accounts and revoke active sessions.',
+        loadError: 'Unable to load users right now.',
+      },
+    },
     dialogStats: {
       loading: 'Loading dialog statistics...',
       error: 'Unable to load dialog statistics right now.',

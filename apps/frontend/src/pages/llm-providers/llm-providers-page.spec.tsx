@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as llmProvidersClient from '@/features/llm-providers/api/llm-providers.client';
 import { uk } from '@/locales/uk';
-import { LlmProvidersPage } from '@/pages/llm-providers/ui/llm-providers-page';
+import { OperatorAdminPage } from '@/pages/admin/ui/operator-admin-page';
 import {
   TEST_ADMIN_USER as adminUser,
   TEST_CUSTOMER_USER as customerUser,
@@ -15,6 +15,7 @@ import {
 
 vi.mock('@/features/auth/model/use-auth', () => ({
   useCurrentUserQuery: vi.fn(),
+  useSignOutMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
 vi.mock('@/features/llm-providers/api/llm-providers.client', () => ({
@@ -91,14 +92,12 @@ const sampleRouting: LlmRoutingConfigResponseDto = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-function renderLlmProvidersPage(initialPath = '/en/admin/llm-providers') {
+function renderLlmProvidersPage(initialPath = '/en/admin?section=providers') {
   return renderWithLangRouter({
     initialPath,
     withToaster: true,
     routes: [
-      { path: '/admin/llm-providers', component: LlmProvidersPage },
-      { path: '/admin', component: () => <div>Admin Page</div> },
-      { path: '/knowledge-base', component: () => <div>KB Page</div> },
+      { path: '/admin', component: OperatorAdminPage },
       { path: '/', component: () => <div>Chat Page</div> },
     ],
   });
@@ -122,9 +121,7 @@ describe('LlmProvidersPage', () => {
     } as never);
 
     renderLlmProvidersPage();
-    expect(
-      await screen.findByText('Only administrators can manage LLM providers and credentials.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Operator Access Required')).toBeInTheDocument();
   });
 
   it('renders providers, models, credential status without exposing keys, and tests connectivity', async () => {
@@ -206,9 +203,11 @@ describe('LlmProvidersPage', () => {
     });
   });
 
-  it('renders LlmProvidersPage in Ukrainian when visiting /uk/admin/llm-providers', async () => {
-    renderLlmProvidersPage('/uk/admin/llm-providers');
-    expect(await screen.findByText(uk.llmProviders.pageTitle)).toBeInTheDocument();
+  it('renders LlmProviders section in Ukrainian when visiting /uk/admin?section=providers', async () => {
+    renderLlmProvidersPage('/uk/admin?section=providers');
+    expect(
+      await screen.findByRole('heading', { name: uk.llmProviders.pageTitle }),
+    ).toBeInTheDocument();
     expect(screen.getByText(uk.llmProviders.routing.title)).toBeInTheDocument();
   });
 });

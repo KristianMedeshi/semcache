@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as kbClient from '@/features/knowledge-base/api/knowledge-base.client';
 import { uk } from '@/locales/uk';
-import { KnowledgeBasePage } from '@/pages/knowledge-base/ui/knowledge-base-page';
+import { OperatorAdminPage } from '@/pages/admin/ui/operator-admin-page';
 import {
   TEST_ADMIN_USER as adminUser,
   TEST_CUSTOMER_USER as customerUser,
@@ -23,6 +23,7 @@ import {
 
 vi.mock('@/features/auth/model/use-auth', () => ({
   useCurrentUserQuery: vi.fn(),
+  useSignOutMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
 vi.mock('@/features/knowledge-base/api/knowledge-base.client', () => ({
@@ -68,12 +69,11 @@ const sampleDocs: KnowledgeDocumentResponseDto[] = [
   },
 ];
 
-function renderKnowledgeBasePage(initialPath = '/en/knowledge-base') {
+function renderKnowledgeBasePage(initialPath = '/en/admin?section=knowledge-base') {
   return renderWithLangRouter({
     initialPath,
     routes: [
-      { path: '/knowledge-base', component: KnowledgeBasePage },
-      { path: '/admin', component: () => <div>Admin</div> },
+      { path: '/admin', component: OperatorAdminPage },
       { path: '/', component: () => <div>Home</div> },
       { path: '/sign-in', component: () => <div>Sign In</div> },
     ],
@@ -270,7 +270,7 @@ describe('KnowledgeBasePage', () => {
       },
     ]);
 
-    const { container } = renderKnowledgeBasePage();
+    renderKnowledgeBasePage();
     await screen.findByText('No knowledge documents uploaded yet');
 
     const droppedFile = new File(['Dropped content'], 'dropped-guide.md', {
@@ -278,7 +278,7 @@ describe('KnowledgeBasePage', () => {
     });
     droppedFile.text = async () => 'Dropped content';
 
-    const workspaceRoot = container.firstElementChild as HTMLElement;
+    const workspaceRoot = screen.getByTestId('kb-workspace-dropzone');
     const dataTransfer = {
       types: ['Files'],
       files: [droppedFile],
@@ -374,10 +374,10 @@ describe('KnowledgeBasePage', () => {
     });
   });
 
-  it('renders KnowledgeBasePage in Ukrainian when visiting /uk/knowledge-base', async () => {
+  it('renders KnowledgeBase section in Ukrainian when visiting /uk/admin?section=knowledge-base', async () => {
     setupAdminKnowledgeBaseTest(sampleDocs);
 
-    renderKnowledgeBasePage('/uk/knowledge-base');
+    renderKnowledgeBasePage('/uk/admin?section=knowledge-base');
 
     expect(await screen.findByText(uk.knowledgeBase.pageTitle)).toBeVisible();
     expect(await screen.findByText(uk.knowledgeBase.stats.totalDocuments)).toBeVisible();

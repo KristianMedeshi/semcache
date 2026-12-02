@@ -14,6 +14,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as adminClient from '@/features/admin/api/admin.client';
+import * as authClient from '@/features/auth/api/auth.client';
 import * as authHooks from '@/features/auth/model/use-auth';
 import * as kbClient from '@/features/knowledge-base/api/knowledge-base.client';
 import { uk } from '@/locales/uk';
@@ -24,8 +25,18 @@ import {
   renderWithLangRouter,
 } from '@/shared/test/render-with-router';
 
+vi.mock('@/features/auth/api/auth.client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/auth/api/auth.client')>();
+  return {
+    ...actual,
+    listUsers: vi.fn(),
+    revokeUserSessions: vi.fn(),
+  };
+});
+
 vi.mock('@/features/auth/model/use-auth', () => ({
   useCurrentUserQuery: vi.fn(),
+  useSignOutMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
 vi.mock('@/features/admin/api/admin.client', () => ({
@@ -182,7 +193,9 @@ describe('OperatorAdminPage', () => {
     expect(screen.getByText('496 ms')).toBeVisible();
     expect(screen.getByText('EU Roaming Allowance')).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Fixed' }));
+    await user.click(screen.getByRole('button', { name: 'Semantic Cache' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Fixed' }));
     await waitFor(() => {
       expect(adminClient.updateSemanticCacheSettings).toHaveBeenCalledWith({
         mode: CacheMode.FIXED,
@@ -237,6 +250,7 @@ describe('OperatorAdminPage', () => {
 
     renderOperatorAdminPage();
 
+    await user.click(await screen.findByRole('button', { name: 'Semantic Cache' }));
     await user.click(await screen.findByRole('button', { name: 'Invalidate Billing' }));
     await waitFor(() => {
       expect(adminClient.invalidateSemanticCacheByCategory).toHaveBeenCalledWith(
@@ -261,13 +275,39 @@ describe('OperatorAdminPage', () => {
     });
   });
 
+  it('supports switching to Users & Sessions section and revoking user sessions without admin links in the header', async () => {
+    const user = userEvent.setup();
+    setupAdminTest();
+    vi.mocked(authClient.listUsers).mockResolvedValueOnce([adminUser, customerUser]);
+    vi.mocked(authClient.revokeUserSessions).mockResolvedValueOnce({ revokedCount: 2 });
+
+    renderOperatorAdminPage();
+
+    const header = await screen.findByRole('banner');
+    expect(within(header).queryByRole('link', { name: /Admin Panel/i })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: /Knowledge Base/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Users & Sessions' }));
+    expect(await screen.findByText(customerUser.email)).toBeVisible();
+
+    const revokeButtons = screen.getAllByRole('button', { name: 'Revoke sessions' });
+    await user.click(revokeButtons[1]);
+    await waitFor(() => {
+      expect(authClient.revokeUserSessions).toHaveBeenCalled();
+      expect(vi.mocked(authClient.revokeUserSessions).mock.calls[0]?.[0]).toBe(customerUser.id);
+    });
+  });
+
   it('renders OperatorAdminPage in Ukrainian when visiting /uk/admin', async () => {
+    const user = userEvent.setup();
     setupAdminTest();
 
     renderOperatorAdminPage('/uk/admin');
 
     expect(await screen.findByText(uk.admin.pageTitle)).toBeVisible();
     expect(await screen.findByText(uk.admin.dialogStats.totalDialogs)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: uk.admin.sections.cache.navLabel }));
     expect(await screen.findByText(uk.admin.cacheSettings.title)).toBeVisible();
     expect(await screen.findByText(uk.admin.cacheStats.title)).toBeVisible();
     expect(

@@ -8,12 +8,11 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { RootLayout } from '@/app/root-layout';
+import { type AdminSectionId, parseAdminSection } from '@/features/admin/ui/admin-sidebar';
 import i18n, { isSupportedLanguage, resolveLanguage } from '@/i18n';
 import { OperatorAdminPage } from '@/pages/admin/ui/operator-admin-page';
 import { ForgotPasswordPage } from '@/pages/forgot-password/ui/forgot-password-page';
 import { HomePage } from '@/pages/home/ui/home-page';
-import { KnowledgeBasePage } from '@/pages/knowledge-base/ui/knowledge-base-page';
-import { LlmProvidersPage } from '@/pages/llm-providers/ui/llm-providers-page';
 import { SignInPage } from '@/pages/sign-in/ui/sign-in-page';
 import { SignUpPage } from '@/pages/sign-up/ui/sign-up-page';
 import { queryClient } from '@/shared/api/query-client';
@@ -37,9 +36,7 @@ type LangRedirectTarget =
   | '/$lang'
   | '/$lang/sign-up'
   | '/$lang/forgot-password'
-  | '/$lang/knowledge-base'
-  | '/$lang/admin'
-  | '/$lang/admin/llm-providers';
+  | '/$lang/admin';
 
 function createPreferredLangRedirect(to: LangRedirectTarget) {
   return () => {
@@ -110,7 +107,14 @@ const rootForgotPasswordRedirectRoute = createRoute({
 const rootKnowledgeBaseRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/knowledge-base',
-  beforeLoad: createPreferredLangRedirect('/$lang/knowledge-base'),
+  beforeLoad: () => {
+    throw redirect({
+      to: '/$lang/admin',
+      params: { lang: getPreferredLanguage() },
+      search: { section: 'knowledge-base' },
+      replace: true,
+    });
+  },
 });
 
 const rootAdminRedirectRoute = createRoute({
@@ -122,7 +126,14 @@ const rootAdminRedirectRoute = createRoute({
 const rootLlmProvidersRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/llm-providers',
-  beforeLoad: createPreferredLangRedirect('/$lang/admin/llm-providers'),
+  beforeLoad: () => {
+    throw redirect({
+      to: '/$lang/admin',
+      params: { lang: getPreferredLanguage() },
+      search: { section: 'providers' },
+      replace: true,
+    });
+  },
 });
 
 const langRoute = createRoute({
@@ -209,13 +220,22 @@ const langForgotPasswordRoute = createRoute({
 const langKnowledgeBaseRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/knowledge-base',
-  beforeLoad: createAdminBeforeLoad('/knowledge-base'),
-  component: KnowledgeBasePage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/$lang/admin',
+      params: { lang: params.lang },
+      search: { section: 'knowledge-base' },
+      replace: true,
+    });
+  },
 });
 
 const langAdminRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/admin',
+  validateSearch: (search: Record<string, unknown>): { section?: AdminSectionId } => ({
+    section: typeof search.section === 'string' ? parseAdminSection(search.section) : undefined,
+  }),
   beforeLoad: createAdminBeforeLoad('/admin'),
   component: OperatorAdminPage,
 });
@@ -223,8 +243,14 @@ const langAdminRoute = createRoute({
 const langAdminLlmProvidersRoute = createRoute({
   getParentRoute: () => langRoute,
   path: '/admin/llm-providers',
-  beforeLoad: createAdminBeforeLoad('/admin/llm-providers'),
-  component: LlmProvidersPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/$lang/admin',
+      params: { lang: params.lang },
+      search: { section: 'providers' },
+      replace: true,
+    });
+  },
 });
 
 const routeTree = rootRoute.addChildren([

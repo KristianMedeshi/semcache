@@ -11,7 +11,7 @@ export function KnowledgeBasePage() {
       forbiddenDescription={t('knowledgeBase.forbiddenDescription')}
       redirectTo="/knowledge-base"
     >
-      {(user) => <KnowledgeBaseWorkspace user={user} />}
+      {() => <KnowledgeBaseWorkspace />}
     </AdminAccessGuard>
   );
 }

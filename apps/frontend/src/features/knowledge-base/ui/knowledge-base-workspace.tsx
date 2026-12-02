@@ -1,6 +1,6 @@
-import type { KnowledgeDocumentResponseDto, UserResponseDto } from '@semcache/shared-dtos';
+import type { KnowledgeDocumentResponseDto } from '@semcache/shared-dtos';
 import { KnowledgeDocumentStatus, QueryCategory } from '@semcache/shared-types';
-import { BookOpen, FileText, Loader2, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
+import { FileText, Loader2, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -25,13 +25,8 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Input } from '@/shared/ui/input';
-import { OperatorWorkspaceShell } from '@/widgets/operator-workspace-shell/ui/operator-workspace-shell';
 
-export interface KnowledgeBaseWorkspaceProps {
-  user: UserResponseDto;
-}
-
-export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
+export function KnowledgeBaseWorkspace() {
   const { t } = useTranslation();
   const statusLabels = getStatusLabels(t);
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,22 +111,23 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
 
   return (
     <>
-      <OperatorWorkspaceShell
-        currentSection="knowledge-base"
-        title={t('knowledgeBase.pageTitle')}
-        badgeIcon={<BookOpen className="size-3" />}
-        badgeLabel={t('knowledgeBase.ragCorpusBadge')}
-        userEmail={user.email}
-        containerProps={dropZoneProps}
-        containerClassName="relative"
-        overlay={dropOverlay}
-        toolbarRight={
+      {dropOverlay}
+      <div {...dropZoneProps} data-testid="kb-workspace-dropzone" className="relative space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              {t('knowledgeBase.pageTitle')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {t('admin.sections.knowledgeBase.description')}
+            </p>
+          </div>
+
           <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
             <Plus className="size-4" />
             {t('knowledgeBase.uploadDocuments')}
           </Button>
-        }
-      >
+        </div>
         <KnowledgeBaseStats documents={documents} />
 
         <div className="grid gap-6 lg:grid-cols-12">
@@ -230,7 +226,7 @@ export function KnowledgeBaseWorkspace({ user }: KnowledgeBaseWorkspaceProps) {
             <KnowledgeBaseRetrievalTester />
           </aside>
         </div>
-      </OperatorWorkspaceShell>
+      </div>
 
       <KnowledgeBaseUploadDialog
         open={uploadOpen}
