@@ -7,35 +7,12 @@ export const DEFAULT_LOCAL_EMBEDDING_MODEL = DEFAULT_EMBEDDING_MODEL;
 const pipelineCache = new Map<string, Promise<FeatureExtractionPipeline>>();
 
 /**
- * Determines whether the given model identifier refers to a supported local
- * `@huggingface/transformers` embedding model (empty/blank string, the default
- * local model, or a `Xenova/` / `onnx-community/` model).
- */
-export function isLocalTransformersEmbeddingModel(modelId: string): boolean {
-  const trimmed = modelId.trim();
-  return (
-    trimmed.length === 0 ||
-    trimmed === DEFAULT_LOCAL_EMBEDDING_MODEL ||
-    trimmed.startsWith('Xenova/') ||
-    trimmed.startsWith('onnx-community/')
-  );
-}
-
-/**
  * Resolves an optional model identifier by trimming whitespace and falling back
  * to `DEFAULT_LOCAL_EMBEDDING_MODEL` when omitted or blank.
  */
 export function resolveLocalEmbeddingModelId(modelId?: string): string {
   const trimmed = modelId?.trim() ?? '';
   return trimmed.length > 0 ? trimmed : DEFAULT_LOCAL_EMBEDDING_MODEL;
-}
-
-/**
- * Clears the in-memory cache of `FeatureExtractionPipeline` promises so models
- * will be re-initialized on subsequent calls (e.g., in tests).
- */
-export function resetFeatureExtractionPipelineCache(): void {
-  pipelineCache.clear();
 }
 
 /**
