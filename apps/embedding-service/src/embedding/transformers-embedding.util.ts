@@ -1,33 +1,19 @@
 import { type FeatureExtractionPipeline, pipeline } from '@huggingface/transformers';
 import { EMBEDDING_VALIDATION_LIMITS } from '@semcache/shared-dtos';
-import { DEFAULT_EMBEDDING_MODEL } from '../config/embedding.env';
-
-export const DEFAULT_LOCAL_EMBEDDING_MODEL = DEFAULT_EMBEDDING_MODEL;
 
 const pipelineCache = new Map<string, Promise<FeatureExtractionPipeline>>();
 
 /**
- * Resolves an optional model identifier by trimming whitespace and falling back
- * to `DEFAULT_LOCAL_EMBEDDING_MODEL` when omitted or blank.
- */
-export function resolveLocalEmbeddingModelId(modelId?: string): string {
-  const trimmed = modelId?.trim() ?? '';
-  return trimmed.length > 0 ? trimmed : DEFAULT_LOCAL_EMBEDDING_MODEL;
-}
-
-/**
  * Lazily initializes and caches a `fp32` `feature-extraction` pipeline for the
- * resolved local model ID, returning the shared promise for concurrent or
- * repeated requests.
+ * given model ID, returning the shared promise for concurrent or repeated requests.
  */
 async function getFeatureExtractionPipeline(modelId: string): Promise<FeatureExtractionPipeline> {
-  const resolvedModelId = resolveLocalEmbeddingModelId(modelId);
-  let cached = pipelineCache.get(resolvedModelId);
+  let cached = pipelineCache.get(modelId);
   if (!cached) {
-    cached = pipeline('feature-extraction', resolvedModelId, {
+    cached = pipeline('feature-extraction', modelId, {
       dtype: 'fp32',
     });
-    pipelineCache.set(resolvedModelId, cached);
+    pipelineCache.set(modelId, cached);
   }
   return cached;
 }
@@ -70,24 +56,18 @@ export function normalizeEmbeddingVector(
  */
 export async function computeTransformersEmbeddings(
   texts: string[],
+  modelId: string,
   dimensions: number = EMBEDDING_VALIDATION_LIMITS.DIMENSIONS,
-  modelId = DEFAULT_LOCAL_EMBEDDING_MODEL,
 ): Promise<number[][]> {
-  if (texts.length === 0) {
-    return [];
-  }
-
   const extractor = await getFeatureExtractionPipeline(modelId);
   const tensor = await extractor(texts, { pooling: 'mean', normalize: true });
-  const rowSize =
-    tensor.dims && tensor.dims.length >= 2 && tensor.dims[1] ? tensor.dims[1] : dimensions;
+  const rowSize = tensor.dims[1] ?? dimensions;
   const rawData = tensor.data as ArrayLike<number>;
 
   const embeddings: number[][] = [];
   for (let i = 0; i < texts.length; i += 1) {
     const start = i * rowSize;
-    const end = start + rowSize;
-    const slice = Array.prototype.slice.call(rawData, start, end) as number[];
+    const slice = Array.prototype.slice.call(rawData, start, start + rowSize) as number[];
     embeddings.push(normalizeEmbeddingVector(slice, dimensions));
   }
 
@@ -95,27 +75,8 @@ export async function computeTransformersEmbeddings(
 }
 
 /**
- * Generates a single L2-normalized multilingual embedding vector for `text`
- * using `@huggingface/transformers`, falling back to a unit fallback vector
- * if no embedding is produced.
- */
-export async function computeDeterministicEmbedding(
-  text: string,
-  dimensions: number = EMBEDDING_VALIDATION_LIMITS.DIMENSIONS,
-  modelId = DEFAULT_LOCAL_EMBEDDING_MODEL,
-): Promise<number[]> {
-  const [embedding] = await computeTransformersEmbeddings([text], dimensions, modelId);
-  return embedding ?? normalizeEmbeddingVector([], dimensions);
-}
-
-/**
  * Estimates the token count of `text` using a ~4 characters-per-token heuristic.
- * Returns `0` for blank input and at least `1` for any non-empty trimmed string.
  */
 export function estimateTokenCount(text: string): number {
-  const trimmed = text.trim();
-  if (trimmed.length === 0) {
-    return 0;
-  }
-  return Math.max(1, Math.ceil(trimmed.length / 4));
+  return Math.ceil(text.trim().length / 4);
 }

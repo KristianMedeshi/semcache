@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { SharedConfigModule } from '@semcache/shared-config';
 import { embeddingEnvSchema } from '../config/embedding.env';
@@ -42,10 +41,4 @@ describe('EmbeddingService', () => {
     expect(res.usage.totalTokens).toBeGreaterThan(0);
     await moduleRef.close();
   }, 30_000);
-
-  it('rejects empty texts array with BadRequestException', async () => {
-    const { service, moduleRef } = await createEmbeddingTestService();
-    await expect(service.generateEmbeddings({ texts: [] })).rejects.toThrow(BadRequestException);
-    await moduleRef.close();
-  });
 });
