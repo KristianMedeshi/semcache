@@ -60,7 +60,7 @@ export class KnowledgeBaseService {
     private readonly repository: KnowledgeBaseRepository,
     private readonly processor: DocumentProcessorService,
     @Inject(EMBEDDING_SERVICE_CLIENT) private readonly embeddingClient: ClientProxy,
-    @Optional() private readonly config?: ConfigService<KnowledgeBaseEnv, true>,
+    private readonly config: ConfigService<KnowledgeBaseEnv, true>,
     @Optional()
     @Inject(SEMANTIC_CACHE_SERVICE_CLIENT)
     private readonly semanticCacheClient?: ClientProxy,
@@ -203,14 +203,9 @@ export class KnowledgeBaseService {
       throw new BadRequestException('Search query must not be empty');
     }
 
-    const topK =
-      dto.topK ??
-      this.config?.get('KB_DEFAULT_TOP_K') ??
-      KNOWLEDGE_BASE_VALIDATION_LIMITS.DEFAULT_TOP_K;
+    const topK = dto.topK ?? this.config.get('KB_DEFAULT_TOP_K', { infer: true });
     const minSimilarity =
-      dto.minSimilarity ??
-      this.config?.get('KB_MIN_SIMILARITY') ??
-      KNOWLEDGE_BASE_VALIDATION_LIMITS.DEFAULT_MIN_SIMILARITY;
+      dto.minSimilarity ?? this.config.get('KB_MIN_SIMILARITY', { infer: true });
 
     const [queryEmbedding] = await this.generateEmbeddingsInBatches([trimmedQuery]);
     if (!queryEmbedding) {
@@ -237,14 +232,9 @@ export class KnowledgeBaseService {
     requestedChunkSize?: number,
     requestedChunkOverlap?: number,
   ): { chunkSize: number; chunkOverlap: number } {
-    const defaultChunkSize =
-      this.config?.get('KB_CHUNK_SIZE') ?? KNOWLEDGE_BASE_VALIDATION_LIMITS.DEFAULT_CHUNK_SIZE;
-    const defaultChunkOverlap =
-      this.config?.get('KB_CHUNK_OVERLAP') ??
-      KNOWLEDGE_BASE_VALIDATION_LIMITS.DEFAULT_CHUNK_OVERLAP;
-
-    const chunkSize = requestedChunkSize ?? defaultChunkSize;
-    const chunkOverlap = requestedChunkOverlap ?? defaultChunkOverlap;
+    const chunkSize = requestedChunkSize ?? this.config.get('KB_CHUNK_SIZE', { infer: true });
+    const chunkOverlap =
+      requestedChunkOverlap ?? this.config.get('KB_CHUNK_OVERLAP', { infer: true });
     if (chunkOverlap >= chunkSize) {
       throw new BadRequestException('chunkOverlap must be strictly less than chunkSize');
     }
@@ -395,7 +385,7 @@ export class KnowledgeBaseService {
     uploadedBy?: string,
     headers?: Record<string, string>,
   ): Promise<SeedTelecomKnowledgeBaseResponseDto> {
-    const kbPath = resolveTelecomKbPath(this.config?.get('TELECOM_KB_PATH'));
+    const kbPath = resolveTelecomKbPath(this.config.get('TELECOM_KB_PATH'));
     const kbDocs = parseTelecomKbDocuments(kbPath);
     const existingDocs = await this.repository.findAllDocuments();
 

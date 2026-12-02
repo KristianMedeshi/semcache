@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import {
   BENCHMARK_VALIDATION_LIMITS,
@@ -25,7 +25,7 @@ export class BenchmarkService {
     private readonly runner: BenchmarkRunnerService,
     private readonly datasetLoader: DatasetLoaderService,
     private readonly prometheusClient: PrometheusClientService,
-    @Optional() private readonly config?: ConfigService<BenchmarkEnv, true>,
+    private readonly config: ConfigService<BenchmarkEnv, true>,
   ) {}
 
   getDatasetInfo(): BenchmarkDatasetInfoDto {
@@ -47,8 +47,7 @@ export class BenchmarkService {
       dto.fixedThreshold ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
     const clearCacheBeforeEachMode = dto.clearCacheBeforeEachMode ?? true;
     const ensureKbIngested = dto.ensureKbIngested ?? true;
-    const defaultMaxLlmRpm =
-      this.config?.get('BENCHMARK_MAX_LLM_RPM') ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_MAX_LLM_RPM;
+    const defaultMaxLlmRpm = this.config.get('BENCHMARK_MAX_LLM_RPM');
     const maxLlmRpm = Math.max(
       BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
       Math.min(BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM, dto.maxLlmRpm ?? defaultMaxLlmRpm),

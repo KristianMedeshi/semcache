@@ -1,12 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import {
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  type OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type {
   BenchmarkDbStatsSnapshotDto,
@@ -86,7 +80,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
     private readonly datasetLoader: DatasetLoaderService,
     private readonly gatewayClient: BenchmarkGatewayHttpClient,
     private readonly prometheusClient: PrometheusClientService,
-    @Optional() private readonly config?: ConfigService<BenchmarkEnv, true>,
+    private readonly config: ConfigService<BenchmarkEnv, true>,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -150,7 +144,11 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
     const controller = new AbortController();
     this.activeControllers.set(run.id, controller);
 
-    const promise = this.executeRun(run, { cookie: authCookie, origin: requestOrigin }, controller.signal)
+    const promise = this.executeRun(
+      run,
+      { cookie: authCookie, origin: requestOrigin },
+      controller.signal,
+    )
       .catch((error: unknown) => {
         this.logger.error(
           `Unexpected benchmark runner error for ${run.id}: ${
@@ -240,7 +238,12 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
 
       let invalidationResult: BenchmarkInvalidationTestResultDto | null = null;
       if (run.runInvalidationTest && !signal.aborted) {
-        invalidationResult = await this.executeInvalidationVerification(run.id, run.model, auth, signal);
+        invalidationResult = await this.executeInvalidationVerification(
+          run.id,
+          run.model,
+          auth,
+          signal,
+        );
       }
 
       const runFinishedAt = new Date();
@@ -331,7 +334,11 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         await this.gatewayClient.clearCache(auth);
       }
 
-      const accumulator = new BenchmarkModeAccumulator(queryLookup, docIdToSourceId, baselineTokens);
+      const accumulator = new BenchmarkModeAccumulator(
+        queryLookup,
+        docIdToSourceId,
+        baselineTokens,
+      );
       const flushInterval = workload.length <= 20 ? 1 : workload.length <= 200 ? 5 : 20;
       const warmupItems = workload.filter((r) => r.type === 'base');
       const evalItems = workload.filter((r) => r.type !== 'base');
@@ -413,7 +420,11 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       const metrics = accumulator.finalize(durationMs);
 
       const [prometheusMetrics, dbStats] = await Promise.all([
-        this.prometheusClient.collectModeSnapshot(metrics.durationMs / 1000, modeResult.mode, signal),
+        this.prometheusClient.collectModeSnapshot(
+          metrics.durationMs / 1000,
+          modeResult.mode,
+          signal,
+        ),
         this.collectDbStatsSnapshot(auth),
       ]);
 
@@ -658,7 +669,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       if (!detail) {
         return;
       }
-      const configuredDir = this.config?.get('BENCHMARK_RESULTS_DIR')?.trim();
+      const configuredDir = this.config.get('BENCHMARK_RESULTS_DIR')?.trim();
       const workspaceRoot = findWorkspaceRoot(process.cwd());
       const resultsDir =
         configuredDir ||

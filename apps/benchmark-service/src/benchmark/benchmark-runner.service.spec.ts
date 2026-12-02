@@ -1,3 +1,5 @@
+import { createValidatedConfigService } from '@semcache/shared-config';
+import { benchmarkEnvSchema } from '../config/benchmark.env';
 import { Logger } from '@nestjs/common';
 import {
   BenchmarkModeStatus,
@@ -76,8 +78,7 @@ describe('BenchmarkRunnerService', () => {
           createdAt: '',
         },
         cache: {
-          status:
-            dto.cacheMode === CacheMode.DISABLED ? CacheHitStatus.BYPASS : CacheHitStatus.HIT,
+          status: dto.cacheMode === CacheMode.DISABLED ? CacheHitStatus.BYPASS : CacheHitStatus.HIT,
           mode: dto.cacheMode,
           matchedQuery: dataset[0].query,
           cosineSimilarity: 0.96,
@@ -115,6 +116,7 @@ describe('BenchmarkRunnerService', () => {
       datasetLoader as never,
       gatewayClient as never,
       prometheusClient as never,
+      createValidatedConfigService(benchmarkEnvSchema, { loadEnvFiles: false }),
     );
 
     const run = {
@@ -210,7 +212,9 @@ describe('BenchmarkRunnerService', () => {
     await runner.waitForRun('run-1');
 
     expect(logSpy).toHaveBeenCalledTimes(4);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('"event":"benchmark.query.response"'));
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringContaining('"event":"benchmark.query.response"'),
+    );
     logSpy.mockRestore();
 
     expect(gatewayClient.clearCache).toHaveBeenCalledTimes(2);
@@ -275,6 +279,7 @@ describe('BenchmarkRunnerService', () => {
       datasetLoader as never,
       gatewayClient as never,
       prometheusClient as never,
+      createValidatedConfigService(benchmarkEnvSchema, { loadEnvFiles: false }),
     );
 
     const run = {

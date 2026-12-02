@@ -1,10 +1,9 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import { LlmProviderType } from '@semcache/shared-types';
 import type { LlmEnv } from '../config/llm.env';
 
 const WINDOW_MS = 60_000;
-const DEFAULT_MAX_RPM = 900;
 
 /**
  * Rolling 60-second outbound rate limiter for cloud LLM providers (`OPENROUTER`, `GEMINI`).
@@ -13,22 +12,24 @@ const DEFAULT_MAX_RPM = 900;
 @Injectable()
 export class LlmRateLimiterService {
   private readonly logger = new Logger(LlmRateLimiterService.name);
-  private maxRpm: number;
+  private readonly maxRpm: number;
   private bypassInTest: boolean;
   private readonly timestamps: number[] = [];
   private pausedUntil = 0;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(@Optional() config?: ConfigService<LlmEnv, true>) {
-    this.maxRpm = config?.get('LLM_MAX_RPM') ?? DEFAULT_MAX_RPM;
+  constructor(config: ConfigService<LlmEnv, true>) {
+    this.maxRpm = config.get('LLM_MAX_RPM');
     this.bypassInTest = process.env.NODE_ENV === 'test';
   }
 
-  static createForTest(options: { maxRpm?: number; bypassInTest?: boolean }): LlmRateLimiterService {
-    const instance = new LlmRateLimiterService();
-    if (options.maxRpm !== undefined) {
-      instance.maxRpm = options.maxRpm;
-    }
+  static createForTest(options: {
+    maxRpm?: number;
+    bypassInTest?: boolean;
+  }): LlmRateLimiterService {
+    const instance = new LlmRateLimiterService(
+      new ConfigService<LlmEnv, true>({ LLM_MAX_RPM: options.maxRpm ?? 900 }),
+    );
     if (options.bypassInTest !== undefined) {
       instance.bypassInTest = options.bypassInTest;
     }

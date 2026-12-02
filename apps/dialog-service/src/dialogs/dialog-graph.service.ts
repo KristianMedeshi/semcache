@@ -53,10 +53,10 @@ export class DialogGraphService {
   constructor(
     private readonly dialogsRepository: DialogsRepository,
     @Inject(LLM_SERVICE_CLIENT) private readonly llmClient: ClientProxy,
+    private readonly config: ConfigService<DialogEnv, true>,
     @Optional()
     @Inject(KNOWLEDGE_BASE_SERVICE_CLIENT)
     private readonly knowledgeBaseClient?: ClientProxy,
-    @Optional() private readonly config?: ConfigService<DialogEnv, true>,
     @Optional()
     @Inject(SEMANTIC_CACHE_SERVICE_CLIENT)
     private readonly semanticCacheClient?: ClientProxy,

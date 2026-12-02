@@ -1,3 +1,5 @@
+import { createValidatedConfigService } from '@semcache/shared-config';
+import { dialogEnvSchema } from '../src/config/dialog.env';
 import type { ClientProxy } from '@nestjs/microservices';
 import type { DialogMessageResponseDto, DialogResponseDto } from '@semcache/shared-dtos';
 import { ChatMessageRole } from '@semcache/shared-types';
@@ -103,8 +105,8 @@ export function createInMemoryDialogHarness(options?: {
   const graphService = new DialogGraphService(
     mockRepo as DialogsRepository,
     mockLlmClient,
+    createValidatedConfigService(dialogEnvSchema, { loadEnvFiles: false }),
     mockKbClient,
-    undefined,
     mockCacheClient,
     mockEmbeddingClient,
   );

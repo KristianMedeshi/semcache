@@ -1,3 +1,5 @@
+import { createValidatedConfigService } from '@semcache/shared-config';
+import { knowledgeBaseEnvSchema } from '../config/knowledge-base.env';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
@@ -65,7 +67,7 @@ function createKnowledgeBaseHarness(options?: {
     spyRepo as KnowledgeBaseRepository,
     processor,
     embeddingClient,
-    undefined,
+    createValidatedConfigService(knowledgeBaseEnvSchema, { loadEnvFiles: false }),
     semanticCacheClient,
   );
 

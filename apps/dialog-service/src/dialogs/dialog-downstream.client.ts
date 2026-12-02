@@ -234,15 +234,15 @@ export async function retrieveDialogKnowledgeContext(
   state: DialogTurnStateType,
   deps: {
     knowledgeBaseClient?: ClientProxy;
-    config?: ConfigService<DialogEnv, true>;
+    config: ConfigService<DialogEnv, true>;
     logger: Logger;
   },
 ): Promise<Partial<DialogTurnStateType>> {
   let knowledgeContext: RetrieveKnowledgeContextResponseDto | null = null;
 
   if (deps.knowledgeBaseClient) {
-    const topK = deps.config?.get('KB_RAG_TOP_K') ?? 4;
-    const minSimilarity = deps.config?.get('KB_RAG_MIN_SIMILARITY') ?? 0.25;
+    const topK = deps.config.get('KB_RAG_TOP_K');
+    const minSimilarity = deps.config.get('KB_RAG_MIN_SIMILARITY');
 
     try {
       knowledgeContext = await firstValueFrom(

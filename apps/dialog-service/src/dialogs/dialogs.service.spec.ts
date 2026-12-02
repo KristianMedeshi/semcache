@@ -1,3 +1,5 @@
+import { createValidatedConfigService } from '@semcache/shared-config';
+import { dialogEnvSchema } from '../config/dialog.env';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import type {
@@ -57,7 +59,11 @@ describe('DialogsService', () => {
       findDialogByIdForUser: jest.fn(async () => null),
     };
     const mockLlmClient = { send: jest.fn() } as unknown as ClientProxy;
-    const graphService = new DialogGraphService(mockRepo as DialogsRepository, mockLlmClient);
+    const graphService = new DialogGraphService(
+      mockRepo as DialogsRepository,
+      mockLlmClient,
+      createValidatedConfigService(dialogEnvSchema, { loadEnvFiles: false }),
+    );
     const service = new DialogsService(mockRepo as DialogsRepository, graphService);
 
     await expect(
@@ -197,6 +203,7 @@ describe('DialogsService', () => {
     const graphService = new DialogGraphService(
       mockRepo as DialogsRepository,
       { send: jest.fn() } as unknown as ClientProxy,
+      createValidatedConfigService(dialogEnvSchema, { loadEnvFiles: false }),
     );
     const service = new DialogsService(mockRepo as DialogsRepository, graphService);
 
