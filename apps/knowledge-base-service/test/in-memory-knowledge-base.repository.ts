@@ -160,6 +160,13 @@ export class InMemoryKnowledgeBaseRepository {
     return { deleted, deletedChunksCount };
   }
 
+  async deleteAllDocuments(): Promise<{ deletedIds: string[] }> {
+    const deletedIds = [...this.docs.keys()];
+    this.docs.clear();
+    this.chunksByDoc.clear();
+    return { deletedIds };
+  }
+
   async searchSimilarChunks(params: {
     queryEmbedding: number[];
     topK: number;

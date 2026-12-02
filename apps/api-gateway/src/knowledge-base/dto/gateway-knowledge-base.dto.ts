@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  type DeleteAllKnowledgeDocumentsResponseDto,
   type DeleteKnowledgeDocumentResponseDto,
   KNOWLEDGE_BASE_VALIDATION_LIMITS,
   type KnowledgeChunkResponseDto,
@@ -229,6 +230,16 @@ export class DeleteKnowledgeDocumentResponseSwaggerDto implements DeleteKnowledg
 
   @ApiProperty({ example: 4 })
   deletedChunksCount!: number;
+}
+
+export class DeleteAllKnowledgeDocumentsResponseSwaggerDto
+  implements DeleteAllKnowledgeDocumentsResponseDto
+{
+  @ApiProperty({ example: 21 })
+  deletedCount!: number;
+
+  @ApiProperty({ example: true })
+  deleted!: true;
 }
 
 export class KnowledgeContextSourceReferenceSwaggerDto implements KnowledgeContextSourceReferenceDto {

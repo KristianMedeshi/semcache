@@ -11,6 +11,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { ConfigService } from '@semcache/shared-config';
 import {
   type CacheInvalidationResponseDto,
+  type DeleteAllKnowledgeDocumentsResponseDto,
   type DeleteKnowledgeDocumentResponseDto,
   type GenerateEmbeddingsRequestDto,
   type GenerateEmbeddingsResponseDto,
@@ -169,6 +170,28 @@ export class KnowledgeBaseService {
       id: documentId,
       deleted: true,
       deletedChunksCount: result.deletedChunksCount,
+    };
+  }
+
+  async deleteAllDocuments(
+    headers?: Record<string, string>,
+  ): Promise<DeleteAllKnowledgeDocumentsResponseDto> {
+    const { deletedIds } = await this.repository.deleteAllDocuments();
+    if (deletedIds.length > 0) {
+      await this.sendCacheInvalidation<InvalidateCacheBySourcesRequestDto>(
+        SERVICE_TCP_PATTERNS.CACHE_INVALIDATE_BY_SOURCES,
+        {
+          ...(headers ? { headers } : {}),
+          body: { documentIds: deletedIds },
+        },
+        { scope: 'sources', count: deletedIds.length },
+      );
+      await this.invalidateUnlinkedCacheEntries(headers);
+    }
+
+    return {
+      deletedCount: deletedIds.length,
+      deleted: true,
     };
   }
 

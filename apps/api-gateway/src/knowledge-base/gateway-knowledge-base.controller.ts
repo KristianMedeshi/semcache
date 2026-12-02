@@ -20,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type {
+  DeleteAllKnowledgeDocumentsResponseDto,
   DeleteKnowledgeDocumentResponseDto,
   KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
@@ -31,6 +32,7 @@ import { GatewayAccessPolicy } from '../auth/policies/gateway-access.policy';
 import { ApiStandardErrors, ApiUuidParam } from '../common/swagger/api-responses.decorator';
 import { SWAGGER_COOKIE_AUTH_NAME } from '../swagger';
 import {
+  DeleteAllKnowledgeDocumentsResponseSwaggerDto,
   DeleteKnowledgeDocumentResponseSwaggerDto,
   GatewayListKnowledgeDocumentsQueryDto,
   GatewayReprocessKnowledgeDocumentDto,
@@ -147,6 +149,25 @@ export class GatewayKnowledgeBaseController {
       KnowledgeDocumentDetailResponseDto,
       GatewayReprocessKnowledgeDocumentDto
     >(cookie, SERVICE_TCP_PATTERNS.KB_DOCUMENTS_REPROCESS, { documentId: id, body });
+  }
+
+  @Can(GatewayAccessPolicy, 'manageKnowledgeBase')
+  @Delete('documents')
+  @ApiOperation({
+    summary: 'Delete all knowledge base documents, chunks, and linked cache entries (admin only)',
+  })
+  @ApiOkResponse({
+    description: 'Knowledge base reset summary',
+    type: DeleteAllKnowledgeDocumentsResponseSwaggerDto,
+  })
+  @ApiStandardErrors({ auth: true, forbidden: true })
+  async deleteAllDocuments(
+    @Headers('cookie') cookie?: string,
+  ): Promise<DeleteAllKnowledgeDocumentsResponseDto> {
+    return this.kbProxyService.forwardKnowledgeBaseRequest<DeleteAllKnowledgeDocumentsResponseDto>(
+      cookie,
+      SERVICE_TCP_PATTERNS.KB_DOCUMENTS_DELETE_ALL,
+    );
   }
 
   @Can(GatewayAccessPolicy, 'manageKnowledgeBase')

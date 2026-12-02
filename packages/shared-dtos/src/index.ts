@@ -739,6 +739,14 @@ export interface DeleteKnowledgeDocumentResponseDto {
 }
 
 /**
+ * DTO returned after deleting all knowledge base documents and their chunks.
+ */
+export interface DeleteAllKnowledgeDocumentsResponseDto {
+  deletedCount: number;
+  deleted: true;
+}
+
+/**
  * DTO returned after seeding the built-in telecom Knowledge Base corpus.
  */
 export interface SeedTelecomKnowledgeBaseResponseDto {

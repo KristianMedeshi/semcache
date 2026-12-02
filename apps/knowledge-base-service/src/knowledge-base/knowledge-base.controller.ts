@@ -3,6 +3,7 @@ import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type {
+  DeleteAllKnowledgeDocumentsResponseDto,
   DeleteKnowledgeDocumentResponseDto,
   KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
@@ -56,6 +57,14 @@ export class KnowledgeBaseController {
     @Payload('headers') headers?: Record<string, string>,
   ): Promise<DeleteKnowledgeDocumentResponseDto> {
     return this.knowledgeBaseService.deleteDocument(documentId, headers);
+  }
+
+  @Can(KnowledgeBasePolicy, 'manageDocuments')
+  @MessagePattern(SERVICE_TCP_PATTERNS.KB_DOCUMENTS_DELETE_ALL)
+  async deleteAllDocuments(
+    @Payload('headers') headers?: Record<string, string>,
+  ): Promise<DeleteAllKnowledgeDocumentsResponseDto> {
+    return this.knowledgeBaseService.deleteAllDocuments(headers);
   }
 
   @Can(KnowledgeBasePolicy, 'manageDocuments')

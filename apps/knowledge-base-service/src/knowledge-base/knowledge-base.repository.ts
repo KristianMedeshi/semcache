@@ -213,6 +213,18 @@ export class KnowledgeBaseRepository {
     });
   }
 
+  async deleteAllDocuments(): Promise<{ deletedIds: string[] }> {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(knowledgeChunks);
+      const deletedDocs = await tx
+        .delete(knowledgeDocuments)
+        .returning({ id: knowledgeDocuments.id });
+      return {
+        deletedIds: deletedDocs.map((d) => d.id),
+      };
+    });
+  }
+
   async searchSimilarChunks(params: {
     queryEmbedding: number[];
     topK: number;
