@@ -1,10 +1,14 @@
 import type {
+  BenchmarkDatasetInfoDto,
+  BenchmarkRunDetailDto,
   DialogStatsResponseDto,
   KnowledgeDocumentResponseDto,
   SemanticCacheSettingsResponseDto,
   SemanticCacheStatsResponseDto,
 } from '@semcache/shared-dtos';
 import {
+  BenchmarkModeStatus,
+  BenchmarkRunStatus,
   CacheMode,
   KnowledgeDocumentFormat,
   KnowledgeDocumentStatus,
@@ -47,6 +51,12 @@ vi.mock('@/features/admin/api/admin.client', () => ({
   invalidateSemanticCacheByCategory: vi.fn(),
   clearAllSemanticCache: vi.fn(),
   getAdminDialogStats: vi.fn(),
+  getBenchmarkDatasetInfo: vi.fn(),
+  startBenchmarkRun: vi.fn(),
+  listBenchmarkRuns: vi.fn(),
+  getBenchmarkRun: vi.fn(),
+  cancelBenchmarkRun: vi.fn(),
+  deleteBenchmarkRun: vi.fn(),
 }));
 
 vi.mock('@/features/knowledge-base/api/knowledge-base.client', () => ({
@@ -152,6 +162,15 @@ function setupAdminTest() {
   vi.mocked(adminClient.getSemanticCacheSettings).mockResolvedValue(sampleSettings);
   vi.mocked(adminClient.getSemanticCacheStats).mockResolvedValue(sampleCacheStats);
   vi.mocked(adminClient.getAdminDialogStats).mockResolvedValue(sampleDialogStats);
+  vi.mocked(adminClient.getBenchmarkDatasetInfo).mockResolvedValue({
+    datasetName: 'dataset_2000.jsonl',
+    totalQueries: 2000,
+    countsByType: { base: 1000, paraphrase: 800, hard_negative: 200 },
+    kbAvailable: true,
+    kbDocumentCount: 21,
+    grafanaBaseUrl: 'http://localhost:3100',
+  } satisfies BenchmarkDatasetInfoDto);
+  vi.mocked(adminClient.listBenchmarkRuns).mockResolvedValue([]);
   vi.mocked(kbClient.listKnowledgeDocuments).mockResolvedValue(sampleDocs);
 }
 
@@ -312,6 +331,148 @@ describe('OperatorAdminPage', () => {
     expect(await screen.findByText(uk.admin.cacheStats.title)).toBeVisible();
     expect(
       await screen.findByRole('button', { name: uk.admin.cacheSettings.saveParameters }),
+    ).toBeVisible();
+  });
+
+  it('supports starting a background benchmark run and displaying completed results', async () => {
+    const user = userEvent.setup();
+    setupAdminTest();
+
+    const completedRun: BenchmarkRunDetailDto = {
+      id: 'bench-run-1',
+      status: BenchmarkRunStatus.COMPLETED,
+      totalRequestsPerMode: 100,
+      concurrency: 4,
+      fixedThreshold: 0.9,
+      model: null,
+      modes: [CacheMode.DISABLED, CacheMode.ADAPTIVE],
+      currentMode: null,
+      completedRequests: 200,
+      totalPlannedRequests: 200,
+      progressPercent: 100,
+      clearCacheBeforeEachMode: true,
+      ensureKbIngested: true,
+      triggeredBy: adminUser.id,
+      grafanaUrl: 'http://localhost:3100/d/semcache-overview?from=1&to=2',
+      errorMessage: null,
+      startedAt: '2026-01-02T10:00:00.000Z',
+      finishedAt: '2026-01-02T10:00:10.000Z',
+      createdAt: '2026-01-02T10:00:00.000Z',
+      updatedAt: '2026-01-02T10:00:10.000Z',
+      modeResults: [
+        {
+          id: 'm-1',
+          runId: 'bench-run-1',
+          mode: CacheMode.DISABLED,
+          status: BenchmarkModeStatus.COMPLETED,
+          totalRequests: 100,
+          completedRequests: 100,
+          failedRequests: 0,
+          durationMs: 5000,
+          rps: 20,
+          errorRate: 0,
+          latencyMs: { min: 10, avg: 50, p50: 45, p95: 90, p99: 110, max: 120 },
+          cacheHitRate: 0,
+          cacheFalseHitRate: 0,
+          hardNegativeFalseHitRate: 0,
+          paraphraseHitRate: 0,
+          cacheSourceLinkageRate: 0,
+          responseAccuracy: 1,
+          tokensConsumed: 48000,
+          tokensSaved: 0,
+          estimatedCostUsd: 0.01,
+          estimatedCostSavedUsd: 0,
+          prometheusMetrics: {
+            httpRequestsTotal: 100,
+            cacheHitsTotal: 0,
+            cacheMissesTotal: 0,
+            cacheBypassesTotal: 100,
+            llmTokensTotal: 48000,
+            gatewayP95LatencyMs: 92,
+            collectedAt: '2026-01-02T10:00:05.000Z',
+          },
+          dbStats: { cacheEntries: 0, cacheTotalHits: 0, totalDialogs: 4, totalMessages: 200 },
+          grafanaUrl: 'http://localhost:3100/d/semcache-overview?from=1&to=2',
+          errorMessage: null,
+          startedAt: '2026-01-02T10:00:00.000Z',
+          finishedAt: '2026-01-02T10:00:05.000Z',
+        },
+        {
+          id: 'm-2',
+          runId: 'bench-run-1',
+          mode: CacheMode.ADAPTIVE,
+          status: BenchmarkModeStatus.COMPLETED,
+          totalRequests: 100,
+          completedRequests: 100,
+          failedRequests: 0,
+          durationMs: 2000,
+          rps: 50,
+          errorRate: 0,
+          latencyMs: { min: 4, avg: 18, p50: 14, p95: 40, p99: 55, max: 70 },
+          cacheHitRate: 0.65,
+          cacheFalseHitRate: 0.02,
+          hardNegativeFalseHitRate: 0,
+          paraphraseHitRate: 0.85,
+          cacheSourceLinkageRate: 0.9,
+          responseAccuracy: 0.98,
+          tokensConsumed: 16800,
+          tokensSaved: 31200,
+          estimatedCostUsd: 0.004,
+          estimatedCostSavedUsd: 0.008,
+          prometheusMetrics: {
+            httpRequestsTotal: 100,
+            cacheHitsTotal: 65,
+            cacheMissesTotal: 35,
+            cacheBypassesTotal: 0,
+            llmTokensTotal: 16800,
+            gatewayP95LatencyMs: 42,
+            collectedAt: '2026-01-02T10:00:10.000Z',
+          },
+          dbStats: { cacheEntries: 35, cacheTotalHits: 65, totalDialogs: 8, totalMessages: 400 },
+          grafanaUrl: 'http://localhost:3100/d/semcache-overview?from=1&to=2',
+          errorMessage: null,
+          startedAt: '2026-01-02T10:00:05.000Z',
+          finishedAt: '2026-01-02T10:00:10.000Z',
+        },
+      ],
+    };
+
+    vi.mocked(adminClient.startBenchmarkRun).mockResolvedValueOnce({
+      ...completedRun,
+      status: BenchmarkRunStatus.QUEUED,
+      completedRequests: 0,
+      progressPercent: 0,
+    });
+    vi.mocked(adminClient.getBenchmarkRun).mockResolvedValue(completedRun);
+
+    renderOperatorAdminPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Load Benchmarks' }));
+    expect(await screen.findByText(/dataset_2000\.jsonl/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Start Load Test' }));
+
+    await waitFor(() => {
+      expect(adminClient.startBenchmarkRun).toHaveBeenCalledWith({
+        totalRequests: 100,
+        modes: [CacheMode.DISABLED, CacheMode.FIXED, CacheMode.ADAPTIVE],
+        concurrency: 4,
+        fixedThreshold: 0.9,
+        clearCacheBeforeEachMode: true,
+        ensureKbIngested: true,
+      });
+    });
+
+    expect(await screen.findByText('Mode-by-Mode Metrics Comparison')).toBeVisible();
+    const hitRateEls = await screen.findAllByText('65.0%', {}, { timeout: 3500 });
+    expect(hitRateEls[0]).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Open in Grafana' })).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Load test completed! Review collected metrics below.',
+        {},
+        { timeout: 3500 },
+      ),
     ).toBeVisible();
   });
 });

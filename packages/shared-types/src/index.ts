@@ -9,6 +9,7 @@ export enum ServiceName {
   LLM_SERVICE = 'llm-service',
   KNOWLEDGE_BASE_SERVICE = 'knowledge-base-service',
   EMBEDDING_SERVICE = 'embedding-service',
+  BENCHMARK_SERVICE = 'benchmark-service',
 }
 
 /**
@@ -124,6 +125,28 @@ export enum KnowledgeDocumentFormat {
 }
 
 /**
+ * Lifecycle status of an asynchronous benchmark run.
+ */
+export enum BenchmarkRunStatus {
+  QUEUED = 'queued',
+  RUNNING = 'running',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  CANCELLED = 'cancelled',
+}
+
+/**
+ * Lifecycle status of a single cache mode execution inside a benchmark run.
+ */
+export enum BenchmarkModeStatus {
+  PENDING = 'pending',
+  RUNNING = 'running',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  CANCELLED = 'cancelled',
+}
+
+/**
  * Curated list of zero-cost OpenRouter models permitted in SemCache.
  */
 export const FREE_OPENROUTER_MODELS = [
@@ -203,6 +226,12 @@ export const SERVICE_TCP_PATTERNS = {
   CACHE_SETTINGS_GET: 'cache.settings.get',
   CACHE_SETTINGS_UPDATE: 'cache.settings.update',
   CACHE_STATS_GET: 'cache.stats.get',
+  BENCHMARKS_DATASET_INFO: 'benchmarks.dataset.info',
+  BENCHMARKS_START: 'benchmarks.start',
+  BENCHMARKS_LIST: 'benchmarks.list',
+  BENCHMARKS_GET: 'benchmarks.get',
+  BENCHMARKS_CANCEL: 'benchmarks.cancel',
+  BENCHMARKS_DELETE: 'benchmarks.delete',
 } as const;
 
 export type ServiceTcpPattern = (typeof SERVICE_TCP_PATTERNS)[keyof typeof SERVICE_TCP_PATTERNS];

@@ -49,6 +49,7 @@ export function setupSwagger(app: INestApplication): void {
     .addTag('Knowledge Base', 'Knowledge base document ingestion and vector search')
     .addTag('Admin Semantic Cache', 'Adaptive/fixed cache settings, stats, and invalidation')
     .addTag('Admin LLM Providers', 'Dynamic LLM provider, model, and routing management')
+    .addTag('Admin Benchmarks', 'Background load testing and comparative semantic cache benchmarking')
     .addTag('Documentation', 'OpenAPI specification')
     .build();
 

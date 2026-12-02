@@ -21,6 +21,7 @@ import {
   MobileAdminDrawer,
 } from '@/features/admin/ui/admin-sidebar';
 import { AdminUsersPanel } from '@/features/admin/ui/admin-users-panel';
+import { AdminBenchmarksPanel } from '@/features/admin/ui/admin-benchmarks-panel';
 import { DialogStatsPanel } from '@/features/admin/ui/dialog-stats-panel';
 import { SemanticCacheSettingsPanel } from '@/features/admin/ui/semantic-cache-settings-panel';
 import { SemanticCacheStatsPanel } from '@/features/admin/ui/semantic-cache-stats-panel';
@@ -285,6 +286,7 @@ export function OperatorAdminWorkspace({
           <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
             <div className="mx-auto flex w-full max-w-5xl flex-col space-y-6">
               {activeSection === 'overview' ? <AdminOverviewSection /> : null}
+              {activeSection === 'benchmarks' ? <AdminBenchmarksPanel /> : null}
               {activeSection === 'providers' ? <LlmProvidersWorkspace /> : null}
               {activeSection === 'cache' ? <AdminCacheSection /> : null}
               {activeSection === 'knowledge-base' ? <KnowledgeBaseWorkspace /> : null}

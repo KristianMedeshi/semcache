@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import './auth/gateway-auth-types';
 import { GatewayAuthModule } from './auth/gateway-auth.module';
+import { GatewayBenchmarksModule } from './benchmarks/gateway-benchmarks.module';
 import { StripInternalHeadersMiddleware } from './auth/strip-internal-headers.middleware';
 import { RequestIdMiddleware } from './common/request-id.middleware';
 import { gatewayEnvSchema } from './config/gateway.env';
@@ -27,6 +28,7 @@ import { GatewaySemanticCacheModule } from './semantic-cache/gateway-semantic-ca
     GatewayKnowledgeBaseModule,
     GatewayLlmModule,
     GatewaySemanticCacheModule,
+    GatewayBenchmarksModule,
   ],
   controllers: [AppController],
   providers: [

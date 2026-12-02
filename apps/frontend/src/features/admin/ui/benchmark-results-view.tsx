@@ -1,0 +1,328 @@
+import type { BenchmarkModeResultDto, BenchmarkRunDetailDto } from '@semcache/shared-dtos';
+import { BenchmarkModeStatus } from '@semcache/shared-types';
+import { ExternalLink, Gauge, Sparkles, Timer, Zap } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import {
+  formatLatencyMs,
+  formatPercent,
+  getCacheModeShortLabels,
+} from '@/features/admin/model/admin-helpers';
+import { getBcp47Locale } from '@/i18n';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+
+export interface BenchmarkResultsViewProps {
+  run: BenchmarkRunDetailDto;
+}
+
+function getStatusBadgeVariant(
+  status: string,
+): 'default' | 'secondary' | 'teal' | 'outline' | 'success' {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'running':
+      return 'teal';
+    case 'queued':
+    case 'pending':
+      return 'secondary';
+    default:
+      return 'outline';
+  }
+}
+
+export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
+  const { t, i18n } = useTranslation();
+  const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
+  const modeLabels = getCacheModeShortLabels(t);
+  const completedModes = run.modeResults.filter(
+    (mode) => mode.status === BenchmarkModeStatus.COMPLETED,
+  );
+
+  const bestHitMode = completedModes.reduce<BenchmarkModeResultDto | null>(
+    (best, current) => (!best || current.cacheHitRate > best.cacheHitRate ? current : best),
+    null,
+  );
+  const fastestP95Mode = completedModes.reduce<BenchmarkModeResultDto | null>(
+    (best, current) =>
+      !best || current.latencyMs.p95 < best.latencyMs.p95 ? current : best,
+    null,
+  );
+  const totalTokensSaved = completedModes.reduce((acc, m) => acc + m.tokensSaved, 0);
+  const totalCostSaved = completedModes.reduce((acc, m) => acc + m.estimatedCostSavedUsd, 0);
+  const maxLatencyScale = Math.max(
+    1,
+    ...run.modeResults.map((m) => Math.max(m.latencyMs.p50, m.latencyMs.p95)),
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={getStatusBadgeVariant(run.status)}>
+            {t(`admin.benchmarks.statuses.${run.status}`)}
+          </Badge>
+          <span className="text-xs text-muted-foreground">
+            {new Date(run.createdAt).toLocaleString(locale)}
+          </span>
+        </div>
+
+        {run.grafanaUrl ? (
+          <Button asChild variant="outline" size="sm">
+            <a href={run.grafanaUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-4" />
+              <span>{t('admin.benchmarks.openGrafana')}</span>
+            </a>
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('admin.benchmarks.kpi.totalCompleted')}
+            </p>
+            <Gauge className="size-4 text-primary" />
+          </div>
+          <p className="mt-1 text-2xl font-bold">
+            {run.completedRequests.toLocaleString(locale)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            / {run.totalPlannedRequests.toLocaleString(locale)} ({run.progressPercent}%)
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('admin.benchmarks.kpi.bestHitRate')}
+            </p>
+            <Sparkles className="size-4 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            {bestHitMode ? formatPercent(bestHitMode.cacheHitRate) : '—'}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {bestHitMode ? modeLabels[bestHitMode.mode] : '—'}
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('admin.benchmarks.kpi.fastestP95')}
+            </p>
+            <Timer className="size-4 text-primary" />
+          </div>
+          <p className="mt-1 text-2xl font-bold">
+            {fastestP95Mode
+              ? formatLatencyMs(fastestP95Mode.latencyMs.p95, t('admin.msUnit'), locale)
+              : '—'}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {fastestP95Mode ? modeLabels[fastestP95Mode.mode] : '—'}
+          </p>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('admin.benchmarks.kpi.tokensSaved')}
+            </p>
+            <Zap className="size-4 text-amber-500" />
+          </div>
+          <p className="mt-1 text-2xl font-bold">{totalTokensSaved.toLocaleString(locale)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('admin.benchmarks.kpi.costSaved', { amount: totalCostSaved.toFixed(4) })}
+          </p>
+        </Card>
+      </div>
+
+      {completedModes.length > 0 ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                {t('admin.benchmarks.charts.latencyTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {run.modeResults.map((mode) => {
+                const p50Width = Math.round((mode.latencyMs.p50 / maxLatencyScale) * 100);
+                const p95Width = Math.round((mode.latencyMs.p95 / maxLatencyScale) * 100);
+                return (
+                  <div key={mode.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium">{modeLabels[mode.mode]}</span>
+                      <span className="text-muted-foreground">
+                        {t('admin.benchmarks.charts.p50Label')}:{' '}
+                        {formatLatencyMs(mode.latencyMs.p50, t('admin.msUnit'), locale)} •{' '}
+                        {t('admin.benchmarks.charts.p95Label')}:{' '}
+                        {formatLatencyMs(mode.latencyMs.p95, t('admin.msUnit'), locale)}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${Math.max(2, p50Width)}%` }}
+                        />
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-amber-500/80 transition-all"
+                          style={{ width: `${Math.max(2, p95Width)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">
+                {t('admin.benchmarks.charts.qualityTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {run.modeResults.map((mode) => (
+                <div key={mode.id} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{modeLabels[mode.mode]}</span>
+                    <span className="text-muted-foreground">
+                      {t('admin.benchmarks.charts.hitRateLabel')}:{' '}
+                      {formatPercent(mode.cacheHitRate)} •{' '}
+                      {t('admin.benchmarks.charts.accuracyLabel')}:{' '}
+                      {formatPercent(mode.responseAccuracy)} •{' '}
+                      {t('admin.benchmarks.charts.falseHitLabel')}:{' '}
+                      {formatPercent(mode.cacheFalseHitRate)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-emerald-500"
+                        style={{ width: `${Math.round(mode.cacheHitRate * 100)}%` }}
+                      />
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.round(mode.responseAccuracy * 100)}%` }}
+                      />
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-destructive"
+                        style={{ width: `${Math.round(mode.cacheFalseHitRate * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">{t('admin.benchmarks.table.title')}</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.mode')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.status')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.requests')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.durationRps')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.latency')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.hitRate')}</th>
+                <th className="py-2 pr-3 font-medium">
+                  {t('admin.benchmarks.table.paraphraseHit')}
+                </th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.falseHit')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.accuracy')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.tokens')}</th>
+                <th className="py-2 pr-3 font-medium">{t('admin.benchmarks.table.dbSnapshot')}</th>
+                <th className="py-2 pr-3 font-medium">
+                  {t('admin.benchmarks.table.promSnapshot')}
+                </th>
+                <th className="py-2 font-medium">{t('admin.benchmarks.table.grafana')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {run.modeResults.map((mode) => (
+                <tr key={mode.id} className="align-middle">
+                  <td className="py-2.5 pr-3 font-semibold">{modeLabels[mode.mode]}</td>
+                  <td className="py-2.5 pr-3">
+                    <Badge variant={getStatusBadgeVariant(mode.status)}>
+                      {t(`admin.benchmarks.statuses.${mode.status}`)}
+                    </Badge>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {mode.completedRequests}/{mode.totalRequests} ({formatPercent(mode.errorRate)})
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {(mode.durationMs / 1000).toFixed(1)}s • {mode.rps.toFixed(2)} rps
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {mode.latencyMs.p50.toFixed(0)} / {mode.latencyMs.p95.toFixed(0)} /{' '}
+                    {mode.latencyMs.p99.toFixed(0)} {t('admin.msUnit')}
+                  </td>
+                  <td className="py-2.5 pr-3 font-medium text-emerald-600 dark:text-emerald-400">
+                    {formatPercent(mode.cacheHitRate)}
+                  </td>
+                  <td className="py-2.5 pr-3">{formatPercent(mode.paraphraseHitRate)}</td>
+                  <td className="py-2.5 pr-3">
+                    {formatPercent(mode.cacheFalseHitRate)} /{' '}
+                    {formatPercent(mode.hardNegativeFalseHitRate)}
+                  </td>
+                  <td className="py-2.5 pr-3">{formatPercent(mode.responseAccuracy)}</td>
+                  <td className="py-2.5 pr-3">
+                    {mode.tokensConsumed.toLocaleString(locale)} /{' '}
+                    {mode.tokensSaved.toLocaleString(locale)}
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {mode.dbStats
+                      ? `${mode.dbStats.cacheEntries} / ${mode.dbStats.cacheTotalHits}`
+                      : '—'}
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {mode.prometheusMetrics
+                      ? `${mode.prometheusMetrics.httpRequestsTotal ?? '—'} / ${
+                          mode.prometheusMetrics.gatewayP95LatencyMs !== null
+                            ? `${mode.prometheusMetrics.gatewayP95LatencyMs} ${t('admin.msUnit')}`
+                            : '—'
+                        }`
+                      : '—'}
+                  </td>
+                  <td className="py-2.5">
+                    {mode.grafanaUrl ? (
+                      <a
+                        href={mode.grafanaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        <ExternalLink className="size-3.5" />
+                      </a>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

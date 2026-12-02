@@ -163,12 +163,36 @@ services:
       EMBEDDING_SERVICE_PORT: 3006
       KNOWLEDGE_BASE_SERVICE_HOST: knowledge-base-service
       KNOWLEDGE_BASE_SERVICE_PORT: 3005
+      BENCHMARK_SERVICE_HOST: benchmark-service
+      BENCHMARK_SERVICE_PORT: 3007
       SEMANTIC_CACHE_SERVICE_HOST: semantic-cache-service
       SEMANTIC_CACHE_SERVICE_PORT: 3003
       DIALOG_SERVICE_HOST: 0.0.0.0
       DIALOG_SERVICE_PORT: 3002
       METRICS_HOST: 0.0.0.0
       METRICS_PORT: 9102
+
+  benchmark-service:
+    <<: *backend-common
+    build:
+      context: ../..
+      dockerfile: apps/benchmark-service/Dockerfile
+    container_name: semcache-benchmark-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${APP_NODE_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-semcache_user}:${POSTGRES_PASSWORD:-change_me_in_local_env}@postgres:5432/${POSTGRES_DB:-semcache}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
+      BENCHMARK_SERVICE_HOST: 0.0.0.0
+      BENCHMARK_SERVICE_PORT: 3007
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9107
+      API_GATEWAY_URL: http://api-gateway:3000
+      BENCHMARK_REQUEST_ORIGIN: http://localhost:${FRONTEND_PORT:-8080}
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_URL: http://localhost:${GRAFANA_PORT:-3100}
 
   api-gateway:
     <<: *backend-common
@@ -186,6 +210,8 @@ services:
       llm-service:
         condition: service_started
       semantic-cache-service:
+        condition: service_started
+      benchmark-service:
         condition: service_started
     ports:
       - '${API_GATEWAY_PORT:-3000}:3000'
@@ -206,6 +232,8 @@ services:
       LLM_SERVICE_PORT: 3004
       KNOWLEDGE_BASE_SERVICE_HOST: knowledge-base-service
       KNOWLEDGE_BASE_SERVICE_PORT: 3005
+      BENCHMARK_SERVICE_HOST: benchmark-service
+      BENCHMARK_SERVICE_PORT: 3007
 
   frontend:
     <<: *backend-common

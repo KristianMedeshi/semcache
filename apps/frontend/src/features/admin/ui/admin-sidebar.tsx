@@ -5,6 +5,7 @@ import {
   BookOpen,
   Cpu,
   Database,
+  Gauge,
   type LucideIcon,
   Users,
 } from 'lucide-react';
@@ -16,10 +17,17 @@ import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogDescription, DialogTitle, SheetContent } from '@/shared/ui/dialog';
 
-export type AdminSectionId = 'overview' | 'providers' | 'cache' | 'knowledge-base' | 'users';
+export type AdminSectionId =
+  | 'overview'
+  | 'benchmarks'
+  | 'providers'
+  | 'cache'
+  | 'knowledge-base'
+  | 'users';
 
 export const ADMIN_SECTION_IDS: readonly AdminSectionId[] = [
   'overview',
+  'benchmarks',
   'providers',
   'cache',
   'knowledge-base',
@@ -52,6 +60,7 @@ function getAdminNavGroups(t: TFunction): readonly AdminNavGroup[] {
       label: t('admin.sidebar.groups.monitoring'),
       items: [
         { id: 'overview', label: t('admin.sections.overview.navLabel'), icon: BarChart3 },
+        { id: 'benchmarks', label: t('admin.sections.benchmarks.navLabel'), icon: Gauge },
       ],
     },
     {

@@ -50,6 +50,7 @@ export const DEFAULT_SERVICE_PORTS: Record<ServiceName, number> = {
   [ServiceName.LLM_SERVICE]: 3004,
   [ServiceName.KNOWLEDGE_BASE_SERVICE]: 3005,
   [ServiceName.EMBEDDING_SERVICE]: 3006,
+  [ServiceName.BENCHMARK_SERVICE]: 3007,
 };
 
 /**
@@ -62,6 +63,7 @@ export const DEFAULT_METRICS_PORTS: Record<Exclude<ServiceName, ServiceName.API_
   [ServiceName.LLM_SERVICE]: 9104,
   [ServiceName.KNOWLEDGE_BASE_SERVICE]: 9105,
   [ServiceName.EMBEDDING_SERVICE]: 9106,
+  [ServiceName.BENCHMARK_SERVICE]: 9107,
 };
 
 export interface ExtractedRpcErrorPayload {

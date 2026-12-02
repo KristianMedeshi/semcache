@@ -4,6 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { startMockTcpMicroservice } from '@semcache/shared-config/testing';
 import type {
   AuthTcpRequestDto,
+  BenchmarkTcpRequestDto,
   DialogMessageStreamEventDto,
   DialogTcpRequestDto,
   KnowledgeBaseTcpRequestDto,
@@ -39,6 +40,10 @@ const capturedCacheRequests: Array<{
 const capturedLlmRequests: Array<{
   pattern: string;
   payload: LlmAdminTcpRequestDto<unknown>;
+}> = [];
+const capturedBenchmarkRequests: Array<{
+  pattern: string;
+  payload: BenchmarkTcpRequestDto<unknown>;
 }> = [];
 
 @Controller()
@@ -403,6 +408,86 @@ class MockLlmController {
 })
 class MockLlmModule {}
 
+@Controller()
+class MockBenchmarkController {
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_DATASET_INFO)
+  getDatasetInfo(@Payload() payload: BenchmarkTcpRequestDto<unknown>) {
+    capturedBenchmarkRequests.push({
+      pattern: SERVICE_TCP_PATTERNS.BENCHMARKS_DATASET_INFO,
+      payload,
+    });
+    return {
+      datasetName: 'dataset_2000.jsonl',
+      totalQueries: 2000,
+      countsByType: { base: 1000, paraphrase: 800, hard_negative: 200 },
+      kbAvailable: true,
+      kbDocumentCount: 21,
+      grafanaBaseUrl: 'http://localhost:3100',
+    };
+  }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_START)
+  startRun(@Payload() payload: BenchmarkTcpRequestDto<unknown>) {
+    capturedBenchmarkRequests.push({ pattern: SERVICE_TCP_PATTERNS.BENCHMARKS_START, payload });
+    return {
+      id: '22222222-2222-4222-8222-222222222222',
+      status: 'queued',
+      totalRequestsPerMode: 10,
+      concurrency: 2,
+      fixedThreshold: 0.9,
+      model: null,
+      modes: [CacheMode.ADAPTIVE],
+      currentMode: null,
+      completedRequests: 0,
+      totalPlannedRequests: 10,
+      progressPercent: 0,
+      clearCacheBeforeEachMode: true,
+      ensureKbIngested: true,
+      triggeredBy: '99999999-9999-4999-8999-999999999999',
+      grafanaUrl: null,
+      errorMessage: null,
+      startedAt: null,
+      finishedAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      modeResults: [],
+    };
+  }
+
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_GET)
+  getRun(@Payload() payload: BenchmarkTcpRequestDto<unknown>) {
+    capturedBenchmarkRequests.push({ pattern: SERVICE_TCP_PATTERNS.BENCHMARKS_GET, payload });
+    return {
+      id: payload.runId,
+      status: 'completed',
+      totalRequestsPerMode: 10,
+      concurrency: 2,
+      fixedThreshold: 0.9,
+      model: null,
+      modes: [CacheMode.ADAPTIVE],
+      currentMode: null,
+      completedRequests: 10,
+      totalPlannedRequests: 10,
+      progressPercent: 100,
+      clearCacheBeforeEachMode: true,
+      ensureKbIngested: true,
+      triggeredBy: '99999999-9999-4999-8999-999999999999',
+      grafanaUrl: 'http://localhost:3100/d/semcache-overview',
+      errorMessage: null,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:05.000Z',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:05.000Z',
+      modeResults: [],
+    };
+  }
+}
+
+@Module({
+  controllers: [MockBenchmarkController],
+})
+class MockBenchmarkModule {}
+
 describe('API Gateway (e2e)', () => {
   let app: INestApplication<App>;
   let mockAuthMicroservice: INestMicroservice;
@@ -410,6 +495,7 @@ describe('API Gateway (e2e)', () => {
   let mockKbMicroservice: INestMicroservice;
   let mockSemanticCacheMicroservice: INestMicroservice;
   let mockLlmMicroservice: INestMicroservice;
+  let mockBenchmarkMicroservice: INestMicroservice;
   const originalEnv = { ...process.env };
 
   beforeAll(async () => {
@@ -418,6 +504,7 @@ describe('API Gateway (e2e)', () => {
     let kbPort: number;
     let cachePort: number;
     let llmPort: number;
+    let benchmarkPort: number;
     ({ app: mockAuthMicroservice, port: authPort } =
       await startMockTcpMicroservice(MockAuthModule));
     ({ app: mockDialogMicroservice, port: dialogPort } =
@@ -426,6 +513,8 @@ describe('API Gateway (e2e)', () => {
     ({ app: mockSemanticCacheMicroservice, port: cachePort } =
       await startMockTcpMicroservice(MockSemanticCacheModule));
     ({ app: mockLlmMicroservice, port: llmPort } = await startMockTcpMicroservice(MockLlmModule));
+    ({ app: mockBenchmarkMicroservice, port: benchmarkPort } =
+      await startMockTcpMicroservice(MockBenchmarkModule));
 
     process.env.AUTH_SERVICE_HOST = '127.0.0.1';
     process.env.AUTH_SERVICE_PORT = String(authPort);
@@ -437,6 +526,8 @@ describe('API Gateway (e2e)', () => {
     process.env.SEMANTIC_CACHE_SERVICE_PORT = String(cachePort);
     process.env.LLM_SERVICE_HOST = '127.0.0.1';
     process.env.LLM_SERVICE_PORT = String(llmPort);
+    process.env.BENCHMARK_SERVICE_HOST = '127.0.0.1';
+    process.env.BENCHMARK_SERVICE_PORT = String(benchmarkPort);
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -453,6 +544,7 @@ describe('API Gateway (e2e)', () => {
     capturedKbRequests.length = 0;
     capturedCacheRequests.length = 0;
     capturedLlmRequests.length = 0;
+    capturedBenchmarkRequests.length = 0;
   });
 
   afterAll(async () => {
@@ -462,6 +554,7 @@ describe('API Gateway (e2e)', () => {
     await mockKbMicroservice.close();
     await mockSemanticCacheMicroservice.close();
     await mockLlmMicroservice.close();
+    await mockBenchmarkMicroservice.close();
     process.env = { ...originalEnv };
   });
 
@@ -794,6 +887,32 @@ describe('API Gateway (e2e)', () => {
       SERVICE_TCP_PATTERNS.LLM_PROVIDERS_TEST,
       SERVICE_TCP_PATTERNS.LLM_SETTINGS_GET,
     ]);
+  });
+
+  it('enforces admin-only RBAC and proxies /admin/benchmarks/* over TCP', async () => {
+    await request(app.getHttpServer()).get('/admin/benchmarks/dataset').expect(401);
+
+    await request(app.getHttpServer())
+      .get('/admin/benchmarks/dataset')
+      .set('Cookie', 'semcache_sid=customer-test-token')
+      .expect(403);
+
+    const startRes = await request(app.getHttpServer())
+      .post('/admin/benchmarks')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .set('Origin', 'http://localhost:5173')
+      .send({ totalRequests: 10, modes: [CacheMode.ADAPTIVE] })
+      .expect(202);
+    expect(startRes.body.id).toBe('22222222-2222-4222-8222-222222222222');
+    expect(capturedBenchmarkRequests[0]?.payload.authCookie).toBe('semcache_sid=admin-test-token');
+    expect(capturedBenchmarkRequests[0]?.payload.requestOrigin).toBe('http://localhost:5173');
+
+    const getRes = await request(app.getHttpServer())
+      .get('/admin/benchmarks/22222222-2222-4222-8222-222222222222')
+      .set('Cookie', 'semcache_sid=admin-test-token')
+      .expect(200);
+    expect(getRes.body.status).toBe('completed');
+    expect(getRes.body.progressPercent).toBe(100);
   });
 
   it('serves OpenAPI JSON at /docs-json and Swagger UI at /docs/', async () => {

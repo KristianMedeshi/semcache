@@ -1,0 +1,101 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BENCHMARK_VALIDATION_LIMITS,
+  type BenchmarkDatasetInfoDto,
+  type BenchmarkRunDetailDto,
+  type BenchmarkRunSummaryDto,
+  type DeleteBenchmarkRunResponseDto,
+  type StartBenchmarkRunRequestDto,
+} from '@semcache/shared-dtos';
+import { BenchmarkRunStatus } from '@semcache/shared-types';
+import { BenchmarkRepository } from './benchmark.repository';
+import { BenchmarkRunnerService } from './benchmark-runner.service';
+import { DatasetLoaderService } from './dataset-loader.service';
+import { PrometheusClientService } from './prometheus-client.service';
+
+@Injectable()
+export class BenchmarkService {
+  constructor(
+    private readonly repository: BenchmarkRepository,
+    private readonly runner: BenchmarkRunnerService,
+    private readonly datasetLoader: DatasetLoaderService,
+    private readonly prometheusClient: PrometheusClientService,
+  ) {}
+
+  getDatasetInfo(): BenchmarkDatasetInfoDto {
+    return this.datasetLoader.getDatasetInfo(this.prometheusClient.getGrafanaBaseUrl());
+  }
+
+  async startRun(
+    dto: StartBenchmarkRunRequestDto,
+    triggeredBy: string,
+    authCookie?: string,
+    requestOrigin?: string,
+  ): Promise<BenchmarkRunDetailDto> {
+    if (await this.repository.hasActiveRun()) {
+      throw new ConflictException('A benchmark run is already in progress');
+    }
+
+    const concurrency = dto.concurrency ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_CONCURRENCY;
+    const fixedThreshold =
+      dto.fixedThreshold ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
+    const clearCacheBeforeEachMode = dto.clearCacheBeforeEachMode ?? true;
+    const ensureKbIngested = dto.ensureKbIngested ?? true;
+    const totalPlannedRequests = dto.totalRequests * dto.modes.length;
+
+    const run = await this.repository.createRunWithModes({
+      totalRequestsPerMode: dto.totalRequests,
+      concurrency,
+      fixedThreshold,
+      model: dto.model?.trim() || null,
+      modes: dto.modes,
+      totalPlannedRequests,
+      clearCacheBeforeEachMode,
+      ensureKbIngested,
+      triggeredBy,
+    });
+
+    this.runner.launch(run, authCookie, requestOrigin);
+    return run;
+  }
+
+  async listRuns(): Promise<BenchmarkRunSummaryDto[]> {
+    return this.repository.listRunSummaries();
+  }
+
+  async getRun(runId: string): Promise<BenchmarkRunDetailDto> {
+    const run = await this.repository.findRunDetailById(runId);
+    if (!run) {
+      throw new NotFoundException(`Benchmark run ${runId} not found`);
+    }
+    return run;
+  }
+
+  async cancelRun(runId: string): Promise<BenchmarkRunDetailDto> {
+    const run = await this.getRun(runId);
+    if (run.status !== BenchmarkRunStatus.QUEUED && run.status !== BenchmarkRunStatus.RUNNING) {
+      throw new ConflictException(`Benchmark run ${runId} is already ${run.status}`);
+    }
+
+    const cancelledInMemory = this.runner.cancel(runId);
+    if (!cancelledInMemory) {
+      await this.repository.updateRun(runId, {
+        status: BenchmarkRunStatus.CANCELLED,
+        currentMode: null,
+        finishedAt: new Date(),
+      });
+    }
+
+    return this.getRun(runId);
+  }
+
+  async deleteRun(runId: string): Promise<DeleteBenchmarkRunResponseDto> {
+    const run = await this.getRun(runId);
+    if (run.status === BenchmarkRunStatus.QUEUED || run.status === BenchmarkRunStatus.RUNNING) {
+      throw new ConflictException('Cannot delete an active benchmark run; cancel it first');
+    }
+
+    await this.repository.deleteRun(runId);
+    return { id: runId, deleted: true };
+  }
+}

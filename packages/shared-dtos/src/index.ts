@@ -1,4 +1,6 @@
 import {
+  BenchmarkModeStatus,
+  BenchmarkRunStatus,
   CacheHitStatus,
   CacheMode,
   ChatMessageRole,
@@ -984,4 +986,169 @@ export interface LlmAdminTcpRequestDto<TBody = undefined> {
   providerId?: string;
   modelId?: string;
   body?: TBody;
+}
+
+/**
+ * Shared validation limits and defaults for background load-testing benchmarks.
+ */
+export const BENCHMARK_VALIDATION_LIMITS = {
+  MIN_REQUESTS: 1,
+  MAX_REQUESTS: 2000,
+  DEFAULT_REQUESTS: 100,
+  MIN_CONCURRENCY: 1,
+  MAX_CONCURRENCY: 16,
+  DEFAULT_CONCURRENCY: 4,
+  DEFAULT_FIXED_THRESHOLD: 0.9,
+  MIN_THRESHOLD: 0,
+  MAX_THRESHOLD: 1,
+  MAX_MODES: 3,
+} as const;
+
+/**
+ * Request payload for launching a background multi-mode benchmark run.
+ */
+export interface StartBenchmarkRunRequestDto {
+  totalRequests: number;
+  modes: CacheMode[];
+  concurrency?: number;
+  fixedThreshold?: number;
+  model?: string;
+  clearCacheBeforeEachMode?: boolean;
+  ensureKbIngested?: boolean;
+}
+
+/**
+ * Latency percentile summary in milliseconds for a benchmarked cache mode.
+ */
+export interface BenchmarkLatencyStatsDto {
+  min: number;
+  avg: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  max: number;
+}
+
+/**
+ * Best-effort Prometheus metrics snapshot collected at the end of a mode run.
+ */
+export interface BenchmarkPrometheusSnapshotDto {
+  httpRequestsTotal: number | null;
+  cacheHitsTotal: number | null;
+  cacheMissesTotal: number | null;
+  cacheBypassesTotal: number | null;
+  llmTokensTotal: number | null;
+  gatewayP95LatencyMs: number | null;
+  collectedAt: string;
+}
+
+/**
+ * Database operational snapshot collected after a mode run.
+ */
+export interface BenchmarkDbStatsSnapshotDto {
+  cacheEntries: number;
+  cacheTotalHits: number;
+  totalDialogs: number | null;
+  totalMessages: number | null;
+}
+
+/**
+ * Aggregated metrics and observability links for a single cache mode within a benchmark run.
+ */
+export interface BenchmarkModeResultDto {
+  id: string;
+  runId: string;
+  mode: CacheMode;
+  status: BenchmarkModeStatus;
+  totalRequests: number;
+  completedRequests: number;
+  failedRequests: number;
+  durationMs: number;
+  rps: number;
+  errorRate: number;
+  latencyMs: BenchmarkLatencyStatsDto;
+  cacheHitRate: number;
+  cacheFalseHitRate: number;
+  hardNegativeFalseHitRate: number;
+  paraphraseHitRate: number;
+  cacheSourceLinkageRate: number;
+  responseAccuracy: number;
+  tokensConsumed: number;
+  tokensSaved: number;
+  estimatedCostUsd: number;
+  estimatedCostSavedUsd: number;
+  prometheusMetrics: BenchmarkPrometheusSnapshotDto | null;
+  dbStats: BenchmarkDbStatsSnapshotDto | null;
+  grafanaUrl: string | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+/**
+ * Summary of a persisted benchmark run returned in listings and status polling.
+ */
+export interface BenchmarkRunSummaryDto {
+  id: string;
+  status: BenchmarkRunStatus;
+  totalRequestsPerMode: number;
+  concurrency: number;
+  fixedThreshold: number;
+  model: string | null;
+  modes: CacheMode[];
+  currentMode: CacheMode | null;
+  completedRequests: number;
+  totalPlannedRequests: number;
+  progressPercent: number;
+  clearCacheBeforeEachMode: boolean;
+  ensureKbIngested: boolean;
+  triggeredBy: string | null;
+  grafanaUrl: string | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Detailed benchmark run including per-mode results.
+ */
+export interface BenchmarkRunDetailDto extends BenchmarkRunSummaryDto {
+  modeResults: BenchmarkModeResultDto[];
+}
+
+/**
+ * Dataset and observability metadata exposed to the admin benchmark UI.
+ */
+export interface BenchmarkDatasetInfoDto {
+  datasetName: string;
+  totalQueries: number;
+  countsByType: {
+    base: number;
+    paraphrase: number;
+    hard_negative: number;
+  };
+  kbAvailable: boolean;
+  kbDocumentCount: number;
+  grafanaBaseUrl: string | null;
+}
+
+/**
+ * DTO returned after deleting a completed/cancelled/failed benchmark run.
+ */
+export interface DeleteBenchmarkRunResponseDto {
+  id: string;
+  deleted: true;
+}
+
+/**
+ * TCP RPC request envelope forwarded from `api-gateway` to `benchmark-service`.
+ */
+export interface BenchmarkTcpRequestDto<TBody = undefined> {
+  headers?: Record<string, string>;
+  runId?: string;
+  body?: TBody;
+  authCookie?: string;
+  requestOrigin?: string;
 }

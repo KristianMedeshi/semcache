@@ -15,6 +15,7 @@ export const gatewayEnvSchema = baseEnvSchema
     ...serviceTcpEnvFields('KNOWLEDGE_BASE_SERVICE'),
     ...serviceTcpEnvFields('LLM_SERVICE'),
     ...serviceTcpEnvFields('SEMANTIC_CACHE_SERVICE'),
+    ...serviceTcpEnvFields('BENCHMARK_SERVICE'),
     SESSION_COOKIE_NAME: defaultString(DEFAULT_SESSION_COOKIE_NAME),
     INTERNAL_SERVICE_SECRET: defaultString(''),
     CORS_ORIGIN: corsOriginsEnvSchema(),

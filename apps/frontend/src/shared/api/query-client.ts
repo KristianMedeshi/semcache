@@ -33,6 +33,12 @@ export const queryKeys = {
     list: () => [...queryKeys.llmProviders.all, 'list'] as const,
     settings: () => [...queryKeys.llmProviders.all, 'settings'] as const,
   },
+  benchmarks: {
+    all: ['benchmarks'] as const,
+    dataset: () => [...queryKeys.benchmarks.all, 'dataset'] as const,
+    list: () => [...queryKeys.benchmarks.all, 'list'] as const,
+    detail: (runId: string) => [...queryKeys.benchmarks.all, 'detail', runId] as const,
+  },
 } as const;
 
 export function createAppQueryClient(): QueryClient {

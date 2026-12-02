@@ -73,6 +73,11 @@ export const SERVICE_TCP_ENV_KEYS: Record<
     portKey: 'EMBEDDING_SERVICE_PORT',
     urlKey: 'EMBEDDING_SERVICE_URL',
   },
+  [ServiceName.BENCHMARK_SERVICE]: {
+    hostKey: 'BENCHMARK_SERVICE_HOST',
+    portKey: 'BENCHMARK_SERVICE_PORT',
+    urlKey: 'BENCHMARK_SERVICE_URL',
+  },
 };
 
 /**
@@ -175,7 +180,7 @@ export function createProductionLoggerOptions(): Pick<NestApplicationOptions, 'l
     logger: new ConsoleLogger({
       json: true,
       logLevels: ['log', 'warn', 'error', 'fatal'],
-      redact: ['password', 'authorization', 'cookie', 'apiKey', 'x-goog-api-key'],
+      redact: ['password', 'authorization', 'cookie', 'authCookie', 'apiKey', 'x-goog-api-key'],
     }),
   };
 }

@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/api-client';
 import {
   clearAllSemanticCache,
+  deleteBenchmarkRun,
   getAdminDialogStats,
+  getBenchmarkDatasetInfo,
+  getBenchmarkRun,
   getSemanticCacheSettings,
   getSemanticCacheStats,
   invalidateSemanticCacheByCategory,
   invalidateSemanticCacheBySources,
+  listBenchmarkRuns,
+  startBenchmarkRun,
   updateSemanticCacheSettings,
 } from './admin.client';
 
@@ -71,5 +76,35 @@ describe('admin.client', () => {
     vi.mocked(apiClient.delete).mockResolvedValueOnce({ data: { invalidatedCount: 10 } });
     await clearAllSemanticCache();
     expect(apiClient.delete).toHaveBeenCalledWith('/admin/semantic-cache/entries');
+  });
+
+  it('calls benchmark dataset, start, list, get, and delete endpoints', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { totalQueries: 2000 } });
+    const dataset = await getBenchmarkDatasetInfo();
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/benchmarks/dataset');
+    expect(dataset.totalQueries).toBe(2000);
+
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { id: 'run-1', status: 'queued' } });
+    const started = await startBenchmarkRun({ totalRequests: 50, modes: [CacheMode.ADAPTIVE] });
+    expect(apiClient.post).toHaveBeenCalledWith('/admin/benchmarks', {
+      totalRequests: 50,
+      modes: [CacheMode.ADAPTIVE],
+    });
+    expect(started.id).toBe('run-1');
+
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [{ id: 'run-1' }] });
+    const list = await listBenchmarkRuns();
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/benchmarks');
+    expect(list).toHaveLength(1);
+
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { id: 'run-1', status: 'completed' } });
+    const detail = await getBenchmarkRun('run-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/benchmarks/run-1');
+    expect(detail.status).toBe('completed');
+
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({ data: { id: 'run-1', deleted: true } });
+    const deleted = await deleteBenchmarkRun('run-1');
+    expect(apiClient.delete).toHaveBeenCalledWith('/admin/benchmarks/run-1');
+    expect(deleted.deleted).toBe(true);
   });
 });
