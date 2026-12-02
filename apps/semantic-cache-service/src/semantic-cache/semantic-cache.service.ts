@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  type OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type {
   CacheInvalidationResponseDto,
@@ -38,13 +32,13 @@ export class SemanticCacheService implements OnModuleInit {
   constructor(
     private readonly repository: SemanticCacheRepository,
     private readonly thresholdCalculator: ThresholdCalculatorService,
-    @Optional() private readonly config?: ConfigService<SemanticCacheEnv, true>,
+    private readonly config: ConfigService<SemanticCacheEnv, true>,
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const modeOverride = this.config?.get('CACHE_MODE');
-    const fixedThresholdOverride = this.config?.get('FIXED_THRESHOLD');
-    const databaseUrl = this.config?.get('DATABASE_URL') ?? '';
+    const modeOverride = this.config.get('CACHE_MODE');
+    const fixedThresholdOverride = this.config.get('FIXED_THRESHOLD');
+    const databaseUrl = this.config.get('DATABASE_URL');
     if (
       (modeOverride === undefined && fixedThresholdOverride === undefined) ||
       databaseUrl.length === 0

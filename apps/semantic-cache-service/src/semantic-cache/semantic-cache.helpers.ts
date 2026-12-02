@@ -3,32 +3,28 @@ import type { ConfigService } from '@semcache/shared-config';
 import {
   type CacheKnowledgeSourceReferenceDto,
   DEFAULT_SEMANTIC_CACHE_CATEGORY_WEIGHTS,
+  SEMANTIC_CACHE_VALIDATION_LIMITS,
   type SemanticCacheCategoryStatsDto,
   type SemanticCacheCategoryWeightsDto,
   type UpdateSemanticCacheSettingsRequestDto,
 } from '@semcache/shared-dtos';
 import { CacheMode, QueryCategory } from '@semcache/shared-types';
-import { type SemanticCacheEnv, semanticCacheEnvSchema } from '../config/semantic-cache.env';
+import type { SemanticCacheEnv } from '../config/semantic-cache.env';
 import type { SemanticCacheSettingsRecord } from '../db/schema';
 import type { DefaultSettingsSeed, SemanticCacheSettingsUpdate } from './semantic-cache.repository';
 
-const SCHEMA_DEFAULTS = semanticCacheEnvSchema.parse({ NODE_ENV: 'test' });
-
 export function buildDefaultSettingsSeed(
-  config?: ConfigService<SemanticCacheEnv, true>,
+  config: ConfigService<SemanticCacheEnv, true>,
 ): DefaultSettingsSeed {
-  // Defaults live in the zod schema; without a ConfigService use the schema's defaults.
-  const get = <K extends keyof SemanticCacheEnv>(key: K): SemanticCacheEnv[K] =>
-    config ? config.get(key) : SCHEMA_DEFAULTS[key];
-
   return {
-    mode: get('CACHE_MODE') ?? get('SEMANTIC_CACHE_DEFAULT_MODE'),
-    fixedThreshold: get('FIXED_THRESHOLD') ?? get('SEMANTIC_CACHE_FIXED_THRESHOLD'),
-    adaptiveBaseThreshold: get('SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD'),
-    minAdaptiveThreshold: get('SEMANTIC_CACHE_MIN_ADAPTIVE_THRESHOLD'),
-    maxAdaptiveThreshold: get('SEMANTIC_CACHE_MAX_ADAPTIVE_THRESHOLD'),
-    densityWeight: get('SEMANTIC_CACHE_DENSITY_WEIGHT'),
-    densityKNeighbors: get('SEMANTIC_CACHE_DENSITY_K_NEIGHBORS'),
+    mode: config.get('CACHE_MODE') ?? CacheMode.ADAPTIVE,
+    fixedThreshold:
+      config.get('FIXED_THRESHOLD') ?? SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
+    adaptiveBaseThreshold: config.get('SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD'),
+    minAdaptiveThreshold: config.get('SEMANTIC_CACHE_MIN_ADAPTIVE_THRESHOLD'),
+    maxAdaptiveThreshold: config.get('SEMANTIC_CACHE_MAX_ADAPTIVE_THRESHOLD'),
+    densityWeight: config.get('SEMANTIC_CACHE_DENSITY_WEIGHT'),
+    densityKNeighbors: config.get('SEMANTIC_CACHE_DENSITY_K_NEIGHBORS'),
     categoryWeights: { ...DEFAULT_SEMANTIC_CACHE_CATEGORY_WEIGHTS },
   };
 }

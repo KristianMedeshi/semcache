@@ -16,6 +16,7 @@ function createServiceHarness() {
   const service = new SemanticCacheService(
     mockRepo as unknown as SemanticCacheRepository,
     new ThresholdCalculatorService(),
+    createValidatedConfigService(semanticCacheEnvSchema, { loadEnvFiles: false }),
   );
 
   return { service, mockRepo, entries: mockRepo.entries };

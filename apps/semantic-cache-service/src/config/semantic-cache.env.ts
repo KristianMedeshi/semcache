@@ -39,7 +39,7 @@ const optionalCacheModeSchema = () =>
       return normalized;
     }
     return cleaned;
-  }, z.nativeEnum(CacheMode).optional());
+  }, z.enum(CacheMode).optional());
 
 export const semanticCacheEnvSchema = baseEnvSchema
   .extend({
@@ -49,11 +49,6 @@ export const semanticCacheEnvSchema = baseEnvSchema
     INTERNAL_SERVICE_SECRET: defaultString(''),
     CACHE_MODE: optionalCacheModeSchema(),
     FIXED_THRESHOLD: optionalThresholdNumber('FIXED_THRESHOLD'),
-    SEMANTIC_CACHE_DEFAULT_MODE: z.nativeEnum(CacheMode).default(CacheMode.ADAPTIVE),
-    SEMANTIC_CACHE_FIXED_THRESHOLD: thresholdNumber(
-      'SEMANTIC_CACHE_FIXED_THRESHOLD',
-      SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
-    ),
     SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD: thresholdNumber(
       'SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD',
       SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_BASE_THRESHOLD,
