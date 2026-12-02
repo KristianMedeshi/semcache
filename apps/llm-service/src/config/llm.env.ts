@@ -11,19 +11,28 @@ import { FREE_OPENROUTER_MODEL_MESSAGE } from '@semcache/shared-dtos';
 import { LlmProviderType } from '@semcache/shared-types';
 import { parseEncryptionKey } from '../crypto/api-key-crypto.service';
 
-export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
-export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
-export const DEFAULT_LLM_TIMEOUT_MS = 180_000;
-export const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const DEFAULT_LM_STUDIO_BASE_URL = 'http://localhost:1234/v1';
-export const DEFAULT_LM_STUDIO_MODEL = 'support-llm';
-export const DEFAULT_LM_STUDIO_API_KEY = 'lm-studio';
+const DEFAULT_LLM_TIMEOUT_MS = 180_000;
 
-export const DEFAULT_PROVIDER_MODELS: Record<LlmProviderType, string> = {
-  [LlmProviderType.OPENROUTER]: DEFAULT_OPENROUTER_MODEL,
-  [LlmProviderType.GEMINI]: DEFAULT_GEMINI_MODEL,
-  [LlmProviderType.LM_STUDIO]: DEFAULT_LM_STUDIO_MODEL,
+export interface LlmProviderDefaults {
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+}
+
+const DEFAULT_PROVIDER_CONFIG: Record<LlmProviderType, LlmProviderDefaults> = {
+  [LlmProviderType.OPENROUTER]: {
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'openrouter/free',
+  },
+  [LlmProviderType.GEMINI]: {
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    model: 'gemini-2.5-flash',
+  },
+  [LlmProviderType.LM_STUDIO]: {
+    baseUrl: 'http://localhost:1234/v1',
+    model: 'support-llm',
+    apiKey: 'lm-studio',
+  },
 };
 
 const FREE_MODEL_PATTERN = /^(openrouter\/free|[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free)$/;
@@ -52,7 +61,7 @@ export function normalizeLocalModelId(modelId: string): string {
 /**
  * Shared Zod field for `FALLBACK_LLM_PROVIDER` (required, case-insensitive enum).
  */
-export const fallbackLlmProviderSchema = z.preprocess(
+const fallbackLlmProviderSchema = z.preprocess(
   (val) => {
     const normalized = emptyToUndefined(val);
     return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
@@ -71,7 +80,7 @@ const requiredNonEmptyString = (fieldName: string) =>
 /**
  * Validates `ENCRYPTION_KEY` format and records a Zod custom issue on failure.
  */
-export function validateEncryptionKeyIssue(
+function validateEncryptionKeyIssue(
   value: string,
   ctx: z.RefinementCtx,
   path?: (string | number)[],
@@ -152,14 +161,18 @@ export const llmEnvSchema = baseEnvSchema
       }
     }
   })
-  .transform((data) => ({
-    ...data,
-    FALLBACK_LLM_MODEL:
-      data.FALLBACK_LLM_PROVIDER === LlmProviderType.LM_STUDIO
-        ? normalizeLocalModelId(data.FALLBACK_LLM_MODEL)
-        : data.FALLBACK_LLM_MODEL,
-    FALLBACK_LLM_API_KEY: data.FALLBACK_LLM_API_KEY || DEFAULT_LM_STUDIO_API_KEY,
-    FALLBACK_LLM_BASE_URL: data.FALLBACK_LLM_BASE_URL || null,
-  }));
+  .transform((data) => {
+    const fallbackDefaults = DEFAULT_PROVIDER_CONFIG[data.FALLBACK_LLM_PROVIDER];
+    return {
+      ...data,
+      FALLBACK_LLM_MODEL:
+        data.FALLBACK_LLM_PROVIDER === LlmProviderType.LM_STUDIO
+          ? normalizeLocalModelId(data.FALLBACK_LLM_MODEL)
+          : data.FALLBACK_LLM_MODEL,
+      FALLBACK_LLM_API_KEY: data.FALLBACK_LLM_API_KEY || fallbackDefaults.apiKey || '',
+      FALLBACK_LLM_BASE_URL: data.FALLBACK_LLM_BASE_URL || fallbackDefaults.baseUrl,
+      LLM_PROVIDER_DEFAULTS: DEFAULT_PROVIDER_CONFIG,
+    };
+  });
 
 export type LlmEnv = z.infer<typeof llmEnvSchema>;

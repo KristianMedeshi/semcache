@@ -1,13 +1,16 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { AiService } from '@nestjs/ai';
+import { createValidatedConfigService } from '@semcache/shared-config';
 import { LlmProviderType } from '@semcache/shared-types';
 import { InMemoryLlmConfigRepository } from '../../test/in-memory-llm-config.repository';
+import { llmEnvSchema } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmProviderClientFactory } from '../llm/provider-client.factory';
 import { LlmProvidersService } from './llm-providers.service';
 
 describe('LlmProvidersService', () => {
   const hexKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  const originalEnv = { ...process.env };
   let repo: InMemoryLlmConfigRepository;
   let crypto: ApiKeyCryptoService;
   let clientFactory: { createLanguageModel: jest.Mock };
@@ -15,6 +18,12 @@ describe('LlmProvidersService', () => {
   let service: LlmProvidersService;
 
   beforeEach(() => {
+    process.env.NODE_ENV = 'test';
+    process.env.FALLBACK_LLM_PROVIDER = 'openrouter';
+    process.env.FALLBACK_LLM_MODEL = 'openrouter/free';
+    process.env.FALLBACK_LLM_API_KEY = 'sk-or-test-key';
+    delete process.env.FALLBACK_LLM_BASE_URL;
+
     repo = new InMemoryLlmConfigRepository();
     crypto = new ApiKeyCryptoService({ get: () => hexKey } as never);
     clientFactory = {
@@ -28,7 +37,12 @@ describe('LlmProvidersService', () => {
       crypto,
       clientFactory as unknown as LlmProviderClientFactory,
       aiService as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
     );
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
   });
 
   it('creates providers with encrypted API keys and never returns plaintext or ciphertext in DTOs', async () => {

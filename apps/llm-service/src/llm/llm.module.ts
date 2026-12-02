@@ -22,12 +22,15 @@ import {
       inject: [ConfigService],
       useFactory: (config: ConfigService<LlmEnv, true>) => ({
         models: {
-          default: createLanguageModelForProvider({
-            type: config.getOrThrow('FALLBACK_LLM_PROVIDER'),
-            apiKey: config.getOrThrow('FALLBACK_LLM_API_KEY'),
-            baseUrl: config.getOrThrow('FALLBACK_LLM_BASE_URL'),
-            modelId: config.getOrThrow('FALLBACK_LLM_MODEL'),
-          }),
+          default: createLanguageModelForProvider(
+            {
+              type: config.getOrThrow('FALLBACK_LLM_PROVIDER'),
+              apiKey: config.getOrThrow('FALLBACK_LLM_API_KEY'),
+              baseUrl: config.getOrThrow('FALLBACK_LLM_BASE_URL'),
+              modelId: config.getOrThrow('FALLBACK_LLM_MODEL'),
+            },
+            config.getOrThrow('LLM_PROVIDER_DEFAULTS'),
+          ),
         },
         defaults: {
           timeout: config.getOrThrow('LLM_TIMEOUT_MS'),

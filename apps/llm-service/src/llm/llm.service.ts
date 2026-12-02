@@ -117,7 +117,7 @@ export class LlmService {
   }
 
   private async resolveChatCall(dto: LlmChatCompletionRequestDto): Promise<PreparedChatCall> {
-    const clientFactory = this.providerClientFactory ?? new LlmProviderClientFactory();
+    const clientFactory = this.providerClientFactory ?? new LlmProviderClientFactory(this.config);
     const hasDatabaseUrl = (this.config.get('DATABASE_URL') ?? '').trim().length > 0;
     const isTestEnv = this.config.getOrThrow('NODE_ENV') === 'test';
     const shouldQueryDb =

@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@semcache/shared-config';
 import {
   type CreateLlmModelInputDto,
   type CreateLlmProviderRequestDto,
@@ -22,8 +23,8 @@ import {
   type UpdateLlmProviderRequestDto,
   type UpdateLlmRoutingConfigRequestDto,
 } from '@semcache/shared-dtos';
-import { LlmProviderType } from '@semcache/shared-types';
-import { DEFAULT_LM_STUDIO_API_KEY, DEFAULT_PROVIDER_MODELS } from '../config/llm.env';
+import type { LlmProviderType } from '@semcache/shared-types';
+import type { LlmEnv } from '../config/llm.env';
 import { ApiKeyCryptoService } from '../crypto/api-key-crypto.service';
 import type { LlmModelRecord } from '../db/schema';
 import { sanitizeProviderErrorMessage } from '../llm/llm-call-builder';
@@ -45,6 +46,7 @@ export class LlmProvidersService {
     private readonly cryptoService: ApiKeyCryptoService,
     private readonly providerClientFactory: LlmProviderClientFactory,
     private readonly aiService: AiService,
+    private readonly config: ConfigService<LlmEnv, true>,
   ) {}
 
   async listProviders(): Promise<LlmProviderResponseDto[]> {
@@ -58,9 +60,8 @@ export class LlmProvidersService {
   }
 
   async createProvider(dto: CreateLlmProviderRequestDto): Promise<LlmProviderResponseDto> {
-    const rawApiKey =
-      dto.apiKey?.trim() ||
-      (dto.type === LlmProviderType.LM_STUDIO ? DEFAULT_LM_STUDIO_API_KEY : '');
+    const providerDefaults = this.config.getOrThrow('LLM_PROVIDER_DEFAULTS')[dto.type];
+    const rawApiKey = dto.apiKey?.trim() || providerDefaults.apiKey || '';
     if (rawApiKey.length === 0) {
       throw new BadRequestException('API key is required for this provider type');
     }
@@ -251,7 +252,7 @@ export class LlmProvidersService {
     }
 
     const providerType = provider.type as LlmProviderType;
-    const defaultModel = DEFAULT_PROVIDER_MODELS[providerType];
+    const defaultModel = this.config.getOrThrow('LLM_PROVIDER_DEFAULTS')[providerType].model;
     const targetModelId =
       dto?.modelId?.trim() ||
       provider.models.find((m) => m.enabled)?.modelId ||

@@ -236,7 +236,7 @@ describe('LlmService', () => {
     expect(createLanguageModel).toHaveBeenCalledWith({
       type: LlmProviderType.GEMINI,
       apiKey: 'AIzaSyFallbackKey',
-      baseUrl: null,
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       modelId: 'gemini-2.5-flash',
     });
     expect(result.content).toBe('Fallback Gemini response');
