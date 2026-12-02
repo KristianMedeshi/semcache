@@ -10,6 +10,7 @@ import {
 
 export const gatewayEnvSchema = baseEnvSchema
   .extend({
+    ...serviceTcpEnvFields('API_GATEWAY'),
     ...serviceTcpEnvFields('AUTH_SERVICE'),
     ...serviceTcpEnvFields('DIALOG_SERVICE'),
     ...serviceTcpEnvFields('KNOWLEDGE_BASE_SERVICE'),
