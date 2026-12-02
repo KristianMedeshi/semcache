@@ -300,7 +300,28 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
               auth,
               signal,
             );
-            accumulator.recordSuccess(item, performance.now() - reqStart, response);
+            const durationMs = performance.now() - reqStart;
+            accumulator.recordSuccess(item, durationMs, response);
+            this.logger.log(
+              JSON.stringify({
+                event: 'benchmark.query.response',
+                runId: run.id,
+                mode: modeResult.mode,
+                vu: vuIndex + 1,
+                queryId: item.id,
+                queryType: item.type,
+                category: item.category,
+                cacheStatus: response.cache?.status ?? null,
+                cosineSimilarity: response.cache?.cosineSimilarity ?? null,
+                adaptiveThreshold: response.cache?.adaptiveThreshold ?? null,
+                model: response.assistantMessage?.model ?? null,
+                latencyMs: Math.round(durationMs),
+                promptTokens: response.assistantMessage?.usage?.promptTokens ?? 0,
+                completionTokens: response.assistantMessage?.usage?.completionTokens ?? 0,
+                totalTokens: response.assistantMessage?.usage?.totalTokens ?? 0,
+                responseLength: response.assistantMessage?.content?.length ?? 0,
+              }),
+            );
           } catch (reqError) {
             if (signal.aborted) {
               break;

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   BenchmarkModeStatus,
   BenchmarkRunStatus,
@@ -199,8 +200,14 @@ describe('BenchmarkRunnerService', () => {
       ],
     };
 
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
     runner.launch(run, 'semcache_sid=abc', 'http://localhost:5173');
     await runner.waitForRun('run-1');
+
+    expect(logSpy).toHaveBeenCalledTimes(4);
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('"event":"benchmark.query.response"'));
+    logSpy.mockRestore();
 
     expect(gatewayClient.clearCache).toHaveBeenCalledTimes(2);
     expect(gatewayClient.sendDialogMessage).toHaveBeenCalledTimes(4);
