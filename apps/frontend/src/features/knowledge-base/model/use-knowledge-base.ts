@@ -7,6 +7,7 @@ import type {
 import { KnowledgeDocumentStatus } from '@semcache/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  deleteAllKnowledgeDocuments,
   deleteKnowledgeDocument,
   getKnowledgeDocument,
   listKnowledgeDocuments,
@@ -96,6 +97,18 @@ export function useDeleteKnowledgeDocumentMutation() {
       void client.invalidateQueries({ queryKey: queryKeys.knowledgeBase.all });
       void client.invalidateQueries({ queryKey: queryKeys.semanticCache.all });
       client.removeQueries({ queryKey: queryKeys.knowledgeBase.detail(documentId) });
+    },
+  });
+}
+
+export function useDeleteAllKnowledgeDocumentsMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => deleteAllKnowledgeDocuments(),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.knowledgeBase.all });
+      void client.invalidateQueries({ queryKey: queryKeys.semanticCache.all });
     },
   });
 }

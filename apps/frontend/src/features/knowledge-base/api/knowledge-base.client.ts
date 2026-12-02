@@ -1,4 +1,5 @@
 import type {
+  DeleteAllKnowledgeDocumentsResponseDto,
   DeleteKnowledgeDocumentResponseDto,
   KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
@@ -75,6 +76,13 @@ export async function deleteKnowledgeDocument(
 ): Promise<DeleteKnowledgeDocumentResponseDto> {
   const { data } = await apiClient.delete<DeleteKnowledgeDocumentResponseDto>(
     `/knowledge-base/documents/${encodeURIComponent(documentId)}`,
+  );
+  return data;
+}
+
+export async function deleteAllKnowledgeDocuments(): Promise<DeleteAllKnowledgeDocumentsResponseDto> {
+  const { data } = await apiClient.delete<DeleteAllKnowledgeDocumentsResponseDto>(
+    '/knowledge-base/documents',
   );
   return data;
 }

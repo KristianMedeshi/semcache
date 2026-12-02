@@ -613,6 +613,13 @@ export const uk = {
       retryErrorToast: 'Не вдалося повторити обробку документа.',
       deletedToast: 'Видалено «{{title}}» та {{count}} проіндексованих фрагментів.',
       deleteErrorToast: 'Не вдалося видалити документ.',
+      resetButton: 'Скинути Базу знань',
+      resetDialogTitle: 'Скинути Базу знань',
+      resetDialogDescription:
+        'Ви впевнені, що хочете назавжди видалити всі {{count}} документ(ів) бази знань, їхні векторні фрагменти та пов’язані записи семантичного кешу?',
+      resetConfirmButton: 'Підтвердити скидання',
+      resetSuccessToast: 'Базу знань скинуто (видалено документів: {{count}}).',
+      resetErrorToast: 'Не вдалося скинути Базу знань.',
     },
     row: {
       chunksCount: '{{count}} фрагм.',

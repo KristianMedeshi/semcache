@@ -579,6 +579,13 @@ export const en = {
       retryErrorToast: 'Failed to retry document processing.',
       deletedToast: 'Deleted "{{title}}" and {{count}} indexed chunk(s).',
       deleteErrorToast: 'Failed to delete document.',
+      resetButton: 'Reset Knowledge Base',
+      resetDialogTitle: 'Reset Knowledge Base',
+      resetDialogDescription:
+        'Are you sure you want to permanently delete all {{count}} knowledge base document(s), their vector chunks, and linked semantic cache entries?',
+      resetConfirmButton: 'Confirm Reset',
+      resetSuccessToast: 'Knowledge Base reset complete ({{count}} document(s) deleted).',
+      resetErrorToast: 'Failed to reset Knowledge Base.',
     },
     row: {
       chunksCount: '{{count}} chunks',

@@ -1,6 +1,6 @@
 import type { KnowledgeDocumentResponseDto } from '@semcache/shared-dtos';
 import { KnowledgeDocumentStatus, QueryCategory } from '@semcache/shared-types';
-import { FileText, Loader2, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
+import { FileText, Loader2, Plus, RefreshCw, Search, Trash2, UploadCloud } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import {
   getStatusLabels,
 } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import {
+  useDeleteAllKnowledgeDocumentsMutation,
   useDeleteKnowledgeDocumentMutation,
   useKnowledgeDocumentsQuery,
   useReprocessKnowledgeDocumentMutation,
@@ -36,9 +37,10 @@ export function KnowledgeBaseWorkspace() {
   const [pendingDroppedFiles, setPendingDroppedFiles] = useState<File[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<{ id: string; edit: boolean } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocumentResponseDto | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const { isDragging, dropZoneProps } = useFileDropZone({
-    disabled: uploadOpen || Boolean(selectedDoc) || Boolean(deleteTarget),
+    disabled: uploadOpen || Boolean(selectedDoc) || Boolean(deleteTarget) || resetDialogOpen,
     onDropFiles: (files) => {
       setPendingDroppedFiles(files);
       setUploadOpen(true);
@@ -90,6 +92,21 @@ export function KnowledgeBaseWorkspace() {
     }, t('knowledgeBase.workspace.deleteErrorToast'));
   };
 
+  const deleteAllMutation = useDeleteAllKnowledgeDocumentsMutation();
+  const handleConfirmReset = () => {
+    void runWithErrorToast(async () => {
+      const result = await deleteAllMutation.mutateAsync();
+      toast.success(
+        t('knowledgeBase.workspace.resetSuccessToast', {
+          count: result.deletedCount,
+        }),
+      );
+      setSelectedDoc(null);
+      setDeleteTarget(null);
+      setResetDialogOpen(false);
+    }, t('knowledgeBase.workspace.resetErrorToast'));
+  };
+
   const dropOverlay = isDragging ? (
     <div
       data-testid="kb-page-drop-overlay"
@@ -123,10 +140,22 @@ export function KnowledgeBaseWorkspace() {
             </p>
           </div>
 
-          <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
-            <Plus className="size-4" />
-            {t('knowledgeBase.uploadDocuments')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={documents.length === 0 || deleteAllMutation.isPending}
+              onClick={() => setResetDialogOpen(true)}
+            >
+              <Trash2 className="size-4" />
+              {t('knowledgeBase.workspace.resetButton')}
+            </Button>
+            <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
+              <Plus className="size-4" />
+              {t('knowledgeBase.uploadDocuments')}
+            </Button>
+          </div>
         </div>
         <KnowledgeBaseStats documents={documents} />
 
@@ -267,6 +296,20 @@ export function KnowledgeBaseWorkspace() {
         pendingLabel={t('common.deleting')}
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
+        contentClassName="max-w-md"
+      />
+
+      <ConfirmDialog
+        open={resetDialogOpen}
+        onOpenChange={setResetDialogOpen}
+        title={t('knowledgeBase.workspace.resetDialogTitle')}
+        description={t('knowledgeBase.workspace.resetDialogDescription', {
+          count: documents.length,
+        })}
+        confirmLabel={t('knowledgeBase.workspace.resetConfirmButton')}
+        pendingLabel={t('common.deleting')}
+        isPending={deleteAllMutation.isPending}
+        onConfirm={handleConfirmReset}
         contentClassName="max-w-md"
       />
     </>
