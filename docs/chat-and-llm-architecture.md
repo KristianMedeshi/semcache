@@ -135,10 +135,10 @@ In `apps/llm-service/.env`:
 - `LLM_SERVICE_PORT=3004`
 - `DATABASE_URL=postgresql://semcache_user:change_me_in_local_env@localhost:5432/semcache`
 - `ENCRYPTION_KEY=<64-hex-char-or-32-byte-base64-key>`
-- `BOOTSTRAP_LLM_PROVIDER=openrouter` (`openrouter` | `gemini` | `lmstudio`)
-- `BOOTSTRAP_LLM_MODEL=openrouter/free`
-- `BOOTSTRAP_LLM_API_KEY=<initial-provider-api-key>` (used by `db:seed` and directly at runtime when PostgreSQL has no providers; optional for `lmstudio`)
-- `BOOTSTRAP_LLM_BASE_URL=` (optional custom provider base URL, e.g. `http://localhost:1234/v1` for `lmstudio`)
+- `FALLBACK_LLM_PROVIDER=openrouter` (`openrouter` | `gemini` | `lmstudio`, required)
+- `FALLBACK_LLM_MODEL=openrouter/free` (required; must be `openrouter/free` or `*:free` when `FALLBACK_LLM_PROVIDER=openrouter`)
+- `FALLBACK_LLM_API_KEY=<fallback-provider-api-key>` (required at startup for `openrouter` and `gemini`; optional for `lmstudio`)
+- `FALLBACK_LLM_BASE_URL=` (optional custom provider base URL, e.g. `http://localhost:1234/v1` for `lmstudio`)
 - `LLM_TIMEOUT_MS=180000`
 
 ---
@@ -148,8 +148,7 @@ In `apps/llm-service/.env`:
 `llm-service` persists provider configurations, models, and active/fallback routing in PostgreSQL (`llm_providers`, `llm_models`, `llm_routing_config`) via Drizzle ORM:
 
 - **API Key Security**: Provider API keys are encrypted at rest with Node.js `crypto` **AES-256-GCM** using `ENCRYPTION_KEY` (`<iv>.<authTag>.<ciphertext>` base64 format). Plaintext keys are never returned by any API endpoint, never logged, and can be replaced write-only (`PUT /admin/llm/providers/:id/api-key`).
-- **Bootstrap Seeding**: `pnpm --filter @semcache/llm-service db:seed` idempotently seeds the initial provider, model, and active routing configuration from `BOOTSTRAP_LLM_PROVIDER`, `BOOTSTRAP_LLM_MODEL`, and `BOOTSTRAP_LLM_API_KEY`. Subsequent seed runs skip if any provider already exists in PostgreSQL so administrator changes are never overwritten.
-- **Zero-Restart Runtime Routing**: `LlmService` resolves the active provider, active model, and optional fallback provider/model directly from PostgreSQL on each `llm.chat` / `llm.chat.stream` invocation using `@ai-sdk/openai-compatible` (OpenRouter & LM Studio) and `@ai-sdk/google` (Google Gemini). When PostgreSQL has no configured providers (or no `DATABASE_URL` is set, such as isolated load-testing), `LlmService` uses `BOOTSTRAP_LLM_*` directly.
+- **Zero-Restart Runtime Routing**: `LlmService` resolves the active provider, active model, and optional fallback provider/model directly from PostgreSQL on each `llm.chat` / `llm.chat.stream` invocation using `@ai-sdk/openai-compatible` (OpenRouter & LM Studio) and `@ai-sdk/google` (Google Gemini). When PostgreSQL has no configured providers, no active enabled provider/model, or no `DATABASE_URL` is set (such as isolated load-testing), `LlmService` uses `FALLBACK_LLM_*` directly and logs a warning each time the fallback model is used.
 - **Admin Endpoints (`api-gateway` `/admin/llm/*` -> `llm-service` `SERVICE_TCP_PATTERNS.LLM_*`)**:
   - `GET /admin/llm/providers`, `GET /admin/llm/providers/:id`, `POST /admin/llm/providers`, `PATCH /admin/llm/providers/:id`, `DELETE /admin/llm/providers/:id`
   - `PUT /admin/llm/providers/:id/api-key`, `POST /admin/llm/providers/:id/test`

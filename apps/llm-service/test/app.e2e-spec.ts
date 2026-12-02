@@ -39,9 +39,10 @@ describe('LLM Service (TCP e2e)', () => {
     process.env.NODE_ENV = 'test';
     process.env.INTERNAL_SERVICE_SECRET = secret;
     process.env.ENCRYPTION_KEY = encryptionKey;
-    delete process.env.BOOTSTRAP_LLM_API_KEY;
-    process.env.BOOTSTRAP_LLM_PROVIDER = 'openrouter';
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
+    process.env.FALLBACK_LLM_PROVIDER = 'openrouter';
+    process.env.FALLBACK_LLM_MODEL = 'openrouter/free';
+    process.env.FALLBACK_LLM_API_KEY = 'sk-or-e2e-test-key';
+    delete process.env.FALLBACK_LLM_BASE_URL;
 
     const fakeModel = new FakeModel(() => ({
       text: 'Mocked free assistant response',

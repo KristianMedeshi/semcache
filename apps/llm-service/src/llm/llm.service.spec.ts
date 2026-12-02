@@ -1,10 +1,6 @@
-import {
-  BadGatewayException,
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { AiModule, AiService } from '@nestjs/ai';
-import { FakeModel, overrideModels, providerError } from '@nestjs/ai/testing';
+import { BadGatewayException, BadRequestException, Logger } from '@nestjs/common';
+import { AiService } from '@nestjs/ai';
+import { FakeModel, providerError } from '@nestjs/ai/testing';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { SharedConfigModule, createValidatedConfigService } from '@semcache/shared-config';
 import { ChatMessageRole, LlmProviderType } from '@semcache/shared-types';
@@ -22,18 +18,25 @@ describe('LlmService', () => {
   const originalEnv = { ...process.env };
 
   afterEach(() => {
+    jest.restoreAllMocks();
     process.env = { ...originalEnv };
   });
+
+  function setDefaultFallbackEnv(): void {
+    process.env.FALLBACK_LLM_PROVIDER = 'openrouter';
+    process.env.FALLBACK_LLM_MODEL = 'openrouter/free';
+    process.env.FALLBACK_LLM_API_KEY = 'sk-or-test-key';
+    delete process.env.FALLBACK_LLM_BASE_URL;
+  }
 
   async function createLlmTestService(
     fake?: FakeModel,
   ): Promise<{ service: LlmService; moduleRef: TestingModule }> {
     process.env.NODE_ENV = 'test';
-    delete process.env.BOOTSTRAP_LLM_API_KEY;
-    process.env.BOOTSTRAP_LLM_PROVIDER = 'openrouter';
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
+    setDefaultFallbackEnv();
 
-    const builder = Test.createTestingModule({
+    const activeFake = fake ?? new FakeModel(['Simulated assistant response']);
+    const moduleRef = await Test.createTestingModule({
       imports: [
         SharedConfigModule.forRoot({ schema: llmEnvSchema, ignoreEnvFile: true }),
         LlmModule,
@@ -42,14 +45,15 @@ describe('LlmService', () => {
       .overrideProvider(LlmConfigRepository)
       .useClass(InMemoryLlmConfigRepository)
       .overrideProvider(LLM_PG_POOL)
-      .useValue({ end: jest.fn().mockResolvedValue(undefined) });
-    const moduleRef = await (fake ? overrideModels(builder, { default: fake }) : builder).compile();
+      .useValue({ end: jest.fn().mockResolvedValue(undefined) })
+      .overrideProvider(LlmProviderClientFactory)
+      .useValue({ createLanguageModel: () => activeFake })
+      .compile();
+
     return { service: moduleRef.get(LlmService), moduleRef };
   }
 
   it('generates completion using default free model and FakeModel override', async () => {
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
-
     const fake = new FakeModel([
       {
         text: 'Hello! How can I help you today?',
@@ -77,8 +81,6 @@ describe('LlmService', () => {
   });
 
   it('extracts system messages into instructions instead of passing them in messages', async () => {
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
-
     const fake = new FakeModel(['Here is how to reset your password.']);
     const { service, moduleRef } = await createLlmTestService(fake);
     const result = await service.generateChatCompletion({
@@ -119,42 +121,97 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  it('throws ServiceUnavailableException outside test mode when DB has no providers and BOOTSTRAP_LLM_API_KEY is missing', async () => {
-    process.env.NODE_ENV = 'development';
-    delete process.env.BOOTSTRAP_LLM_API_KEY;
+  it('validates required fallback LLM config at schema level and normalizes defaults', () => {
+    delete process.env.FALLBACK_LLM_PROVIDER;
+    delete process.env.FALLBACK_LLM_MODEL;
+    delete process.env.FALLBACK_LLM_API_KEY;
+    delete process.env.FALLBACK_LLM_BASE_URL;
 
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        SharedConfigModule.forRoot({ schema: llmEnvSchema, ignoreEnvFile: true }),
-        AiModule.forRoot({
-          models: { default: new FakeModel(['unused']) },
-        }),
-      ],
-      providers: [LlmProviderClientFactory, LlmService],
-    }).compile();
-
-    const service = moduleRef.get(LlmService);
-    await expect(
-      service.generateChatCompletion({
-        messages: [{ role: ChatMessageRole.USER, content: 'Hi' }],
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_MODEL: 'openrouter/free',
+        FALLBACK_LLM_API_KEY: 'sk-or-test-key',
       }),
-    ).rejects.toThrow(ServiceUnavailableException);
+    ).toThrow(/FALLBACK_LLM_PROVIDER must be one of/);
 
-    await moduleRef.close();
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'invalid-provider',
+        FALLBACK_LLM_MODEL: 'openrouter/free',
+        FALLBACK_LLM_API_KEY: 'sk-or-test-key',
+      }),
+    ).toThrow(/FALLBACK_LLM_PROVIDER must be one of/);
+
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'openrouter',
+        FALLBACK_LLM_API_KEY: 'sk-or-test-key',
+      }),
+    ).toThrow(/Missing required environment variable: FALLBACK_LLM_MODEL/);
+
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'openrouter',
+        FALLBACK_LLM_MODEL: 'openai/gpt-4o',
+        FALLBACK_LLM_API_KEY: 'sk-or-test-key',
+      }),
+    ).toThrow(/Only free OpenRouter models/);
+
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'openrouter',
+        FALLBACK_LLM_MODEL: 'openrouter/free',
+      }),
+    ).toThrow(/Missing required environment variable: FALLBACK_LLM_API_KEY/);
+
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'gemini',
+        FALLBACK_LLM_MODEL: 'gemini-2.5-flash',
+      }),
+    ).toThrow(/Missing required environment variable: FALLBACK_LLM_API_KEY/);
+
+    expect(() =>
+      llmEnvSchema.parse({
+        NODE_ENV: 'test',
+        FALLBACK_LLM_PROVIDER: 'lmstudio',
+        FALLBACK_LLM_MODEL: 'support-llm',
+        FALLBACK_LLM_BASE_URL: 'not-a-valid-url',
+      }),
+    ).toThrow(/FALLBACK_LLM_BASE_URL must be a valid URL/);
+
+    const parsedLmStudio = llmEnvSchema.parse({
+      NODE_ENV: 'test',
+      FALLBACK_LLM_PROVIDER: 'LMSTUDIO',
+      FALLBACK_LLM_MODEL: 'local/support-llm',
+      FALLBACK_LLM_BASE_URL: 'http://localhost:1234/v1/',
+    });
+    expect(parsedLmStudio.FALLBACK_LLM_PROVIDER).toBe(LlmProviderType.LM_STUDIO);
+    expect(parsedLmStudio.FALLBACK_LLM_MODEL).toBe('support-llm');
+    expect(parsedLmStudio.FALLBACK_LLM_API_KEY).toBe('lm-studio');
+    expect(parsedLmStudio.FALLBACK_LLM_BASE_URL).toBe('http://localhost:1234/v1');
   });
 
-  it('uses bootstrap config directly when DB has no providers', async () => {
+  it('uses fallback config directly and logs warning when DB has no providers', async () => {
     process.env.NODE_ENV = 'development';
-    process.env.BOOTSTRAP_LLM_PROVIDER = 'gemini';
-    process.env.BOOTSTRAP_LLM_MODEL = 'gemini-2.5-flash';
-    process.env.BOOTSTRAP_LLM_API_KEY = 'AIzaSyBootstrapKey';
+    process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/semcache';
+    process.env.FALLBACK_LLM_PROVIDER = 'gemini';
+    process.env.FALLBACK_LLM_MODEL = 'gemini-2.5-flash';
+    process.env.FALLBACK_LLM_API_KEY = 'AIzaSyFallbackKey';
 
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const repo = new InMemoryLlmConfigRepository();
     const crypto = new ApiKeyCryptoService({ get: () => '' } as never);
-    const bootstrapFake = new FakeModel(['unused-bootstrap']);
-    const createLanguageModel = jest.fn().mockReturnValue(bootstrapFake);
+    const fallbackFake = new FakeModel(['unused-fallback']);
+    const createLanguageModel = jest.fn().mockReturnValue(fallbackFake);
     const generateTextMock = jest.fn().mockResolvedValue({
-      text: 'Bootstrap Gemini response',
+      text: 'Fallback Gemini response',
       finishReason: 'stop',
       steps: [],
       usage: { inputTokens: 6, outputTokens: 3, totalTokens: 9 },
@@ -178,12 +235,71 @@ describe('LlmService', () => {
 
     expect(createLanguageModel).toHaveBeenCalledWith({
       type: LlmProviderType.GEMINI,
-      apiKey: 'AIzaSyBootstrapKey',
+      apiKey: 'AIzaSyFallbackKey',
       baseUrl: null,
       modelId: 'gemini-2.5-flash',
     });
-    expect(result.content).toBe('Bootstrap Gemini response');
+    expect(result.content).toBe('Fallback Gemini response');
     expect(result.model).toBe('gemini-2.5-flash');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const loggedPayload = warnSpy.mock.calls[0]?.[0];
+    expect(loggedPayload).toContain('"event":"llm.chat.using_fallback_model"');
+    expect(loggedPayload).toContain('"reason":"no_providers_in_db"');
+    expect(loggedPayload).toContain('"provider":"gemini"');
+    expect(loggedPayload).toContain('"model":"gemini-2.5-flash"');
+    expect(loggedPayload).not.toContain('AIzaSyFallbackKey');
+  });
+
+  it('uses fallback config and logs warning when DB has providers without an active model', async () => {
+    const hexKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    process.env.NODE_ENV = 'development';
+    process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/semcache';
+    process.env.ENCRYPTION_KEY = hexKey;
+    setDefaultFallbackEnv();
+
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const repo = new InMemoryLlmConfigRepository();
+    const crypto = new ApiKeyCryptoService({ get: () => hexKey } as never);
+    await repo.createProvider({
+      name: 'Disabled Provider',
+      type: LlmProviderType.OPENROUTER,
+      baseUrl: null,
+      encryptedApiKey: crypto.encrypt('sk-or-db-key'),
+      enabled: false,
+      timeoutMs: 30_000,
+      models: [{ modelId: 'openrouter/free', displayName: 'OpenRouter Free', enabled: true }],
+    });
+
+    const fallbackFake = new FakeModel(['unused-fallback']);
+    const createLanguageModel = jest.fn().mockReturnValue(fallbackFake);
+    const generateTextMock = jest.fn().mockResolvedValue({
+      text: 'Fallback when no active model',
+      finishReason: 'stop',
+      steps: [],
+      usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+      toolCalls: [],
+      toolResults: [],
+      responseMessages: [],
+      model: { provider: 'openrouter', modelId: 'openrouter/free' },
+    });
+
+    const service = new LlmService(
+      { generateText: generateTextMock } as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
+      repo as never,
+      crypto,
+      { createLanguageModel } as unknown as LlmProviderClientFactory,
+    );
+
+    const result = await service.generateChatCompletion({
+      messages: [{ role: ChatMessageRole.USER, content: 'Hello' }],
+    });
+
+    expect(result.content).toBe('Fallback when no active model');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const loggedPayload = warnSpy.mock.calls[0]?.[0];
+    expect(loggedPayload).toContain('"event":"llm.chat.using_fallback_model"');
+    expect(loggedPayload).toContain('"reason":"no_active_model_in_db"');
   });
 
   it('wraps upstream provider errors into BadGatewayException', async () => {
@@ -201,11 +317,9 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  it('passes selected custom free model directly via bootstrap config without falling back to openrouter/free', async () => {
+  it('passes selected custom free model directly via fallback config without falling back to openrouter/free', async () => {
     process.env.NODE_ENV = 'test';
-    process.env.BOOTSTRAP_LLM_PROVIDER = 'openrouter';
-    process.env.BOOTSTRAP_LLM_API_KEY = 'sk-or-test-key';
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
+    setDefaultFallbackEnv();
 
     const fakeCustomModel = new FakeModel(['unused']);
     const generateTextMock = jest.fn().mockResolvedValue({
@@ -259,6 +373,7 @@ describe('LlmService', () => {
   });
 
   it('defaults LLM_TIMEOUT_MS to 180000ms and allows override', () => {
+    setDefaultFallbackEnv();
     delete process.env.LLM_TIMEOUT_MS;
     const defaultConfig = createValidatedConfigService(llmEnvSchema, {
       loadEnvFiles: false,
@@ -277,9 +392,8 @@ describe('LlmService', () => {
     );
   });
 
-  it('streams delta chunks and a final done event via streamChatCompletion', async () => {
-    process.env.BOOTSTRAP_LLM_MODEL = 'openrouter/free';
-
+  it('streams delta chunks and a final done event via streamChatCompletion and logs fallback warning', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const fake = new FakeModel([
       {
         text: 'Hello from stream!',
@@ -315,6 +429,8 @@ describe('LlmService', () => {
       },
     });
     expect(fake.lastCall?.stream).toBe(true);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toContain('"event":"llm.chat.using_fallback_model"');
     await moduleRef.close();
   });
 
@@ -354,16 +470,17 @@ describe('LlmService', () => {
     await moduleRef.close();
   });
 
-  it('routes requests to LM Studio via BOOTSTRAP_LLM_PROVIDER=lmstudio without API key or DATABASE_URL', async () => {
+  it('routes requests to LM Studio via FALLBACK_LLM_PROVIDER=lmstudio without API key or DATABASE_URL', async () => {
     process.env.NODE_ENV = 'production';
     process.env.INTERNAL_SERVICE_SECRET = 'test-internal-service-secret-32-chars';
-    process.env.BOOTSTRAP_LLM_PROVIDER = 'lmstudio';
-    process.env.BOOTSTRAP_LLM_MODEL = 'support-llm';
-    process.env.BOOTSTRAP_LLM_BASE_URL = 'http://mock-llm:1234/v1';
-    delete process.env.BOOTSTRAP_LLM_API_KEY;
+    process.env.FALLBACK_LLM_PROVIDER = 'lmstudio';
+    process.env.FALLBACK_LLM_MODEL = 'support-llm';
+    process.env.FALLBACK_LLM_BASE_URL = 'http://mock-llm:1234/v1';
+    delete process.env.FALLBACK_LLM_API_KEY;
     delete process.env.DATABASE_URL;
     delete process.env.ENCRYPTION_KEY;
 
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const fakeLmModel = new FakeModel(['unused']);
     const createLanguageModel = jest.fn().mockReturnValue(fakeLmModel);
     const generateTextMock = jest.fn().mockResolvedValue({
@@ -400,6 +517,8 @@ describe('LlmService', () => {
     });
     expect(result.content).toBe('Local LM Studio reply');
     expect(result.model).toBe('support-llm');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toContain('"reason":"database_not_configured"');
   });
 
   it('dynamically routes to OpenRouter and Gemini from PostgreSQL without restart and supports fallback', async () => {
@@ -407,6 +526,8 @@ describe('LlmService', () => {
     process.env.NODE_ENV = 'development';
     process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/semcache';
     process.env.ENCRYPTION_KEY = hexKey;
+    setDefaultFallbackEnv();
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
     const repo = new InMemoryLlmConfigRepository();
     const crypto = new ApiKeyCryptoService({ get: () => hexKey } as never);
@@ -549,5 +670,7 @@ describe('LlmService', () => {
         messages: [{ role: ChatMessageRole.USER, content: 'Fail' }],
       }),
     ).rejects.toThrow(/\[REDACTED\]/);
+
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import type { AiCallOptions, AiTextResult } from '@nestjs/ai';
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import type { ConfigService } from '@semcache/shared-config';
 import {
   FREE_OPENROUTER_MODEL_MESSAGE,
@@ -7,13 +7,7 @@ import {
   type LlmChatCompletionResponseDto,
 } from '@semcache/shared-dtos';
 import { ChatMessageRole, LlmProviderType } from '@semcache/shared-types';
-import {
-  DEFAULT_LM_STUDIO_API_KEY,
-  type LlmEnv,
-  isFreeOpenRouterModel,
-  normalizeLocalModelId,
-  resolveBootstrapModel,
-} from '../config/llm.env';
+import { type LlmEnv, isFreeOpenRouterModel, normalizeLocalModelId } from '../config/llm.env';
 import type { LlmProviderClientFactory } from './provider-client.factory';
 
 export {
@@ -77,62 +71,37 @@ export function extractPromptMessages(dto: LlmChatCompletionRequestDto): {
   };
 }
 
-export function prepareBootstrapLlmCall(
+export function prepareFallbackLlmCall(
   dto: LlmChatCompletionRequestDto,
   config: ConfigService<LlmEnv, true>,
   providerClientFactory: LlmProviderClientFactory,
 ): PreparedChatCall {
   const { instructions, messages } = extractPromptMessages(dto);
-  const bootstrapProvider = config.getOrThrow('BOOTSTRAP_LLM_PROVIDER');
-  const bootstrapModel = resolveBootstrapModel(
-    bootstrapProvider,
-    config.get('BOOTSTRAP_LLM_MODEL'),
-  );
+  const fallbackProvider = config.getOrThrow('FALLBACK_LLM_PROVIDER');
+  const fallbackModel = config.getOrThrow('FALLBACK_LLM_MODEL');
   const requestedModel = dto.model?.trim();
-  const rawTargetModel = requestedModel || bootstrapModel;
+  const rawTargetModel = requestedModel || fallbackModel;
   const targetModel =
-    bootstrapProvider === LlmProviderType.LM_STUDIO
+    fallbackProvider === LlmProviderType.LM_STUDIO
       ? normalizeLocalModelId(rawTargetModel)
       : rawTargetModel;
 
   if (
     requestedModel &&
-    bootstrapProvider === LlmProviderType.OPENROUTER &&
+    fallbackProvider === LlmProviderType.OPENROUTER &&
     !isFreeOpenRouterModel(targetModel)
   ) {
     throw new BadRequestException(FREE_OPENROUTER_MODEL_MESSAGE);
   }
 
-  const rawApiKey = (config.get('BOOTSTRAP_LLM_API_KEY') ?? '').trim();
-  const effectiveApiKey =
-    rawApiKey || (bootstrapProvider === LlmProviderType.LM_STUDIO ? DEFAULT_LM_STUDIO_API_KEY : '');
-  const bootstrapBaseUrl = config.get('BOOTSTRAP_LLM_BASE_URL') ?? '';
+  const apiKey = config.getOrThrow('FALLBACK_LLM_API_KEY');
+  const baseUrl = config.getOrThrow('FALLBACK_LLM_BASE_URL');
   const timeout = config.getOrThrow('LLM_TIMEOUT_MS');
 
-  if (effectiveApiKey.length === 0) {
-    if (config.getOrThrow('NODE_ENV') !== 'test') {
-      throw new ServiceUnavailableException(
-        'No LLM provider configured in PostgreSQL and BOOTSTRAP_LLM_API_KEY is not configured',
-      );
-    }
-
-    return {
-      targetModel,
-      callOptions: buildAiCallOptions({
-        timeout,
-        instructions,
-        messages,
-        temperature: dto.temperature,
-        maxTokens: dto.maxTokens,
-      }),
-      secrets: [],
-    };
-  }
-
   const languageModel = providerClientFactory.createLanguageModel({
-    type: bootstrapProvider,
-    apiKey: effectiveApiKey,
-    baseUrl: bootstrapBaseUrl || null,
+    type: fallbackProvider,
+    apiKey,
+    baseUrl,
     modelId: targetModel,
   });
 
@@ -146,7 +115,7 @@ export function prepareBootstrapLlmCall(
       temperature: dto.temperature,
       maxTokens: dto.maxTokens,
     }),
-    secrets: rawApiKey ? [rawApiKey] : [],
+    secrets: [apiKey],
   };
 }
 

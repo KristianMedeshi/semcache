@@ -7,6 +7,7 @@ import {
   positiveInt,
   z,
 } from '@semcache/shared-config';
+import { FREE_OPENROUTER_MODEL_MESSAGE } from '@semcache/shared-dtos';
 import { LlmProviderType } from '@semcache/shared-types';
 import { parseEncryptionKey } from '../crypto/api-key-crypto.service';
 
@@ -23,12 +24,6 @@ export const DEFAULT_PROVIDER_MODELS: Record<LlmProviderType, string> = {
   [LlmProviderType.OPENROUTER]: DEFAULT_OPENROUTER_MODEL,
   [LlmProviderType.GEMINI]: DEFAULT_GEMINI_MODEL,
   [LlmProviderType.LM_STUDIO]: DEFAULT_LM_STUDIO_MODEL,
-};
-
-export const DEFAULT_PROVIDER_NAMES: Record<LlmProviderType, string> = {
-  [LlmProviderType.OPENROUTER]: 'OpenRouter',
-  [LlmProviderType.GEMINI]: 'Google Gemini',
-  [LlmProviderType.LM_STUDIO]: 'LM Studio',
 };
 
 const FREE_MODEL_PATTERN = /^(openrouter\/free|[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+:free)$/;
@@ -55,28 +50,23 @@ export function normalizeLocalModelId(modelId: string): string {
 }
 
 /**
- * Resolves the effective bootstrap model ID for a given provider type.
+ * Shared Zod field for `FALLBACK_LLM_PROVIDER` (required, case-insensitive enum).
  */
-export function resolveBootstrapModel(provider: LlmProviderType, model?: string): string {
-  const trimmed = model?.trim();
-  if (trimmed && trimmed.length > 0) {
-    return trimmed;
-  }
-  return DEFAULT_PROVIDER_MODELS[provider];
-}
-
-/**
- * Shared Zod field for `BOOTSTRAP_LLM_PROVIDER` (case-insensitive enum with OpenRouter default).
- */
-export const bootstrapLlmProviderSchema = z.preprocess(
+export const fallbackLlmProviderSchema = z.preprocess(
   (val) => {
     const normalized = emptyToUndefined(val);
     return typeof normalized === 'string' ? normalized.toLowerCase() : normalized;
   },
-  z
-    .enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO])
-    .default(LlmProviderType.OPENROUTER),
+  z.enum([LlmProviderType.OPENROUTER, LlmProviderType.GEMINI, LlmProviderType.LM_STUDIO], {
+    message: `FALLBACK_LLM_PROVIDER must be one of: ${LlmProviderType.OPENROUTER}, ${LlmProviderType.GEMINI}, ${LlmProviderType.LM_STUDIO}`,
+  }),
 );
+
+const requiredNonEmptyString = (fieldName: string) =>
+  z.preprocess(
+    (val) => (val === undefined ? '' : val),
+    z.string().trim().min(1, `Missing required environment variable: ${fieldName}`),
+  );
 
 /**
  * Validates `ENCRYPTION_KEY` format and records a Zod custom issue on failure.
@@ -106,10 +96,10 @@ export const llmEnvSchema = baseEnvSchema
     LLM_SERVICE_PORT: positiveInt('LLM_SERVICE_PORT').optional(),
     DATABASE_URL: defaultString(''),
     ENCRYPTION_KEY: defaultString(''),
-    BOOTSTRAP_LLM_PROVIDER: bootstrapLlmProviderSchema,
-    BOOTSTRAP_LLM_MODEL: optionalString(),
-    BOOTSTRAP_LLM_API_KEY: defaultString(''),
-    BOOTSTRAP_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
+    FALLBACK_LLM_PROVIDER: fallbackLlmProviderSchema,
+    FALLBACK_LLM_MODEL: requiredNonEmptyString('FALLBACK_LLM_MODEL'),
+    FALLBACK_LLM_API_KEY: defaultString(''),
+    FALLBACK_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
     LLM_TIMEOUT_MS: positiveInt('LLM_TIMEOUT_MS').default(DEFAULT_LLM_TIMEOUT_MS),
     INTERNAL_SERVICE_SECRET: defaultString(''),
   })
@@ -119,7 +109,7 @@ export const llmEnvSchema = baseEnvSchema
       validateEncryptionKeyIssue(data.ENCRYPTION_KEY, ctx, ['ENCRYPTION_KEY']);
     } else if (
       data.NODE_ENV === 'production' &&
-      data.BOOTSTRAP_LLM_PROVIDER !== LlmProviderType.LM_STUDIO
+      data.FALLBACK_LLM_PROVIDER !== LlmProviderType.LM_STUDIO
     ) {
       ctx.addIssue({
         code: 'custom',
@@ -127,6 +117,49 @@ export const llmEnvSchema = baseEnvSchema
         message: 'Missing required environment variable: ENCRYPTION_KEY',
       });
     }
-  });
+
+    if (
+      data.FALLBACK_LLM_PROVIDER === LlmProviderType.OPENROUTER &&
+      !isFreeOpenRouterModel(data.FALLBACK_LLM_MODEL)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FALLBACK_LLM_MODEL'],
+        message: FREE_OPENROUTER_MODEL_MESSAGE,
+      });
+    }
+
+    if (
+      data.FALLBACK_LLM_PROVIDER !== LlmProviderType.LM_STUDIO &&
+      data.FALLBACK_LLM_API_KEY.length === 0
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FALLBACK_LLM_API_KEY'],
+        message: 'Missing required environment variable: FALLBACK_LLM_API_KEY',
+      });
+    }
+
+    if (data.FALLBACK_LLM_BASE_URL.length > 0) {
+      try {
+        new URL(data.FALLBACK_LLM_BASE_URL);
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FALLBACK_LLM_BASE_URL'],
+          message: 'FALLBACK_LLM_BASE_URL must be a valid URL',
+        });
+      }
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    FALLBACK_LLM_MODEL:
+      data.FALLBACK_LLM_PROVIDER === LlmProviderType.LM_STUDIO
+        ? normalizeLocalModelId(data.FALLBACK_LLM_MODEL)
+        : data.FALLBACK_LLM_MODEL,
+    FALLBACK_LLM_API_KEY: data.FALLBACK_LLM_API_KEY || DEFAULT_LM_STUDIO_API_KEY,
+    FALLBACK_LLM_BASE_URL: data.FALLBACK_LLM_BASE_URL || null,
+  }));
 
 export type LlmEnv = z.infer<typeof llmEnvSchema>;

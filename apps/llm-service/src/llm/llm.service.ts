@@ -29,7 +29,7 @@ import {
   buildLlmCompletionResponse,
   extractPromptMessages,
   formatProviderErrorLog,
-  prepareBootstrapLlmCall,
+  prepareFallbackLlmCall,
   sanitizeProviderErrorMessage,
 } from './llm-call-builder';
 import { LlmProviderClientFactory } from './provider-client.factory';
@@ -125,19 +125,21 @@ export class LlmService {
       (isTestEnv || hasDatabaseUrl);
 
     if (!shouldQueryDb || !this.llmConfigRepository || !this.apiKeyCryptoService) {
-      return prepareBootstrapLlmCall(dto, this.config, clientFactory);
+      return this.resolveFallbackChatCall(dto, clientFactory, 'database_not_configured');
     }
 
     const snapshot = await this.llmConfigRepository.getRuntimeResolutionSnapshot();
     if (!snapshot.hasAnyProvider) {
-      return prepareBootstrapLlmCall(dto, this.config, clientFactory);
+      return this.resolveFallbackChatCall(dto, clientFactory, 'no_providers_in_db');
+    }
+
+    const resolvedPrimary = await this.resolvePrimaryTarget(dto.model?.trim(), snapshot);
+    if (!resolvedPrimary) {
+      return this.resolveFallbackChatCall(dto, clientFactory, 'no_active_model_in_db');
     }
 
     const { instructions, messages } = extractPromptMessages(dto);
-    const { primaryProvider, targetModel, attachFallback } = await this.resolvePrimaryTarget(
-      dto.model?.trim(),
-      snapshot,
-    );
+    const { primaryProvider, targetModel, attachFallback } = resolvedPrimary;
 
     if (!primaryProvider.encryptedApiKey) {
       throw new ServiceUnavailableException(
@@ -178,6 +180,23 @@ export class LlmService {
     };
   }
 
+  private resolveFallbackChatCall(
+    dto: LlmChatCompletionRequestDto,
+    clientFactory: LlmProviderClientFactory,
+    reason: 'database_not_configured' | 'no_providers_in_db' | 'no_active_model_in_db',
+  ): PreparedChatCall {
+    const prepared = prepareFallbackLlmCall(dto, this.config, clientFactory);
+    this.logger.warn(
+      JSON.stringify({
+        event: 'llm.chat.using_fallback_model',
+        reason,
+        provider: this.config.getOrThrow('FALLBACK_LLM_PROVIDER'),
+        model: prepared.targetModel,
+      }),
+    );
+    return prepared;
+  }
+
   private async resolvePrimaryTarget(
     requestedModel: string | undefined,
     snapshot: LlmRuntimeResolutionSnapshot,
@@ -185,24 +204,20 @@ export class LlmService {
     primaryProvider: LlmProviderRecord;
     targetModel: string;
     attachFallback: boolean;
-  }> {
+  } | null> {
     let primaryProvider: LlmProviderRecord;
     let targetModel: string;
     let attachFallback = false;
+    const hasActiveTarget = Boolean(
+      snapshot.activeProvider?.enabled && snapshot.activeModel?.enabled,
+    );
 
     if (!requestedModel) {
-      if (
-        !snapshot.activeProvider ||
-        !snapshot.activeModel ||
-        !snapshot.activeProvider.enabled ||
-        !snapshot.activeModel.enabled
-      ) {
-        throw new ServiceUnavailableException(
-          'No active enabled LLM provider and model configured',
-        );
+      if (!hasActiveTarget) {
+        return null;
       }
-      primaryProvider = snapshot.activeProvider;
-      targetModel = snapshot.activeModel.modelId;
+      primaryProvider = snapshot.activeProvider!;
+      targetModel = snapshot.activeModel!.modelId;
       attachFallback = true;
     } else {
       const explicitMatch =
@@ -219,6 +234,8 @@ export class LlmService {
         primaryProvider = snapshot.activeProvider;
         targetModel = requestedModel;
         attachFallback = true;
+      } else if (!hasActiveTarget) {
+        return null;
       } else {
         throw new BadRequestException('Requested LLM model is not enabled or supported');
       }

@@ -7,8 +7,6 @@ import {
   DEFAULT_ROUTING_CONFIG_ID,
   type LlmProviderWithModels,
   type LlmRuntimeResolutionSnapshot,
-  type SeedInitialProviderRepoInput,
-  type SeedInitialProviderRepoResult,
   type UpdateModelRepoPatch,
   type UpdateProviderRepoPatch,
   type UpsertRoutingConfigRepoInput,
@@ -259,44 +257,6 @@ export class InMemoryLlmConfigRepository {
       activeModel: this.lookupById(this.models, rc?.activeModelId),
       fallbackProvider: this.lookupById(this.providers, rc?.fallbackProviderId),
       fallbackModel: this.lookupById(this.models, rc?.fallbackModelId),
-    };
-  }
-
-  async seedInitialProvider(
-    input: SeedInitialProviderRepoInput,
-  ): Promise<SeedInitialProviderRepoResult> {
-    if (this.providers.size > 0) {
-      return { seeded: false };
-    }
-
-    const created = await this.createProvider({
-      name: input.name,
-      type: input.type,
-      baseUrl: input.baseUrl,
-      encryptedApiKey: input.encryptedApiKey,
-      enabled: true,
-      timeoutMs: input.timeoutMs,
-      models: [
-        {
-          modelId: input.modelId,
-          displayName: input.displayName,
-          enabled: true,
-        },
-      ],
-    });
-
-    const routingConfig = await this.upsertRoutingConfig({
-      activeProviderId: created.id,
-      activeModelId: created.models[0].id,
-      fallbackProviderId: null,
-      fallbackModelId: null,
-      updatedBy: null,
-    });
-
-    return {
-      seeded: true,
-      provider: created,
-      routingConfig,
     };
   }
 

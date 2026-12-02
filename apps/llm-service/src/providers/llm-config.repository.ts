@@ -69,22 +69,6 @@ export interface UpsertRoutingConfigRepoInput {
   updatedBy: string | null;
 }
 
-export interface SeedInitialProviderRepoInput {
-  name: string;
-  type: LlmProviderType;
-  baseUrl: string | null;
-  encryptedApiKey: string;
-  timeoutMs: number;
-  modelId: string;
-  displayName: string;
-}
-
-export interface SeedInitialProviderRepoResult {
-  seeded: boolean;
-  provider?: LlmProviderWithModels;
-  routingConfig?: LlmRoutingConfigRecord;
-}
-
 function emptyRuntimeSnapshot(hasAnyProvider: boolean): LlmRuntimeResolutionSnapshot {
   return {
     hasAnyProvider,
@@ -419,68 +403,6 @@ export class LlmConfigRepository {
         ? (modelMap.get(routingConfig.fallbackModelId) ?? null)
         : null,
     };
-  }
-
-  async seedInitialProvider(
-    input: SeedInitialProviderRepoInput,
-  ): Promise<SeedInitialProviderRepoResult> {
-    return this.db.transaction(async (tx) => {
-      const existing = await tx.select({ id: llmProviders.id }).from(llmProviders).limit(1);
-      if (existing.length > 0) {
-        return { seeded: false };
-      }
-
-      const now = new Date();
-      const [provider] = await tx
-        .insert(llmProviders)
-        .values(this.buildProviderInsertRow({ ...input, enabled: true }, now))
-        .returning();
-
-      const [model] = await tx
-        .insert(llmModels)
-        .values({
-          providerId: provider.id,
-          modelId: input.modelId,
-          displayName: input.displayName,
-          enabled: true,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-
-      const [routingConfig] = await tx
-        .insert(llmRoutingConfig)
-        .values({
-          id: DEFAULT_ROUTING_CONFIG_ID,
-          activeProviderId: provider.id,
-          activeModelId: model.id,
-          fallbackProviderId: null,
-          fallbackModelId: null,
-          updatedBy: null,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .onConflictDoUpdate({
-          target: llmRoutingConfig.id,
-          set: {
-            activeProviderId: provider.id,
-            activeModelId: model.id,
-            fallbackProviderId: null,
-            fallbackModelId: null,
-            updatedAt: now,
-          },
-        })
-        .returning();
-
-      return {
-        seeded: true,
-        provider: {
-          ...provider,
-          models: [model],
-        },
-        routingConfig,
-      };
-    });
   }
 
   private buildProviderInsertRow(input: Omit<CreateProviderRepoInput, 'models'>, now: Date) {
