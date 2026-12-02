@@ -6,36 +6,37 @@
 
 ## 1. Inter-Service & HTTP Flow
 
-1. **Trigger (`POST /admin/benchmarks`)**:
+1. **Trigger (`POST /benchmarks`)**:
    - Admin submits `GatewayStartBenchmarkRunDto` (`totalRequests`, `modes`, optional `concurrency`, `fixedThreshold`, `model`, `clearCacheBeforeEachMode`, `ensureKbIngested`).
-   - `GatewayBenchmarksController` (guarded by `GatewayAccessPolicy.manageBenchmarks`) forwards `SERVICE_TCP_PATTERNS.BENCHMARKS_START` over `Transport.TCP` with signed internal identity headers plus transient `authCookie` and `requestOrigin`.
+   - `GatewayBenchmarksController` (guarded by `GatewayAccessPolicy.manageBenchmarks`, `ADMIN` only) forwards `SERVICE_TCP_PATTERNS.BENCHMARKS_START` over `Transport.TCP` with signed internal identity headers plus transient `authCookie` and `requestOrigin`.
    - `BenchmarkService` creates a `benchmark_runs` row (`queued`) and `benchmark_mode_results` rows (`pending`), launches `BenchmarkRunnerService.launch(...)` without awaiting completion, and returns **`202 Accepted`**.
 
 2. **Background Execution**:
    - `BenchmarkRunnerService` loads `tests/load/data/dataset_2000.jsonl` and selects a deterministic subset (~50% `base`, ~40% `paraphrase`, ~10% `hard_negative`, ordered `base` first so cache warm-up precedes paraphrase and hard-negative evaluation).
-   - Optionally ingests missing `source_id` documents from `tests/load/data/telecom-kb.md` into `knowledge-base-service` via `api-gateway`.
+   - Optionally triggers `POST /knowledge-base/seed/telecom` so `knowledge-base-service` idempotently ingests any missing `source_id` documents from `tests/load/data/telecom-kb.md`.
    - For each selected `CacheMode` (`disabled`, `fixed`, `adaptive`):
-     - Updates semantic cache settings (`PATCH /admin/semantic-cache/settings`) and optionally clears entries (`DELETE /admin/semantic-cache/entries`).
+     - Updates semantic cache settings (`PATCH /semantic-cache/settings`) and optionally clears entries (`DELETE /semantic-cache/entries`).
      - Runs a bounded worker pool (`concurrency` virtual users), creating a dialog per VU (`POST /dialogs`) and sending queries (`POST /dialogs/:id/messages`).
      - Traffic flows through `api-gateway`, so `MetricsService`, Prometheus, Grafana, and PostgreSQL record real metrics automatically.
-     - Computes latency percentiles (`min`, `avg`, `p50`, `p95`, `p99`, `max`), `rps`, `errorRate`, `cacheHitRate`, `paraphraseHitRate`, `cacheFalseHitRate`, `hardNegativeFalseHitRate`, `cacheSourceLinkageRate`, `responseAccuracy`, token/cost savings, DB snapshots (`/admin/semantic-cache/stats`, `/admin/dialogs/stats`), best-effort Prometheus HTTP API snapshots (`/api/v1/query`), and time-scoped Grafana deep links (`/d/semcache-overview?from=...&to=...`).
+     - Computes latency percentiles (`min`, `avg`, `p50`, `p95`, `p99`, `max`), `rps`, `errorRate`, `cacheHitRate`, `paraphraseHitRate`, `cacheFalseHitRate`, `hardNegativeFalseHitRate`, `cacheSourceLinkageRate`, `responseAccuracy`, token/cost savings, DB snapshots (`/semantic-cache/stats`, `/dialogs/stats`), best-effort Prometheus HTTP API snapshots (`/api/v1/query`), and time-scoped Grafana deep links (`/d/semcache-overview?from=...&to=...`).
    - Restores the original semantic cache settings in `finally`.
 
 3. **Polling & Admin UI**:
-   - The Frontend Admin UI (`AdminBenchmarksPanel` in `apps/frontend/src/features/admin/ui/admin-benchmarks-panel.tsx`) polls `GET /admin/benchmarks/:id` every `2000ms` via TanStack Query while `status` is `queued` or `running`, shows a live progress bar, fires a completion/failure `sonner` toast when finished, and renders side-by-side mode comparison tables, charts, Grafana links, and run history.
+   - The Frontend Admin UI (`AdminBenchmarksPanel` in `apps/frontend/src/features/admin/ui/admin-benchmarks-panel.tsx`) polls `GET /benchmarks/:id` every `2000ms` via TanStack Query while `status` is `queued` or `running`, shows a live progress bar, fires a completion/failure `sonner` toast when finished, and renders side-by-side mode comparison tables, charts, Grafana links, and run history.
 
 ---
 
 ## 2. TCP Patterns & REST Endpoints
 
-| REST Endpoint (`api-gateway`) | TCP Pattern (`SERVICE_TCP_PATTERNS`) | Purpose |
+| REST Endpoint (`api-gateway`, `ADMIN` only) | TCP Pattern (`SERVICE_TCP_PATTERNS`) | Purpose |
 | :--- | :--- | :--- |
-| `GET /admin/benchmarks/dataset` | `benchmarks.dataset.info` | Dataset counts, KB availability, Grafana base URL |
-| `POST /admin/benchmarks` | `benchmarks.start` | Start background benchmark run (`202 Accepted`) |
-| `GET /admin/benchmarks` | `benchmarks.list` | List historical and active runs |
-| `GET /admin/benchmarks/:id` | `benchmarks.get` | Poll run status & per-mode metrics |
-| `POST /admin/benchmarks/:id/cancel` | `benchmarks.cancel` | Abort an active run |
-| `DELETE /admin/benchmarks/:id` | `benchmarks.delete` | Delete a finished run |
+| `GET /benchmarks/dataset` | `benchmarks.dataset.info` | Dataset counts, KB availability, Grafana base URL |
+| `POST /benchmarks` | `benchmarks.start` | Start background benchmark run (`202 Accepted`) |
+| `GET /benchmarks` | `benchmarks.list` | List historical and active runs |
+| `GET /benchmarks/:id` | `benchmarks.get` | Poll run status & per-mode metrics |
+| `POST /benchmarks/:id/cancel` | `benchmarks.cancel` | Abort an active run |
+| `DELETE /benchmarks/:id` | `benchmarks.delete` | Delete a finished run |
+| `DELETE /benchmarks` | `benchmarks.deleteAll` | Delete all finished runs |
 
 ---
 
