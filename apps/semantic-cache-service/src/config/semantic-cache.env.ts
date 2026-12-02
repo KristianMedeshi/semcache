@@ -12,34 +12,23 @@ import { SEMANTIC_CACHE_VALIDATION_LIMITS } from '@semcache/shared-dtos';
 import { CacheMode } from '@semcache/shared-types';
 
 const thresholdNumber = (fieldName: string, defaultValue: number) =>
-  z.coerce
-    .number()
-    .min(SEMANTIC_CACHE_VALIDATION_LIMITS.MIN_THRESHOLD, `${fieldName} must be between 0 and 1`)
-    .max(SEMANTIC_CACHE_VALIDATION_LIMITS.MAX_THRESHOLD, `${fieldName} must be between 0 and 1`)
-    .default(defaultValue);
-
-const optionalThresholdNumber = (fieldName: string) =>
   z.preprocess(
     emptyToUndefined,
     z.coerce
       .number()
       .min(SEMANTIC_CACHE_VALIDATION_LIMITS.MIN_THRESHOLD, `${fieldName} must be between 0 and 1`)
       .max(SEMANTIC_CACHE_VALIDATION_LIMITS.MAX_THRESHOLD, `${fieldName} must be between 0 and 1`)
-      .optional(),
+      .default(defaultValue),
   );
 
-const optionalCacheModeSchema = () =>
-  z.preprocess((val) => {
-    const cleaned = emptyToUndefined(val);
-    if (typeof cleaned === 'string') {
-      const normalized = cleaned.trim().toLowerCase();
-      if (normalized === 'none' || normalized === 'no-cache') {
-        return CacheMode.DISABLED;
-      }
-      return normalized;
-    }
+const cacheModeSchema = z.preprocess((val) => {
+  const cleaned = emptyToUndefined(val);
+  if (typeof cleaned !== 'string') {
     return cleaned;
-  }, z.enum(CacheMode).optional());
+  }
+  const normalized = cleaned.trim().toLowerCase();
+  return normalized === 'none' || normalized === 'no-cache' ? CacheMode.DISABLED : normalized;
+}, z.enum(CacheMode).default(CacheMode.ADAPTIVE));
 
 export const semanticCacheEnvSchema = baseEnvSchema
   .extend({
@@ -47,8 +36,11 @@ export const semanticCacheEnvSchema = baseEnvSchema
     SEMANTIC_CACHE_SERVICE_PORT: positiveInt('SEMANTIC_CACHE_SERVICE_PORT').optional(),
     DATABASE_URL: defaultString(''),
     INTERNAL_SERVICE_SECRET: defaultString(''),
-    CACHE_MODE: optionalCacheModeSchema(),
-    FIXED_THRESHOLD: optionalThresholdNumber('FIXED_THRESHOLD'),
+    CACHE_MODE: cacheModeSchema,
+    FIXED_THRESHOLD: thresholdNumber(
+      'FIXED_THRESHOLD',
+      SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
+    ),
     SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD: thresholdNumber(
       'SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD',
       SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_BASE_THRESHOLD,

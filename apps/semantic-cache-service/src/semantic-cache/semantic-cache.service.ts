@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type {
   CacheInvalidationResponseDto,
@@ -26,39 +26,12 @@ import {
 import { ThresholdCalculatorService } from './threshold-calculator.service';
 
 @Injectable()
-export class SemanticCacheService implements OnModuleInit {
-  private readonly logger = new Logger(SemanticCacheService.name);
-
+export class SemanticCacheService {
   constructor(
     private readonly repository: SemanticCacheRepository,
     private readonly thresholdCalculator: ThresholdCalculatorService,
     private readonly config: ConfigService<SemanticCacheEnv, true>,
   ) {}
-
-  async onModuleInit(): Promise<void> {
-    const modeOverride = this.config.get('CACHE_MODE');
-    const fixedThresholdOverride = this.config.get('FIXED_THRESHOLD');
-    const databaseUrl = this.config.get('DATABASE_URL');
-    if (
-      (modeOverride === undefined && fixedThresholdOverride === undefined) ||
-      databaseUrl.length === 0
-    ) {
-      return;
-    }
-
-    try {
-      await this.updateSettings({
-        mode: modeOverride,
-        fixedThreshold: fixedThresholdOverride,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Skipping CACHE_MODE/FIXED_THRESHOLD startup sync (migrations may not have run yet): ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`,
-      );
-    }
-  }
 
   async lookup(dto: SemanticCacheLookupRequestDto): Promise<SemanticCacheLookupResponseDto> {
     const settingsRecord = await this.repository.getOrCreateSettings(

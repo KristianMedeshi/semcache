@@ -3,7 +3,6 @@ import type { ConfigService } from '@semcache/shared-config';
 import {
   type CacheKnowledgeSourceReferenceDto,
   DEFAULT_SEMANTIC_CACHE_CATEGORY_WEIGHTS,
-  SEMANTIC_CACHE_VALIDATION_LIMITS,
   type SemanticCacheCategoryStatsDto,
   type SemanticCacheCategoryWeightsDto,
   type UpdateSemanticCacheSettingsRequestDto,
@@ -17,9 +16,8 @@ export function buildDefaultSettingsSeed(
   config: ConfigService<SemanticCacheEnv, true>,
 ): DefaultSettingsSeed {
   return {
-    mode: config.get('CACHE_MODE') ?? CacheMode.ADAPTIVE,
-    fixedThreshold:
-      config.get('FIXED_THRESHOLD') ?? SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
+    mode: config.get('CACHE_MODE'),
+    fixedThreshold: config.get('FIXED_THRESHOLD'),
     adaptiveBaseThreshold: config.get('SEMANTIC_CACHE_ADAPTIVE_BASE_THRESHOLD'),
     minAdaptiveThreshold: config.get('SEMANTIC_CACHE_MIN_ADAPTIVE_THRESHOLD'),
     maxAdaptiveThreshold: config.get('SEMANTIC_CACHE_MAX_ADAPTIVE_THRESHOLD'),

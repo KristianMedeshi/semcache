@@ -184,26 +184,28 @@ describe('SemanticCacheService', () => {
     expect(entries.has(linked.id)).toBe(true);
   });
 
-  it('syncs CACHE_MODE=none|fixed|adaptive and FIXED_THRESHOLD on module init', async () => {
+  it('seeds initial settings from CACHE_MODE and FIXED_THRESHOLD without overriding persisted ones', async () => {
     const prevEnv = { ...process.env };
     try {
       process.env.NODE_ENV = 'test';
-      process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test';
       process.env.CACHE_MODE = 'none';
-      process.env.FIXED_THRESHOLD = '0.9';
+      process.env.FIXED_THRESHOLD = '0.8';
 
       const config = createValidatedConfigService(semanticCacheEnvSchema, { loadEnvFiles: false });
-      const mockRepo = new InMemorySemanticCacheRepository();
       const service = new SemanticCacheService(
-        mockRepo as unknown as SemanticCacheRepository,
+        new InMemorySemanticCacheRepository() as unknown as SemanticCacheRepository,
         new ThresholdCalculatorService(),
         config,
       );
 
-      await service.onModuleInit();
-      const settings = await service.getSettings();
-      expect(settings.mode).toBe(CacheMode.DISABLED);
-      expect(settings.fixedThreshold).toBe(0.9);
+      const seeded = await service.getSettings();
+      expect(seeded.mode).toBe(CacheMode.DISABLED);
+      expect(seeded.fixedThreshold).toBe(0.8);
+
+      await service.updateSettings({ mode: CacheMode.FIXED, fixedThreshold: 0.95 });
+      const persisted = await service.getSettings();
+      expect(persisted.mode).toBe(CacheMode.FIXED);
+      expect(persisted.fixedThreshold).toBe(0.95);
     } finally {
       process.env = prevEnv;
     }
