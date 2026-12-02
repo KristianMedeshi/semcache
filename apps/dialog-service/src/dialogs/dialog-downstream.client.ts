@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   BadRequestException,
   HttpException,
+  HttpStatus,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -41,10 +42,10 @@ import {
   classifyQueryCategory,
 } from './dialog-turn.helpers';
 
-const KB_RETRIEVAL_TIMEOUT_MS = 5_000;
-const CACHE_EMBEDDING_TIMEOUT_MS = 10_000;
-const CACHE_LOOKUP_TIMEOUT_MS = 5_000;
-const CACHE_STORE_TIMEOUT_MS = 5_000;
+const KB_RETRIEVAL_TIMEOUT_MS = 20_000;
+const CACHE_EMBEDDING_TIMEOUT_MS = 30_000;
+const CACHE_LOOKUP_TIMEOUT_MS = 15_000;
+const CACHE_STORE_TIMEOUT_MS = 15_000;
 
 export function translateLlmRpcError(
   error: unknown,
@@ -56,6 +57,9 @@ export function translateLlmRpcError(
     const message = formatRpcErrorMessage(rpcError, 'LLM service error');
     if (rpcError.statusCode === 400) {
       return new BadRequestException(message);
+    }
+    if (rpcError.statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+      return new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
     }
     if (rpcError.statusCode === 503) {
       return new ServiceUnavailableException(message);

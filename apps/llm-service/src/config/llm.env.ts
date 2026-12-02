@@ -12,6 +12,7 @@ import { LlmProviderType } from '@semcache/shared-types';
 import { parseEncryptionKey } from '../crypto/api-key-crypto.service';
 
 const DEFAULT_LLM_TIMEOUT_MS = 180_000;
+const DEFAULT_LLM_MAX_RPM = 900;
 
 export interface LlmProviderDefaults {
   baseUrl: string;
@@ -110,6 +111,14 @@ export const llmEnvSchema = baseEnvSchema
     FALLBACK_LLM_API_KEY: defaultString(''),
     FALLBACK_LLM_BASE_URL: defaultString('').transform((val) => val.replace(/\/+$/, '')),
     LLM_TIMEOUT_MS: positiveInt('LLM_TIMEOUT_MS').default(DEFAULT_LLM_TIMEOUT_MS),
+    LLM_MAX_RPM: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number({ message: 'LLM_MAX_RPM must be a non-negative integer' })
+        .int('LLM_MAX_RPM must be a non-negative integer')
+        .min(0, 'LLM_MAX_RPM must be a non-negative integer')
+        .default(DEFAULT_LLM_MAX_RPM),
+    ),
     INTERNAL_SERVICE_SECRET: defaultString(''),
   })
   .superRefine(checkInternalSecret)

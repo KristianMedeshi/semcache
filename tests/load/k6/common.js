@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { SharedArray } from 'k6/data';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
@@ -19,6 +19,7 @@ export const FIXED_THRESHOLD = Number.parseFloat(__ENV.FIXED_THRESHOLD || '0.90'
 export const DATASET_PATH = __ENV.DATASET_PATH || '../data/dataset_2000.jsonl';
 export const MODEL = (__ENV.MODEL || '').trim();
 export const REQUEST_TIMEOUT = __ENV.REQUEST_TIMEOUT || '90s';
+export const MAX_LLM_RPM = Math.max(0, Number.parseInt(__ENV.MAX_LLM_RPM || '0', 10));
 export const CLEAR_CACHE_ON_START =
   (__ENV.CLEAR_CACHE_ON_START || 'true').trim().toLowerCase() === 'true';
 
@@ -190,7 +191,7 @@ export function ensureVuDialog(customerCookie) {
   return vuDialogId;
 }
 
-export function executeQuery(dialogId, item, docIdToSourceId, customerCookie) {
+export function executeQuery(dialogId, item, docIdToSourceId, customerCookie, vus = 1) {
   const tags = {
     cache_mode: CACHE_MODE,
     query_type: item.type,
@@ -266,7 +267,6 @@ export function executeQuery(dialogId, item, docIdToSourceId, customerCookie) {
     tokensSaved.add(BASELINE_TOKENS_PER_REQ, tags);
     estimatedCostSavedUsd.add(computeCostUsd(savedPrompt, savedCompletion), tags);
   } else {
-    cacheFalseHitRate.add(false, tags);
     if (item.type === 'hard_negative') {
       hardNegativeFalseHitRate.add(false, tags);
     }
@@ -278,6 +278,15 @@ export function executeQuery(dialogId, item, docIdToSourceId, customerCookie) {
     if (totalTokens > 0) {
       tokensConsumed.add(totalTokens, tags);
       estimatedCostUsd.add(computeCostUsd(promptTokens, completionTokens), tags);
+    }
+
+    if (MAX_LLM_RPM > 0 && vus > 0) {
+      const targetCycleSec = (vus * 60) / MAX_LLM_RPM;
+      const elapsedSec = (res.timings?.duration || 0) / 1000;
+      const paceSleepSec = targetCycleSec - elapsedSec;
+      if (paceSleepSec > 0) {
+        sleep(paceSleepSec);
+      }
     }
   }
 }

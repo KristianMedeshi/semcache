@@ -44,6 +44,9 @@ export function AdminBenchmarksPanel() {
   const [fixedThreshold, setFixedThreshold] = useState<number>(
     BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
   );
+  const [maxLlmRpm, setMaxLlmRpm] = useState<number>(
+    BENCHMARK_VALIDATION_LIMITS.DEFAULT_MAX_LLM_RPM,
+  );
   const [selectedModes, setSelectedModes] = useState<CacheMode[]>([
     CacheMode.DISABLED,
     CacheMode.FIXED,
@@ -51,6 +54,7 @@ export function AdminBenchmarksPanel() {
   ]);
   const [clearCacheBeforeEachMode, setClearCacheBeforeEachMode] = useState(true);
   const [ensureKbIngested, setEnsureKbIngested] = useState(true);
+  const [runInvalidationTest, setRunInvalidationTest] = useState(true);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
@@ -124,6 +128,8 @@ export function AdminBenchmarksPanel() {
         fixedThreshold,
         clearCacheBeforeEachMode,
         ensureKbIngested,
+        maxLlmRpm,
+        runInvalidationTest,
       });
       setSelectedRunId(created.id);
       previousStatusRef.current = { id: created.id, status: created.status };
@@ -205,7 +211,7 @@ export function AdminBenchmarksPanel() {
           <CardDescription>{t('admin.benchmarks.configDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="benchmark-total-requests">
                 {t('admin.benchmarks.totalRequestsLabel')}
@@ -292,6 +298,33 @@ export function AdminBenchmarksPanel() {
                 }
               />
             </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="benchmark-max-llm-rpm">
+                {t('admin.benchmarks.maxLlmRpmLabel')}
+              </Label>
+              <Input
+                id="benchmark-max-llm-rpm"
+                type="number"
+                min={BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM}
+                max={BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM}
+                value={maxLlmRpm}
+                onChange={(e) =>
+                  setMaxLlmRpm(
+                    Math.max(
+                      BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
+                      Math.min(
+                        BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM,
+                        Number(e.target.value) || BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
+                      ),
+                    ),
+                  )
+                }
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {t('admin.benchmarks.maxLlmRpmHint')}
+              </p>
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -333,6 +366,15 @@ export function AdminBenchmarksPanel() {
                 className="size-4 accent-primary"
               />
               <span>{t('admin.benchmarks.ensureKbLabel')}</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={runInvalidationTest}
+                onChange={(e) => setRunInvalidationTest(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              <span>{t('admin.benchmarks.runInvalidationTestLabel')}</span>
             </label>
           </div>
 

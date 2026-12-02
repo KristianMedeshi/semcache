@@ -8,6 +8,7 @@ import { LlmConfigRepository } from '../providers/llm-config.repository';
 import { LlmProvidersController } from '../providers/llm-providers.controller';
 import { LlmProvidersService } from '../providers/llm-providers.service';
 import { LlmController } from './llm.controller';
+import { LlmRateLimiterService } from './llm-rate-limiter.service';
 import { LlmService } from './llm.service';
 import { LlmPolicy } from './policies/llm.policy';
 import {
@@ -45,9 +46,10 @@ import {
     LlmConfigRepository,
     LlmProviderClientFactory,
     LlmProvidersService,
+    LlmRateLimiterService,
     LlmService,
     LlmPolicy,
   ],
-  exports: [LlmService, LlmProvidersService, LlmConfigRepository, ApiKeyCryptoService],
+  exports: [LlmService, LlmProvidersService, LlmRateLimiterService, LlmConfigRepository, ApiKeyCryptoService],
 })
 export class LlmModule {}

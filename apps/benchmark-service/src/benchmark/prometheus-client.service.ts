@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type { BenchmarkPrometheusSnapshotDto } from '@semcache/shared-dtos';
+import type { CacheMode } from '@semcache/shared-types';
 import type { BenchmarkEnv } from '../config/benchmark.env';
+import { abortableSleep } from './llm-rate-limiter.util';
 
 interface PrometheusQueryResponse {
   status?: string;
@@ -31,31 +33,46 @@ export class PrometheusClientService {
     if (!this.grafanaUrl || !startedAt) {
       return null;
     }
-    const fromMs = Math.max(0, startedAt.getTime() - 5_000);
-    const toMs = (finishedAt ?? new Date()).getTime() + 5_000;
-    return `${this.grafanaUrl}/d/semcache-overview?from=${fromMs}&to=${toMs}`;
+    const fromMs = Math.max(0, startedAt.getTime() - 30_000);
+    const rawToMs = (finishedAt ?? new Date()).getTime() + 30_000;
+    const toMs = Math.max(rawToMs, fromMs + 60_000);
+    const refreshSuffix = finishedAt ? '' : '&refresh=5s';
+    return `${this.grafanaUrl}/d/semcache-overview?from=${fromMs}&to=${toMs}${refreshSuffix}`;
   }
 
-  async collectModeSnapshot(durationSeconds: number): Promise<BenchmarkPrometheusSnapshotDto | null> {
+  async collectModeSnapshot(
+    durationSeconds: number,
+    mode?: CacheMode,
+    signal?: AbortSignal,
+  ): Promise<BenchmarkPrometheusSnapshotDto | null> {
     if (!this.prometheusUrl) {
       return null;
     }
 
-    const windowSec = Math.max(15, Math.ceil(durationSeconds) + 10);
+    if (process.env.NODE_ENV !== 'test' && !signal?.aborted) {
+      // Allow Prometheus (5s scrape interval) to flush the final counters for this mode
+      await abortableSleep(5_500, signal).catch(() => undefined);
+      if (signal?.aborted) {
+        return null;
+      }
+    }
+
+    const windowSec = Math.max(30, Math.ceil(durationSeconds) + 15);
     const windowExpr = `${windowSec}s`;
+    const modeFilter = mode ? `mode="${mode}",` : '';
 
     try {
       const [httpRequestsTotal, cacheHitsTotal, cacheMissesTotal, cacheBypassesTotal, llmTokensTotal, gatewayP95Sec] =
         await Promise.all([
           this.queryScalar(`sum(increase(semcache_http_requests_total[${windowExpr}]))`),
           this.queryScalar(
-            `sum(increase(semcache_cache_lookups_total{status="HIT"}[${windowExpr}]))`,
+            `sum(increase(semcache_cache_lookups_total{${modeFilter}status="HIT"}[${windowExpr}]))`,
           ),
           this.queryScalar(
-            `sum(increase(semcache_cache_lookups_total{status="MISS"}[${windowExpr}]))`,
+            `sum(increase(semcache_cache_lookups_total{${modeFilter}status="MISS"}[${windowExpr}]))`,
           ),
           this.queryScalar(
-            `sum(increase(semcache_cache_lookups_total{status="BYPASS"}[${windowExpr}]))`,
+            `sum(increase(semcache_cache_lookups_total{${modeFilter}status="BYPASS"}[${windowExpr}]))`,
           ),
           this.queryScalar(`sum(increase(semcache_llm_tokens_total{type="total"}[${windowExpr}]))`),
           this.queryScalar(

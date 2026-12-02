@@ -1,0 +1,24 @@
+services:
+  prometheus:
+    network_mode: host
+    ports: !reset []
+    networks: !reset {}
+    extra_hosts: !reset []
+    volumes:
+      - ../monitoring/prometheus/prometheus.local.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    network_mode: host
+    ports: !reset []
+    networks: !reset {}
+    environment:
+      GF_SERVER_HTTP_PORT: ${GRAFANA_PORT:-3100}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ../monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../monitoring/grafana/prometheus.local.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana

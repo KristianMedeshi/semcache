@@ -43,17 +43,30 @@ Isolated Docker Compose stack running production microservice builds with real s
 
    _(To run against OpenRouter instead of the `mock-llm` sidecar, start with `FALLBACK_LLM_PROVIDER=openrouter FALLBACK_LLM_MODEL=openrouter/free FALLBACK_LLM_API_KEY=<your_key> FALLBACK_LLM_BASE_URL= docker compose -f tests/load/docker-compose.loadtest.yml up -d --build`.)_
 
-3. **Run comparative benchmarks (`none`, `fixed`, `adaptive`) with Prometheus Remote Write:**
+3. **Run comparative benchmarks (`none`, `fixed`, `adaptive`) with 2,000 requests per mode:**
 
-   ```bash
-   for mode in none fixed adaptive; do
-     node tests/load/scripts/clear-cache.mjs
-     K6_PROMETHEUS_RW_SERVER_URL=http://127.0.0.1:19090/api/v1/write \
-     K6_PROMETHEUS_RW_TREND_STATS="p(50),p(95),p(99),avg,min,max" \
-     CACHE_MODE=$mode FIXED_THRESHOLD=0.90 \
-       k6 run --out experimental-prometheus-rw tests/load/k6/benchmark.js
-   done
-   ```
+   **Option A — via Admin UI (`benchmark-service`, recommended for live cloud LLM APIs):**
+   Open `/admin` -> **Load Benchmarks**, select `2000` requests per mode, all 3 modes (`Disabled`, `Fixed`, `Adaptive`), `Max LLM RPM = 900` (enforces <= 1,000 RPM limit on Gemini/OpenRouter while running cache hits unthrottled), and **Verify live KB invalidation after run**. Results are persisted in PostgreSQL, exported to `results/benchmark-<timestamp>-<id>.json`, and linked directly to Grafana (`SemCache Overview`).
+
+   **Option B — via k6 CLI (`tests/load/k6/benchmark.js`) with Prometheus Remote Write:**
+   - Against local `mock-llm` (`LLM_MAX_RPM=0`):
+     ```bash
+     for mode in none fixed adaptive; do
+       node tests/load/scripts/clear-cache.mjs
+       K6_PROMETHEUS_RW_SERVER_URL=http://127.0.0.1:19090/api/v1/write \
+       K6_PROMETHEUS_RW_TREND_STATS="p(50),p(95),p(99),avg,min,max" \
+       CACHE_MODE=$mode FIXED_THRESHOLD=0.90 TOTAL_REQUESTS=2000 VUS=4 \
+         k6 run --out experimental-prometheus-rw tests/load/k6/benchmark.js
+     done
+     ```
+   - Against live cloud LLM APIs (enforce `MAX_LLM_RPM=900` on cache misses/bypasses):
+     ```bash
+     for mode in none fixed adaptive; do
+       node tests/load/scripts/clear-cache.mjs
+       CACHE_MODE=$mode FIXED_THRESHOLD=0.90 TOTAL_REQUESTS=2000 VUS=4 MAX_LLM_RPM=900 \
+         k6 run tests/load/k6/benchmark.js
+     done
+     ```
 
 4. **Run ramping stress test:**
 

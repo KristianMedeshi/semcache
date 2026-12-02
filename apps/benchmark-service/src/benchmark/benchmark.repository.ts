@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   BenchmarkDbStatsSnapshotDto,
+  BenchmarkInvalidationTestResultDto,
   BenchmarkLatencyStatsDto,
   BenchmarkModeResultDto,
   BenchmarkPrometheusSnapshotDto,
@@ -16,6 +17,7 @@ import {
   benchmarkModeResults,
   benchmarkRuns,
 } from '../db/schema';
+import { evaluateHypotheses } from './benchmark-stats.util';
 
 export interface CreateBenchmarkRunInput {
   totalRequestsPerMode: number;
@@ -26,6 +28,8 @@ export interface CreateBenchmarkRunInput {
   totalPlannedRequests: number;
   clearCacheBeforeEachMode: boolean;
   ensureKbIngested: boolean;
+  maxLlmRpm: number;
+  runInvalidationTest: boolean;
   triggeredBy: string | null;
 }
 
@@ -33,6 +37,7 @@ export interface UpdateBenchmarkRunInput {
   status?: BenchmarkRunStatus;
   currentMode?: CacheMode | null;
   completedRequests?: number;
+  invalidationResult?: BenchmarkInvalidationTestResultDto | null;
   grafanaUrl?: string | null;
   errorMessage?: string | null;
   startedAt?: Date | null;
@@ -94,6 +99,8 @@ export class BenchmarkRepository {
           totalPlannedRequests: input.totalPlannedRequests,
           clearCacheBeforeEachMode: input.clearCacheBeforeEachMode,
           ensureKbIngested: input.ensureKbIngested,
+          maxLlmRpm: input.maxLlmRpm,
+          runInvalidationTest: input.runInvalidationTest,
           triggeredBy: input.triggeredBy,
         })
         .returning();
@@ -232,6 +239,9 @@ export class BenchmarkRepository {
       progressPercent,
       clearCacheBeforeEachMode: record.clearCacheBeforeEachMode,
       ensureKbIngested: record.ensureKbIngested,
+      maxLlmRpm: record.maxLlmRpm,
+      runInvalidationTest: record.runInvalidationTest,
+      invalidationResult: record.invalidationResult ?? null,
       triggeredBy: record.triggeredBy,
       grafanaUrl: record.grafanaUrl,
       errorMessage: record.errorMessage,
@@ -278,9 +288,11 @@ export class BenchmarkRepository {
     run: BenchmarkRunRecord,
     modes: BenchmarkModeResultRecord[],
   ): BenchmarkRunDetailDto {
+    const modeResults = modes.map((mode) => this.toModeDto(mode));
     return {
       ...this.toSummaryDto(run),
-      modeResults: modes.map((mode) => this.toModeDto(mode)),
+      modeResults,
+      hypothesisValidation: evaluateHypotheses(modeResults),
     };
   }
 }

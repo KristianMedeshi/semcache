@@ -1,6 +1,19 @@
-import type { BenchmarkModeResultDto, BenchmarkRunDetailDto } from '@semcache/shared-dtos';
+import type {
+  BenchmarkHypothesisCheckDto,
+  BenchmarkModeResultDto,
+  BenchmarkRunDetailDto,
+} from '@semcache/shared-dtos';
 import { BenchmarkModeStatus } from '@semcache/shared-types';
-import { ExternalLink, Gauge, Sparkles, Timer, Zap } from 'lucide-react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  Gauge,
+  ShieldCheck,
+  Sparkles,
+  Timer,
+  XCircle,
+  Zap,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   formatLatencyMs,
@@ -30,6 +43,39 @@ function getStatusBadgeVariant(
     default:
       return 'outline';
   }
+}
+
+function HypothesisStatusBadge({ passed }: { passed: boolean | null }) {
+  const { t } = useTranslation();
+  if (passed === true) {
+    return <Badge variant="success">{t('admin.benchmarks.hypotheses.passed')}</Badge>;
+  }
+  if (passed === false) {
+    return (
+      <Badge variant="outline" className="border-destructive/50 text-destructive">
+        {t('admin.benchmarks.hypotheses.failed')}
+      </Badge>
+    );
+  }
+  return <Badge variant="secondary">{t('admin.benchmarks.hypotheses.pending')}</Badge>;
+}
+
+function HypothesisRow({
+  title,
+  check,
+}: {
+  title: string;
+  check: BenchmarkHypothesisCheckDto;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-xs font-semibold text-foreground">{title}</p>
+        <p className="text-xs text-muted-foreground">{check.summary}</p>
+      </div>
+      <HypothesisStatusBadge passed={check.passed} />
+    </div>
+  );
 }
 
 export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
@@ -323,6 +369,83 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
           </table>
         </CardContent>
       </Card>
+
+      {run.hypothesisValidation || run.invalidationResult ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {run.hypothesisValidation ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="size-4 text-primary" />
+                  <CardTitle className="text-sm font-semibold">
+                    {t('admin.benchmarks.hypotheses.title')}
+                  </CardTitle>
+                </div>
+                <HypothesisStatusBadge passed={run.hypothesisValidation.allPassed} />
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <HypothesisRow
+                  title={t('admin.benchmarks.hypotheses.h1Title')}
+                  check={run.hypothesisValidation.adaptiveHitRateGeFixed}
+                />
+                <HypothesisRow
+                  title={t('admin.benchmarks.hypotheses.h2Title')}
+                  check={run.hypothesisValidation.falseHitRateReduced2x}
+                />
+                <HypothesisRow
+                  title={t('admin.benchmarks.hypotheses.h3Title')}
+                  check={run.hypothesisValidation.costReduced40Percent}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {run.invalidationResult ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <div className="flex items-center gap-2">
+                  {run.invalidationResult.passed ? (
+                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <XCircle className="size-4 text-destructive" />
+                  )}
+                  <CardTitle className="text-sm font-semibold">
+                    {t('admin.benchmarks.invalidation.title')}
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant={run.invalidationResult.passed ? 'success' : 'outline'}
+                  className={
+                    run.invalidationResult.passed ? undefined : 'border-destructive/50 text-destructive'
+                  }
+                >
+                  {run.invalidationResult.passed
+                    ? t('admin.benchmarks.invalidation.passed')
+                    : t('admin.benchmarks.invalidation.failed')}
+                </Badge>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
+                  <span className="font-medium text-muted-foreground">
+                    {t('admin.benchmarks.invalidation.flowLabel')}
+                  </span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {run.invalidationResult.initialStatus ?? '—'} →{' '}
+                    {run.invalidationResult.warmHitStatus ?? '—'} → Reprocess →{' '}
+                    {run.invalidationResult.postUpdateStatus ?? '—'}
+                  </span>
+                </div>
+                <p className="text-muted-foreground">
+                  {run.invalidationResult.durationMs} {t('admin.msUnit')}
+                  {run.invalidationResult.errorMessage
+                    ? ` • ${run.invalidationResult.errorMessage}`
+                    : ''}
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

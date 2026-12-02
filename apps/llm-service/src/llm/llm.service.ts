@@ -3,6 +3,7 @@ import {
   BadGatewayException,
   BadRequestException,
   HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   Optional,
@@ -32,6 +33,7 @@ import {
   prepareFallbackLlmCall,
   sanitizeProviderErrorMessage,
 } from './llm-call-builder';
+import { LlmRateLimiterService } from './llm-rate-limiter.service';
 import { LlmProviderClientFactory } from './provider-client.factory';
 
 @Injectable()
@@ -44,12 +46,14 @@ export class LlmService {
     @Optional() private readonly llmConfigRepository?: LlmConfigRepository,
     @Optional() private readonly apiKeyCryptoService?: ApiKeyCryptoService,
     @Optional() private readonly providerClientFactory?: LlmProviderClientFactory,
+    @Optional() private readonly rateLimiter?: LlmRateLimiterService,
   ) {}
 
   async generateChatCompletion(
     dto: LlmChatCompletionRequestDto,
   ): Promise<LlmChatCompletionResponseDto> {
-    const { targetModel, callOptions, secrets } = await this.resolveChatCall(dto);
+    const { providerType, targetModel, callOptions, secrets } = await this.resolveChatCall(dto);
+    await this.rateLimiter?.acquire(providerType);
     const startedAt = performance.now();
 
     try {
@@ -66,7 +70,11 @@ export class LlmService {
       let abortStream: (() => void) | undefined;
 
       const run = async () => {
-        const { targetModel, callOptions, secrets } = await this.resolveChatCall(dto);
+        const { providerType, targetModel, callOptions, secrets } = await this.resolveChatCall(dto);
+        await this.rateLimiter?.acquire(providerType);
+        if (aborted) {
+          return;
+        }
         const startedAt = performance.now();
         const stream = this.aiService.streamText(callOptions);
         abortStream = () => stream.abort();
@@ -166,6 +174,7 @@ export class LlmService {
     );
 
     return {
+      providerType: primaryProvider.type as LlmProviderType,
       targetModel,
       callOptions: buildAiCallOptions({
         model: primaryLanguageModel,
@@ -287,10 +296,36 @@ export class LlmService {
 
     this.logger.error(formatProviderErrorLog(error, targetModel, secrets));
     const detail = sanitizeProviderErrorMessage(error, secrets);
+    const statusCode = extractUpstreamStatusCode(error);
+    if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+      this.rateLimiter?.notifyRateLimited(5_000);
+      return new HttpException(
+        detail || 'LLM provider rate limit exceeded (429)',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     return new BadGatewayException(
       detail
         ? `Failed to generate completion: ${detail}`
         : 'Failed to generate completion from LLM provider',
     );
   }
+}
+
+function extractUpstreamStatusCode(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+  const direct = (error as { statusCode?: unknown }).statusCode;
+  if (typeof direct === 'number') {
+    return direct;
+  }
+  const cause = (error as { cause?: unknown }).cause;
+  if (cause && typeof cause === 'object') {
+    const causeCode = (cause as { statusCode?: unknown }).statusCode;
+    if (typeof causeCode === 'number') {
+      return causeCode;
+    }
+  }
+  return undefined;
 }

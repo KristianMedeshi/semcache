@@ -2,21 +2,35 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@semcache/shared-config';
 import type {
   CacheInvalidationResponseDto,
+  DeleteKnowledgeDocumentResponseDto,
   DialogResponseDto,
   DialogStatsResponseDto,
+  KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
+  ReprocessKnowledgeDocumentRequestDto,
   SeedTelecomKnowledgeBaseResponseDto,
   SemanticCacheSettingsResponseDto,
   SemanticCacheStatsResponseDto,
   SendMessageRequestDto,
   SendMessageResponseDto,
   UpdateSemanticCacheSettingsRequestDto,
+  UploadKnowledgeDocumentRequestDto,
 } from '@semcache/shared-dtos';
 import type { BenchmarkEnv } from '../config/benchmark.env';
 
 export interface GatewayRequestAuth {
   cookie?: string;
   origin?: string;
+}
+
+export class GatewayHttpError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'GatewayHttpError';
+  }
 }
 
 @Injectable()
@@ -88,6 +102,45 @@ export class BenchmarkGatewayHttpClient {
     });
   }
 
+  async uploadKnowledgeDocument(
+    dto: UploadKnowledgeDocumentRequestDto,
+    auth: GatewayRequestAuth,
+  ): Promise<KnowledgeDocumentDetailResponseDto> {
+    return this.request<KnowledgeDocumentDetailResponseDto>('/knowledge-base/documents', {
+      method: 'POST',
+      body: dto,
+      auth,
+    });
+  }
+
+  async reprocessKnowledgeDocument(
+    documentId: string,
+    dto: ReprocessKnowledgeDocumentRequestDto,
+    auth: GatewayRequestAuth,
+  ): Promise<KnowledgeDocumentDetailResponseDto> {
+    return this.request<KnowledgeDocumentDetailResponseDto>(
+      `/knowledge-base/documents/${documentId}/reprocess`,
+      {
+        method: 'POST',
+        body: dto,
+        auth,
+      },
+    );
+  }
+
+  async deleteKnowledgeDocument(
+    documentId: string,
+    auth: GatewayRequestAuth,
+  ): Promise<DeleteKnowledgeDocumentResponseDto> {
+    return this.request<DeleteKnowledgeDocumentResponseDto>(
+      `/knowledge-base/documents/${documentId}`,
+      {
+        method: 'DELETE',
+        auth,
+      },
+    );
+  }
+
   async createDialog(title: string, auth: GatewayRequestAuth): Promise<DialogResponseDto> {
     return this.request<DialogResponseDto>('/dialogs', {
       method: 'POST',
@@ -144,7 +197,8 @@ export class BenchmarkGatewayHttpClient {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
-      throw new Error(
+      throw new GatewayHttpError(
+        response.status,
         `Gateway ${options.method} ${path} failed (${response.status}): ${errorText.slice(0, 300)}`,
       );
     }

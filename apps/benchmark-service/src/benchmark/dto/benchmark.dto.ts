@@ -56,4 +56,14 @@ export class StartBenchmarkRunDto implements StartBenchmarkRunRequestDto {
   @IsOptional()
   @IsBoolean()
   ensureKbIngested?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM)
+  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM)
+  maxLlmRpm?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  runInvalidationTest?: boolean;
 }

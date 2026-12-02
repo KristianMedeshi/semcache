@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Logger } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { AiService } from '@nestjs/ai';
 import { FakeModel, providerError } from '@nestjs/ai/testing';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -672,5 +672,37 @@ describe('LlmService', () => {
     ).rejects.toThrow(/\[REDACTED\]/);
 
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('propagates upstream 429 status as HTTP 429 and invokes rate limiter', async () => {
+    process.env.NODE_ENV = 'test';
+    setDefaultFallbackEnv();
+    const rateLimiter = {
+      acquire: jest.fn().mockResolvedValue(undefined),
+      notifyRateLimited: jest.fn(),
+    };
+    const generateTextMock = jest.fn().mockRejectedValue(
+      Object.assign(new Error('Too Many Requests'), { statusCode: 429 }),
+    );
+    const fake = new FakeModel(['unused']);
+    const service = new LlmService(
+      { generateText: generateTextMock } as unknown as AiService,
+      createValidatedConfigService(llmEnvSchema, { loadEnvFiles: false }),
+      undefined,
+      undefined,
+      { createLanguageModel: () => fake } as unknown as LlmProviderClientFactory,
+      rateLimiter as never,
+    );
+
+    const err = await service
+      .generateChatCompletion({
+        messages: [{ role: ChatMessageRole.USER, content: 'Hi' }],
+      })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+    expect(rateLimiter.acquire).toHaveBeenCalledWith(LlmProviderType.OPENROUTER);
+    expect(rateLimiter.notifyRateLimited).toHaveBeenCalledWith(5_000);
   });
 });

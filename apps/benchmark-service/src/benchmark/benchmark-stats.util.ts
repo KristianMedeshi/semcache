@@ -1,5 +1,16 @@
-import type { BenchmarkLatencyStatsDto, SendMessageResponseDto } from '@semcache/shared-dtos';
-import { CacheHitStatus, type QueryCategory } from '@semcache/shared-types';
+import type {
+  BenchmarkHypothesisCheckDto,
+  BenchmarkHypothesisValidationDto,
+  BenchmarkLatencyStatsDto,
+  BenchmarkModeResultDto,
+  SendMessageResponseDto,
+} from '@semcache/shared-dtos';
+import {
+  BenchmarkModeStatus,
+  CacheHitStatus,
+  CacheMode,
+  type QueryCategory,
+} from '@semcache/shared-types';
 
 export type BenchmarkQueryType = 'base' | 'paraphrase' | 'hard_negative';
 
@@ -73,10 +84,36 @@ export function computeCostUsd(promptTokens: number, completionTokens: number): 
   );
 }
 
+function tokenizeWords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((token) => token.length >= 2),
+  );
+}
+
+function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) {
+    return 0;
+  }
+  let intersection = 0;
+  for (const token of a) {
+    if (b.has(token)) {
+      intersection += 1;
+    }
+  }
+  const union = a.size + b.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
 /**
  * Selects a deterministic workload subset preserving the dataset distribution
  * (~50% base, ~40% paraphrase, ~10% hard_negative) with base queries ordered first
  * so cache warm-up precedes paraphrase and hard-negative evaluation.
+ *
+ * When `limit < records.length`, paraphrases are prioritized to match the selected base
+ * intents and slot tokens so sub-2000 runs still measure meaningful semantic cache hits.
  */
 export function selectDeterministicSubset(
   records: readonly BenchmarkDatasetRecord[],
@@ -91,8 +128,48 @@ export function selectDeterministicSubset(
   const hnCount = Math.max(0, limit - baseCount - paraCount);
 
   const bases = records.filter((r) => r.type === 'base').slice(0, baseCount);
-  const paras = records.filter((r) => r.type === 'paraphrase').slice(0, paraCount);
-  const hns = records.filter((r) => r.type === 'hard_negative').slice(0, hnCount);
+  const selectedBaseIntents = new Set(bases.map((r) => r.intent));
+  const selectedBaseCategories = new Set(bases.map((r) => r.category));
+
+  const baseTokensByIntent = new Map<string, Set<string>[]>();
+  for (const base of bases) {
+    const list = baseTokensByIntent.get(base.intent) ?? [];
+    list.push(tokenizeWords(base.query));
+    baseTokensByIntent.set(base.intent, list);
+  }
+
+  const allParas = records.filter((r) => r.type === 'paraphrase');
+  const scoredParas = allParas.map((para, originalIndex) => {
+    const intentMatched = selectedBaseIntents.has(para.intent);
+    let maxOverlap = 0;
+    if (intentMatched) {
+      const paraTokens = tokenizeWords(para.query);
+      for (const baseTokens of baseTokensByIntent.get(para.intent) ?? []) {
+        const score = jaccardSimilarity(paraTokens, baseTokens);
+        if (score > maxOverlap) {
+          maxOverlap = score;
+        }
+      }
+    }
+    return { para, intentMatched, maxOverlap, originalIndex };
+  });
+
+  scoredParas.sort((a, b) => {
+    if (a.intentMatched !== b.intentMatched) {
+      return a.intentMatched ? -1 : 1;
+    }
+    if (a.maxOverlap !== b.maxOverlap) {
+      return b.maxOverlap - a.maxOverlap;
+    }
+    return a.originalIndex - b.originalIndex;
+  });
+  const paras = scoredParas.slice(0, paraCount).map((entry) => entry.para);
+
+  const allHns = records.filter((r) => r.type === 'hard_negative');
+  const hns = [
+    ...allHns.filter((r) => selectedBaseCategories.has(r.category)),
+    ...allHns.filter((r) => !selectedBaseCategories.has(r.category)),
+  ].slice(0, hnCount);
 
   const selected = [...bases, ...paras, ...hns];
   if (selected.length < limit) {
@@ -146,13 +223,15 @@ export class BenchmarkModeAccumulator {
   private sourceLinkageMatches = 0;
   private accurateResponses = 0;
   private tokensConsumed = 0;
-  private tokensSaved = 0;
+  private promptTokensConsumed = 0;
+  private completionTokensConsumed = 0;
+  private llmCallsWithTokens = 0;
   private estimatedCostUsd = 0;
-  private estimatedCostSavedUsd = 0;
 
   constructor(
     private readonly queryLookup: ReadonlyMap<string, BenchmarkDatasetRecord>,
     private readonly docIdToSourceId: Readonly<Record<string, string>>,
+    private readonly baselineTokens?: { prompt: number; completion: number } | null,
   ) {}
 
   recordSuccess(
@@ -214,18 +293,26 @@ export class BenchmarkModeAccumulator {
           this.sourceLinkageMatches += 1;
         }
       }
-
-      const savedPrompt = Math.round(BASELINE_TOKENS_PER_REQ * PROMPT_TOKEN_SHARE);
-      const savedCompletion = BASELINE_TOKENS_PER_REQ - savedPrompt;
-      this.tokensSaved += BASELINE_TOKENS_PER_REQ;
-      this.estimatedCostSavedUsd += computeCostUsd(savedPrompt, savedCompletion);
     } else {
       this.accurateResponses += 1;
       if (totalTokens > 0) {
+        this.llmCallsWithTokens += 1;
+        this.promptTokensConsumed += promptTokens;
+        this.completionTokensConsumed += completionTokens;
         this.tokensConsumed += totalTokens;
         this.estimatedCostUsd += computeCostUsd(promptTokens, completionTokens);
       }
     }
+  }
+
+  getAverageLlmTokens(): { prompt: number; completion: number } | null {
+    if (this.llmCallsWithTokens === 0) {
+      return null;
+    }
+    return {
+      prompt: Math.round(this.promptTokensConsumed / this.llmCallsWithTokens),
+      completion: Math.round(this.completionTokensConsumed / this.llmCallsWithTokens),
+    };
   }
 
   recordFailure(durationMs: number): void {
@@ -248,6 +335,15 @@ export class BenchmarkModeAccumulator {
     const total = this.completedRequests;
     const valid = Math.max(0, total - this.failedRequests);
 
+    const defaultPrompt = Math.round(BASELINE_TOKENS_PER_REQ * PROMPT_TOKEN_SHARE);
+    const defaultCompletion = BASELINE_TOKENS_PER_REQ - defaultPrompt;
+    const observedAvg = this.getAverageLlmTokens();
+    const avgPrompt = this.baselineTokens?.prompt ?? observedAvg?.prompt ?? defaultPrompt;
+    const avgCompletion =
+      this.baselineTokens?.completion ?? observedAvg?.completion ?? defaultCompletion;
+    const tokensSaved = Math.round(this.cacheHits * (avgPrompt + avgCompletion));
+    const estimatedCostSavedUsd = this.cacheHits * computeCostUsd(avgPrompt, avgCompletion);
+
     return {
       completedRequests: total,
       failedRequests: this.failedRequests,
@@ -269,9 +365,121 @@ export class BenchmarkModeAccumulator {
           : 0,
       responseAccuracy: total > 0 ? roundTo(this.accurateResponses / total, 4) : 1,
       tokensConsumed: this.tokensConsumed,
-      tokensSaved: this.tokensSaved,
+      tokensSaved,
       estimatedCostUsd: roundTo(this.estimatedCostUsd, 6),
-      estimatedCostSavedUsd: roundTo(this.estimatedCostSavedUsd, 6),
+      estimatedCostSavedUsd: roundTo(estimatedCostSavedUsd, 6),
     };
   }
+}
+
+/**
+ * Evaluates the three thesis hypotheses against completed comparative mode results.
+ */
+export function evaluateHypotheses(
+  modeResults: readonly BenchmarkModeResultDto[],
+): BenchmarkHypothesisValidationDto | null {
+  const completed = modeResults.filter((m) => m.status === BenchmarkModeStatus.COMPLETED);
+  if (completed.length === 0) {
+    return null;
+  }
+
+  const byMode = new Map<CacheMode, BenchmarkModeResultDto>(completed.map((m) => [m.mode, m]));
+  const disabled = byMode.get(CacheMode.DISABLED);
+  const fixed = byMode.get(CacheMode.FIXED);
+  const adaptive = byMode.get(CacheMode.ADAPTIVE);
+
+  let adaptiveHitRateGeFixed: BenchmarkHypothesisCheckDto;
+  if (fixed && adaptive) {
+    const passed = adaptive.cacheHitRate >= fixed.cacheHitRate;
+    adaptiveHitRateGeFixed = {
+      passed,
+      actual: adaptive.cacheHitRate,
+      target: fixed.cacheHitRate,
+      summary: `Adaptive ${(adaptive.cacheHitRate * 100).toFixed(1)}% vs Fixed ${(fixed.cacheHitRate * 100).toFixed(1)}%`,
+    };
+  } else {
+    adaptiveHitRateGeFixed = {
+      passed: null,
+      actual: adaptive?.cacheHitRate ?? null,
+      target: fixed?.cacheHitRate ?? null,
+      summary: 'Requires completed fixed and adaptive modes',
+    };
+  }
+
+  let falseHitRateReduced2x: BenchmarkHypothesisCheckDto;
+  if (fixed && adaptive) {
+    if (fixed.cacheFalseHitRate === 0 && adaptive.cacheFalseHitRate === 0) {
+      falseHitRateReduced2x = {
+        passed: true,
+        actual: 0,
+        target: 0,
+        summary: '0.0% false-hit rate in both adaptive and fixed modes',
+      };
+    } else {
+      const target = roundTo(fixed.cacheFalseHitRate / 2, 4);
+      const passed = adaptive.cacheFalseHitRate <= target;
+      falseHitRateReduced2x = {
+        passed,
+        actual: adaptive.cacheFalseHitRate,
+        target,
+        summary: `Adaptive ${(adaptive.cacheFalseHitRate * 100).toFixed(2)}% vs target <= ${(target * 100).toFixed(2)}% (Fixed ${(fixed.cacheFalseHitRate * 100).toFixed(2)}%)`,
+      };
+    }
+  } else {
+    falseHitRateReduced2x = {
+      passed: null,
+      actual: adaptive?.cacheFalseHitRate ?? null,
+      target: fixed ? roundTo(fixed.cacheFalseHitRate / 2, 4) : null,
+      summary: 'Requires completed fixed and adaptive modes',
+    };
+  }
+
+  let costReduced40Percent: BenchmarkHypothesisCheckDto;
+  if (adaptive && disabled) {
+    const reduction =
+      disabled.estimatedCostUsd > 0
+        ? (disabled.estimatedCostUsd - adaptive.estimatedCostUsd) / disabled.estimatedCostUsd
+        : disabled.tokensConsumed > 0
+          ? (disabled.tokensConsumed - adaptive.tokensConsumed) / disabled.tokensConsumed
+          : 0;
+    const roundedReduction = roundTo(reduction, 4);
+    costReduced40Percent = {
+      passed: roundedReduction >= 0.4,
+      actual: roundedReduction,
+      target: 0.4,
+      summary: `${(roundedReduction * 100).toFixed(1)}% LLM cost reduction vs no-cache (target >= 40.0%)`,
+    };
+  } else if (adaptive) {
+    const denom = adaptive.tokensConsumed + adaptive.tokensSaved;
+    const reduction = denom > 0 ? roundTo(adaptive.tokensSaved / denom, 4) : 0;
+    costReduced40Percent = {
+      passed: reduction >= 0.4,
+      actual: reduction,
+      target: 0.4,
+      summary: `${(reduction * 100).toFixed(1)}% estimated token/cost savings (target >= 40.0%)`,
+    };
+  } else {
+    costReduced40Percent = {
+      passed: null,
+      actual: null,
+      target: 0.4,
+      summary: 'Requires completed adaptive mode',
+    };
+  }
+
+  const checks = [adaptiveHitRateGeFixed, falseHitRateReduced2x, costReduced40Percent];
+  const evaluated = checks.filter((c) => c.passed !== null);
+  const allPassed =
+    evaluated.length === checks.length
+      ? evaluated.every((c) => c.passed === true)
+      : evaluated.some((c) => c.passed === false)
+        ? false
+        : null;
+
+  return {
+    adaptiveHitRateGeFixed,
+    falseHitRateReduced2x,
+    costReduced40Percent,
+    allPassed,
+  };
 }

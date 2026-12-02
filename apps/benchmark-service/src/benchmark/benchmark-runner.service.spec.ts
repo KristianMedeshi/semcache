@@ -131,6 +131,9 @@ describe('BenchmarkRunnerService', () => {
       progressPercent: 0,
       clearCacheBeforeEachMode: true,
       ensureKbIngested: false,
+      maxLlmRpm: 900,
+      runInvalidationTest: false,
+      invalidationResult: null,
       triggeredBy: 'admin-1',
       grafanaUrl: null,
       errorMessage: null,
@@ -138,6 +141,7 @@ describe('BenchmarkRunnerService', () => {
       finishedAt: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
+      hypothesisValidation: null,
       modeResults: [
         {
           id: 'mode-1',
@@ -230,6 +234,102 @@ describe('BenchmarkRunnerService', () => {
     expect(gatewayClient.updateCacheSettings).toHaveBeenLastCalledWith(
       { mode: CacheMode.ADAPTIVE, fixedThreshold: 0.9 },
       expect.any(Object),
+    );
+  });
+
+  it('executes live KB invalidation verification probe when runInvalidationTest is true', async () => {
+    const repository = {
+      markInterruptedRunsFailed: jest.fn().mockResolvedValue(0),
+      findRunDetailById: jest.fn().mockResolvedValue(null),
+      updateRun: jest.fn().mockResolvedValue(undefined),
+      updateModeResult: jest.fn().mockResolvedValue(undefined),
+    };
+    const datasetLoader = {
+      getDataset: jest.fn().mockReturnValue([]),
+      getQueryLookupMap: jest.fn().mockReturnValue(new Map()),
+    };
+    const gatewayClient = {
+      getCacheSettings: jest.fn().mockResolvedValue({
+        id: 'default',
+        mode: CacheMode.ADAPTIVE,
+        fixedThreshold: 0.9,
+      }),
+      updateCacheSettings: jest.fn().mockResolvedValue({}),
+      listKnowledgeDocuments: jest.fn().mockResolvedValue([]),
+      uploadKnowledgeDocument: jest.fn().mockResolvedValue({ id: 'probe-doc-1' }),
+      createDialog: jest.fn().mockResolvedValue({ id: 'probe-dialog-1' }),
+      sendDialogMessage: jest
+        .fn()
+        .mockResolvedValueOnce({ cache: { status: CacheHitStatus.MISS } })
+        .mockResolvedValueOnce({ cache: { status: CacheHitStatus.HIT } })
+        .mockResolvedValueOnce({ cache: { status: CacheHitStatus.MISS } }),
+      reprocessKnowledgeDocument: jest.fn().mockResolvedValue({ id: 'probe-doc-1' }),
+      deleteKnowledgeDocument: jest.fn().mockResolvedValue({ id: 'probe-doc-1', deleted: true }),
+    };
+    const prometheusClient = {
+      buildGrafanaUrl: jest.fn().mockReturnValue('http://localhost:3100/d/semcache-overview'),
+    };
+
+    const runner = new BenchmarkRunnerService(
+      repository as never,
+      datasetLoader as never,
+      gatewayClient as never,
+      prometheusClient as never,
+    );
+
+    const run = {
+      id: 'run-probe-1',
+      status: BenchmarkRunStatus.QUEUED,
+      totalRequestsPerMode: 0,
+      concurrency: 1,
+      fixedThreshold: 0.9,
+      model: null,
+      modes: [],
+      currentMode: null,
+      completedRequests: 0,
+      totalPlannedRequests: 0,
+      progressPercent: 0,
+      clearCacheBeforeEachMode: false,
+      ensureKbIngested: false,
+      maxLlmRpm: 900,
+      runInvalidationTest: true,
+      invalidationResult: null,
+      triggeredBy: 'admin-1',
+      grafanaUrl: null,
+      errorMessage: null,
+      startedAt: null,
+      finishedAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      modeResults: [],
+      hypothesisValidation: null,
+    };
+
+    runner.launch(run, 'semcache_sid=abc', 'http://localhost:5173');
+    await runner.waitForRun('run-probe-1');
+
+    expect(gatewayClient.uploadKnowledgeDocument).toHaveBeenCalledTimes(1);
+    expect(gatewayClient.reprocessKnowledgeDocument).toHaveBeenCalledWith(
+      'probe-doc-1',
+      expect.objectContaining({ content: expect.stringContaining('PROBE-V2-') }),
+      expect.any(Object),
+    );
+    expect(gatewayClient.deleteKnowledgeDocument).toHaveBeenCalledWith(
+      'probe-doc-1',
+      expect.any(Object),
+    );
+    expect(repository.updateRun).toHaveBeenCalledWith(
+      'run-probe-1',
+      expect.objectContaining({
+        status: BenchmarkRunStatus.COMPLETED,
+        invalidationResult: expect.objectContaining({
+          passed: true,
+          invalidated: true,
+          initialStatus: CacheHitStatus.MISS,
+          warmHitStatus: CacheHitStatus.HIT,
+          postUpdateStatus: CacheHitStatus.MISS,
+        }),
+      }),
     );
   });
 });

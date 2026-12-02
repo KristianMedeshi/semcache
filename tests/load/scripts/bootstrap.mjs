@@ -175,11 +175,11 @@ async function main() {
 
   console.log('\n=== Phase 4: Configuring initial cache mode & clearing cache ===');
   const apiMode = CACHE_MODE === 'none' || CACHE_MODE === 'no-cache' ? 'disabled' : CACHE_MODE;
-  await adminApi('/admin/semantic-cache/settings', {
+  await adminApi('/semantic-cache/settings', {
     method: 'PATCH',
     body: JSON.stringify({ mode: apiMode, fixedThreshold: FIXED_THRESHOLD }),
   });
-  await adminApi('/admin/semantic-cache/entries', { method: 'DELETE' });
+  await adminApi('/semantic-cache/entries', { method: 'DELETE' });
 
   console.log('\n=== Load-Test Environment Ready ===');
   console.log(`  API Gateway : ${API_GATEWAY_URL}`);

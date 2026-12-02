@@ -17,6 +17,7 @@ export {
 } from './llm-error.helpers';
 
 export interface PreparedChatCall {
+  providerType: LlmProviderType;
   targetModel: string;
   callOptions: AiCallOptions;
   secrets: string[];
@@ -106,6 +107,7 @@ export function prepareFallbackLlmCall(
   });
 
   return {
+    providerType: fallbackProvider,
     targetModel,
     callOptions: buildAiCallOptions({
       model: languageModel,

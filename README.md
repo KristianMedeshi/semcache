@@ -160,6 +160,7 @@ Administrators can add, edit, enable/disable, test, replace API keys, and switch
 - OpenRouter chat integration (`@nestjs/ai`), LangGraph dialog orchestration (`@langchain/langgraph`), and free-model enforcement: [docs/chat-and-llm-architecture.md](./docs/chat-and-llm-architecture.md)
 - Semantic cache (`pgvector`, HNSW, caching regimes, adaptive threshold, operator API, & KB invalidation): [docs/semantic-cache-architecture.md](./docs/semantic-cache-architecture.md)
 - Isolated load-testing suite (`tests/load/docker-compose.loadtest.yml`, 2,000 labeled English telecom queries, Prometheus + Grafana provisioning, and k6 scripts comparing `none` / `fixed` / `adaptive`): [tests/load/README.md](./tests/load/README.md)
+- Background Benchmark Service (`apps/benchmark-service`) & Admin Load Benchmarks API (`POST /benchmarks` with `maxLlmRpm` <= 1,000 RPM safety cap and `runInvalidationTest`, returning `hypothesisValidation`, `invalidationResult`, Prometheus snapshots, and Grafana links; configured via `LLM_MAX_RPM`, `BENCHMARK_MAX_LLM_RPM`, `BENCHMARK_RESULTS_DIR`, and `pnpm monitoring:up` host-networked local monitoring): [docs/checklist.md](./docs/checklist.md)
 - Interactive API documentation (Swagger UI & OpenAPI 3.0 JSON, served by `api-gateway`): `http://localhost:3000/docs` and `http://localhost:3000/docs-json`
 
 ---

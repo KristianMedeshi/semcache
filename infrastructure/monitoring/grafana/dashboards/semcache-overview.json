@@ -2,7 +2,7 @@
   "title": "SemCache Overview",
   "uid": "semcache-overview",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "5s",
   "time": { "from": "now-30m", "to": "now" },
   "panels": [
@@ -14,7 +14,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_cache_lookups_total{status=\"HIT\"}[5m])) / clamp_min(sum(rate(semcache_cache_lookups_total[5m])), 1e-9)",
+          "expr": "sum(increase(semcache_cache_lookups_total{status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total[$__range])), 1e-9)",
           "legendFormat": "Hit Rate"
         }
       ],
@@ -28,7 +28,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_http_requests_total[1m]))",
+          "expr": "sum(rate(semcache_http_requests_total[$__rate_interval]))",
           "legendFormat": "RPS"
         }
       ],
@@ -42,7 +42,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(semcache_llm_tokens_total{type=\"total\"})",
+          "expr": "sum(increase(semcache_llm_tokens_total{type=\"total\"}[$__range]))",
           "legendFormat": "Total Tokens"
         }
       ]
@@ -55,7 +55,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(semcache_kb_invalidations_total)",
+          "expr": "sum(increase(semcache_kb_invalidations_total[$__range]))",
           "legendFormat": "Invalidations"
         }
       ]
@@ -68,15 +68,15 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum(rate(semcache_http_request_duration_seconds_bucket[1m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(semcache_http_request_duration_seconds_bucket[$__rate_interval])) by (le))",
           "legendFormat": "p50"
         },
         {
-          "expr": "histogram_quantile(0.95, sum(rate(semcache_http_request_duration_seconds_bucket[1m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(semcache_http_request_duration_seconds_bucket[$__rate_interval])) by (le))",
           "legendFormat": "p95"
         },
         {
-          "expr": "histogram_quantile(0.99, sum(rate(semcache_http_request_duration_seconds_bucket[1m])) by (le))",
+          "expr": "histogram_quantile(0.99, sum(rate(semcache_http_request_duration_seconds_bucket[$__rate_interval])) by (le))",
           "legendFormat": "p99"
         }
       ],
@@ -85,13 +85,13 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Cache Outcomes by Status (HIT / MISS / BYPASS)",
+      "title": "Cache Outcomes by Mode & Status (HIT / MISS / BYPASS)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_cache_lookups_total[1m])) by (status)",
-          "legendFormat": "{{status}}"
+          "expr": "sum(rate(semcache_cache_lookups_total[$__rate_interval])) by (mode, status)",
+          "legendFormat": "{{mode}} ({{status}})"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "reqps" } }
@@ -104,7 +104,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(semcache_cache_lookup_duration_seconds_bucket[1m])) by (le, status))",
+          "expr": "histogram_quantile(0.95, sum(rate(semcache_cache_lookup_duration_seconds_bucket[$__rate_interval])) by (le, status))",
           "legendFormat": "{{status}} p95"
         }
       ],
@@ -118,7 +118,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_cache_lookups_total[1m])) by (category, status)",
+          "expr": "sum(rate(semcache_cache_lookups_total[$__rate_interval])) by (category, status)",
           "legendFormat": "{{category}} ({{status}})"
         }
       ],
@@ -132,7 +132,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_rpc_requests_total[1m])) by (service)",
+          "expr": "sum(rate(semcache_rpc_requests_total[$__rate_interval])) by (service)",
           "legendFormat": "{{service}}"
         }
       ],
@@ -146,17 +146,45 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(semcache_rpc_request_duration_seconds_bucket[1m])) by (le, service))",
+          "expr": "histogram_quantile(0.95, sum(rate(semcache_rpc_request_duration_seconds_bucket[$__rate_interval])) by (le, service))",
           "legendFormat": "{{service}} p95"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "s" } }
     },
     {
+      "id": 12,
+      "type": "timeseries",
+      "title": "PostgreSQL / pgvector Query Latency (p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 30 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(semcache_db_query_duration_seconds_bucket[$__rate_interval])) by (le, service))",
+          "legendFormat": "{{service}} p95"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Microservice Resident Memory (RSS)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 30 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "max by (job) (process_resident_memory_bytes{job=~\"semcache-.*\"})",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
       "id": 11,
       "type": "stat",
       "title": "Services Up (Prometheus Targets)",
-      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 30 },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 38 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {

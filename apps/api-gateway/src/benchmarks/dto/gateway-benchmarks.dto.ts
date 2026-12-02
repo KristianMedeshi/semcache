@@ -3,6 +3,9 @@ import {
   BENCHMARK_VALIDATION_LIMITS,
   type BenchmarkDatasetInfoDto,
   type BenchmarkDbStatsSnapshotDto,
+  type BenchmarkHypothesisCheckDto,
+  type BenchmarkHypothesisValidationDto,
+  type BenchmarkInvalidationTestResultDto,
   type BenchmarkLatencyStatsDto,
   type BenchmarkModeResultDto,
   type BenchmarkPrometheusSnapshotDto,
@@ -12,7 +15,12 @@ import {
   type DeleteBenchmarkRunResponseDto,
   type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
-import { BenchmarkModeStatus, BenchmarkRunStatus, CacheMode } from '@semcache/shared-types';
+import {
+  BenchmarkModeStatus,
+  BenchmarkRunStatus,
+  CacheHitStatus,
+  CacheMode,
+} from '@semcache/shared-types';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -89,6 +97,22 @@ export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto 
   @IsOptional()
   @IsBoolean()
   ensureKbIngested?: boolean;
+
+  @ApiPropertyOptional({
+    minimum: BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
+    maximum: BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM,
+    default: BENCHMARK_VALIDATION_LIMITS.DEFAULT_MAX_LLM_RPM,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM)
+  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM)
+  maxLlmRpm?: number;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  runInvalidationTest?: boolean;
 }
 
 export class BenchmarkLatencyStatsSwaggerDto implements BenchmarkLatencyStatsDto {
@@ -163,6 +187,49 @@ export class BenchmarkModeResultSwaggerDto implements BenchmarkModeResultDto {
   finishedAt!: string | null;
 }
 
+export class BenchmarkHypothesisCheckSwaggerDto implements BenchmarkHypothesisCheckDto {
+  @ApiProperty({ nullable: true })
+  passed!: boolean | null;
+  @ApiProperty({ nullable: true })
+  actual!: number | null;
+  @ApiProperty({ nullable: true })
+  target!: number | null;
+  @ApiProperty()
+  summary!: string;
+}
+
+export class BenchmarkHypothesisValidationSwaggerDto implements BenchmarkHypothesisValidationDto {
+  @ApiProperty({ type: BenchmarkHypothesisCheckSwaggerDto })
+  adaptiveHitRateGeFixed!: BenchmarkHypothesisCheckSwaggerDto;
+  @ApiProperty({ type: BenchmarkHypothesisCheckSwaggerDto })
+  falseHitRateReduced2x!: BenchmarkHypothesisCheckSwaggerDto;
+  @ApiProperty({ type: BenchmarkHypothesisCheckSwaggerDto })
+  costReduced40Percent!: BenchmarkHypothesisCheckSwaggerDto;
+  @ApiProperty({ nullable: true })
+  allPassed!: boolean | null;
+}
+
+export class BenchmarkInvalidationTestResultSwaggerDto
+  implements BenchmarkInvalidationTestResultDto
+{
+  @ApiProperty()
+  passed!: boolean;
+  @ApiProperty({ nullable: true })
+  documentId!: string | null;
+  @ApiProperty({ enum: CacheHitStatus, nullable: true })
+  initialStatus!: CacheHitStatus | null;
+  @ApiProperty({ enum: CacheHitStatus, nullable: true })
+  warmHitStatus!: CacheHitStatus | null;
+  @ApiProperty({ enum: CacheHitStatus, nullable: true })
+  postUpdateStatus!: CacheHitStatus | null;
+  @ApiProperty()
+  invalidated!: boolean;
+  @ApiProperty()
+  durationMs!: number;
+  @ApiProperty({ nullable: true })
+  errorMessage!: string | null;
+}
+
 export class BenchmarkRunSummarySwaggerDto implements BenchmarkRunSummaryDto {
   @ApiProperty()
   id!: string;
@@ -190,6 +257,12 @@ export class BenchmarkRunSummarySwaggerDto implements BenchmarkRunSummaryDto {
   clearCacheBeforeEachMode!: boolean;
   @ApiProperty()
   ensureKbIngested!: boolean;
+  @ApiProperty()
+  maxLlmRpm!: number;
+  @ApiProperty()
+  runInvalidationTest!: boolean;
+  @ApiProperty({ type: BenchmarkInvalidationTestResultSwaggerDto, nullable: true })
+  invalidationResult!: BenchmarkInvalidationTestResultSwaggerDto | null;
   @ApiProperty({ nullable: true })
   triggeredBy!: string | null;
   @ApiProperty({ nullable: true })
@@ -212,6 +285,8 @@ export class BenchmarkRunDetailSwaggerDto
 {
   @ApiProperty({ type: [BenchmarkModeResultSwaggerDto] })
   modeResults!: BenchmarkModeResultSwaggerDto[];
+  @ApiProperty({ type: BenchmarkHypothesisValidationSwaggerDto, nullable: true })
+  hypothesisValidation!: BenchmarkHypothesisValidationSwaggerDto | null;
 }
 
 export class BenchmarkDatasetInfoSwaggerDto implements BenchmarkDatasetInfoDto {

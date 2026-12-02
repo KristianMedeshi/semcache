@@ -1,19 +1,34 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import {
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@semcache/shared-config';
 import type {
   BenchmarkDbStatsSnapshotDto,
+  BenchmarkInvalidationTestResultDto,
   BenchmarkModeResultDto,
   BenchmarkRunDetailDto,
   BenchmarkStreamEventDto,
   SemanticCacheSettingsResponseDto,
+  SendMessageResponseDto,
 } from '@semcache/shared-dtos';
 import {
   BenchmarkModeStatus,
   BenchmarkRunStatus,
+  CacheHitStatus,
   CacheMode,
+  QueryCategory,
 } from '@semcache/shared-types';
 import { type Observable, Subject } from 'rxjs';
+import type { BenchmarkEnv } from '../config/benchmark.env';
 import {
   BenchmarkGatewayHttpClient,
+  GatewayHttpError,
   type GatewayRequestAuth,
 } from './benchmark-gateway-http.client';
 import { BenchmarkRepository } from './benchmark.repository';
@@ -23,7 +38,41 @@ import {
   selectDeterministicSubset,
 } from './benchmark-stats.util';
 import { DatasetLoaderService } from './dataset-loader.service';
+import { LlmRpmLimiter, abortableSleep } from './llm-rate-limiter.util';
 import { PrometheusClientService } from './prometheus-client.service';
+
+const MAX_429_RETRIES = 3;
+const RETRY_429_BACKOFFS_MS = [2_000, 5_000, 10_000] as const;
+
+function findWorkspaceRoot(startDir: string): string | null {
+  let currentDir = resolve(startDir);
+  while (true) {
+    if (existsSync(join(currentDir, 'pnpm-workspace.yaml'))) {
+      return currentDir;
+    }
+    const parent = dirname(currentDir);
+    if (parent === currentDir) {
+      return null;
+    }
+    currentDir = parent;
+  }
+}
+
+function isRateLimitError(error: unknown): boolean {
+  if (error instanceof GatewayHttpError && error.statusCode === 429) {
+    return true;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b429\b|rate limit/i.test(message);
+}
+
+function formatExportTimestamp(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}` +
+    `-${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`
+  );
+}
 
 @Injectable()
 export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
@@ -37,6 +86,7 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
     private readonly datasetLoader: DatasetLoaderService,
     private readonly gatewayClient: BenchmarkGatewayHttpClient,
     private readonly prometheusClient: PrometheusClientService,
+    @Optional() private readonly config?: ConfigService<BenchmarkEnv, true>,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -156,8 +206,10 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       const dataset = this.datasetLoader.getDataset();
       const queryLookup = this.datasetLoader.getQueryLookupMap();
       const workload = selectDeterministicSubset(dataset, run.totalRequestsPerMode);
+      const limiter = new LlmRpmLimiter(run.maxLlmRpm);
 
       let cumulativeCompleted = 0;
+      let baselineTokens: { prompt: number; completion: number } | null = null;
 
       for (const modeResult of run.modeResults) {
         if (signal.aborted) {
@@ -168,17 +220,27 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
 
-        const completedForMode = await this.executeSingleMode(
+        const modeOutcome = await this.executeSingleMode(
           run,
           modeResult,
           workload,
           queryLookup,
           docIdToSourceId,
           cumulativeCompleted,
+          limiter,
+          baselineTokens,
           auth,
           signal,
         );
-        cumulativeCompleted += completedForMode;
+        cumulativeCompleted += modeOutcome.completedRequests;
+        if (modeResult.mode === CacheMode.DISABLED && modeOutcome.averageLlmTokens) {
+          baselineTokens = modeOutcome.averageLlmTokens;
+        }
+      }
+
+      let invalidationResult: BenchmarkInvalidationTestResultDto | null = null;
+      if (run.runInvalidationTest && !signal.aborted) {
+        invalidationResult = await this.executeInvalidationVerification(run.id, run.model, auth, signal);
       }
 
       const runFinishedAt = new Date();
@@ -190,10 +252,12 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         status: finalStatus,
         currentMode: null,
         completedRequests: cumulativeCompleted,
+        ...(invalidationResult ? { invalidationResult } : {}),
         finishedAt: runFinishedAt,
         grafanaUrl: this.prometheusClient.buildGrafanaUrl(runStartedAt, runFinishedAt),
       });
       await this.emitRunSnapshot(run.id, true);
+      await this.exportRunResultFile(run.id, runFinishedAt);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Benchmark run ${run.id} failed: ${message}`);
@@ -234,9 +298,14 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
     queryLookup: ReadonlyMap<string, BenchmarkDatasetRecord>,
     docIdToSourceId: Readonly<Record<string, string>>,
     baseCompletedOffset: number,
+    limiter: LlmRpmLimiter,
+    baselineTokens: { prompt: number; completion: number } | null,
     auth: GatewayRequestAuth,
     signal: AbortSignal,
-  ): Promise<number> {
+  ): Promise<{
+    completedRequests: number;
+    averageLlmTokens: { prompt: number; completion: number } | null;
+  }> {
     const modeStartedAt = new Date();
     const modeStartPerf = performance.now();
 
@@ -262,80 +331,30 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         await this.gatewayClient.clearCache(auth);
       }
 
-      const accumulator = new BenchmarkModeAccumulator(queryLookup, docIdToSourceId);
-      const flushInterval = workload.length <= 20 ? 1 : 5;
-      let cursor = 0;
+      const accumulator = new BenchmarkModeAccumulator(queryLookup, docIdToSourceId, baselineTokens);
+      const flushInterval = workload.length <= 20 ? 1 : workload.length <= 200 ? 5 : 20;
+      const warmupItems = workload.filter((r) => r.type === 'base');
+      const evalItems = workload.filter((r) => r.type !== 'base');
 
       const workerCount = Math.max(1, Math.min(run.concurrency, workload.length));
-      const workers = Array.from({ length: workerCount }, async (_, vuIndex) => {
-        if (signal.aborted) {
+      const workerDialogs = await Promise.all(
+        Array.from({ length: workerCount }, (_, vuIndex) =>
+          signal.aborted
+            ? Promise.resolve(null)
+            : this.gatewayClient.createDialog(
+                `[Benchmark] ${modeResult.mode} VU ${vuIndex + 1}`,
+                auth,
+              ),
+        ),
+      );
+
+      let flushInFlight: Promise<void> = Promise.resolve();
+      const scheduleFlush = (completedNow: number, force = false) => {
+        if (!force && completedNow % flushInterval !== 0 && completedNow !== workload.length) {
           return;
         }
-        const dialog = await this.gatewayClient.createDialog(
-          `[Benchmark] ${modeResult.mode} VU ${vuIndex + 1}`,
-          auth,
-        );
-
-        while (!signal.aborted) {
-          const itemIndex = cursor;
-          cursor += 1;
-          if (itemIndex >= workload.length) {
-            break;
-          }
-          const item = workload[itemIndex];
-          const reqStart = performance.now();
-          try {
-            const response = await this.gatewayClient.sendDialogMessage(
-              dialog.id,
-              {
-                content: item.query,
-                category: item.category,
-                cacheMode: modeResult.mode,
-                parentMessageId: null,
-                ...(modeResult.mode === CacheMode.FIXED
-                  ? { fixedThresholdOverride: run.fixedThreshold }
-                  : {}),
-                ...(run.model ? { model: run.model } : {}),
-              },
-              auth,
-              signal,
-            );
-            const durationMs = performance.now() - reqStart;
-            accumulator.recordSuccess(item, durationMs, response);
-            this.logger.log(
-              JSON.stringify({
-                event: 'benchmark.query.response',
-                runId: run.id,
-                mode: modeResult.mode,
-                vu: vuIndex + 1,
-                queryId: item.id,
-                queryType: item.type,
-                category: item.category,
-                cacheStatus: response.cache?.status ?? null,
-                cosineSimilarity: response.cache?.cosineSimilarity ?? null,
-                adaptiveThreshold: response.cache?.adaptiveThreshold ?? null,
-                model: response.assistantMessage?.model ?? null,
-                latencyMs: Math.round(durationMs),
-                promptTokens: response.assistantMessage?.usage?.promptTokens ?? 0,
-                completionTokens: response.assistantMessage?.usage?.completionTokens ?? 0,
-                totalTokens: response.assistantMessage?.usage?.totalTokens ?? 0,
-                responseLength: response.assistantMessage?.content?.length ?? 0,
-              }),
-            );
-          } catch (reqError) {
-            if (signal.aborted) {
-              break;
-            }
-            this.logger.warn(
-              `Benchmark request failed (${modeResult.mode}, ${item.id}): ${
-                reqError instanceof Error ? reqError.message : String(reqError)
-              }`,
-            );
-            accumulator.recordFailure(performance.now() - reqStart);
-          }
-
-          const completedNow = accumulator.getCompletedCount();
-          if (completedNow % flushInterval === 0 || completedNow === workload.length) {
+        flushInFlight = flushInFlight
+          .then(async () => {
             await this.repository.updateModeResult(modeResult.id, {
               completedRequests: completedNow,
               failedRequests: accumulator.getFailedCount(),
@@ -344,18 +363,57 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
               completedRequests: baseCompletedOffset + completedNow,
             });
             await this.emitRunSnapshot(run.id);
-          }
-        }
-      });
+          })
+          .catch(() => undefined);
+      };
 
-      await Promise.all(workers);
+      const runPhase = async (items: readonly BenchmarkDatasetRecord[]) => {
+        if (items.length === 0 || signal.aborted) {
+          return;
+        }
+        let cursor = 0;
+        const workers = Array.from({ length: workerCount }, async (_, vuIndex) => {
+          const dialog = workerDialogs[vuIndex];
+          if (!dialog || signal.aborted) {
+            return;
+          }
+
+          while (!signal.aborted) {
+            const itemIndex = cursor;
+            cursor += 1;
+            if (itemIndex >= items.length) {
+              break;
+            }
+            const item = items[itemIndex] as BenchmarkDatasetRecord;
+            await this.executeBenchmarkItem(
+              run,
+              modeResult,
+              dialog.id,
+              vuIndex,
+              item,
+              limiter,
+              accumulator,
+              auth,
+              signal,
+            );
+            scheduleFlush(accumulator.getCompletedCount());
+          }
+        });
+        await Promise.all(workers);
+      };
+
+      // Phase 1: complete all base queries before evaluating paraphrases/hard-negatives
+      await runPhase(warmupItems);
+      // Phase 2: evaluate semantic paraphrases & hard negatives against the warmed cache
+      await runPhase(evalItems);
+      await flushInFlight;
 
       const modeFinishedAt = new Date();
       const durationMs = performance.now() - modeStartPerf;
       const metrics = accumulator.finalize(durationMs);
 
       const [prometheusMetrics, dbStats] = await Promise.all([
-        this.prometheusClient.collectModeSnapshot(metrics.durationMs / 1000),
+        this.prometheusClient.collectModeSnapshot(metrics.durationMs / 1000, modeResult.mode, signal),
         this.collectDbStatsSnapshot(auth),
       ]);
 
@@ -369,7 +427,10 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       });
       await this.emitRunSnapshot(run.id);
 
-      return metrics.completedRequests;
+      return {
+        completedRequests: metrics.completedRequests,
+        averageLlmTokens: accumulator.getAverageLlmTokens(),
+      };
     } catch (error) {
       const modeFinishedAt = new Date();
       const message = error instanceof Error ? error.message : String(error);
@@ -380,6 +441,238 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
         finishedAt: modeFinishedAt,
       });
       throw error;
+    }
+  }
+
+  private async executeBenchmarkItem(
+    run: BenchmarkRunDetailDto,
+    modeResult: BenchmarkModeResultDto,
+    dialogId: string,
+    vuIndex: number,
+    item: BenchmarkDatasetRecord,
+    limiter: LlmRpmLimiter,
+    accumulator: BenchmarkModeAccumulator,
+    auth: GatewayRequestAuth,
+    signal: AbortSignal,
+  ): Promise<void> {
+    for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt += 1) {
+      if (signal.aborted) {
+        return;
+      }
+
+      const slot = await limiter.acquire(signal);
+      const reqStart = performance.now();
+      try {
+        const response: SendMessageResponseDto = await this.gatewayClient.sendDialogMessage(
+          dialogId,
+          {
+            content: item.query,
+            category: item.category,
+            cacheMode: modeResult.mode,
+            parentMessageId: null,
+            ...(modeResult.mode === CacheMode.FIXED
+              ? { fixedThresholdOverride: run.fixedThreshold }
+              : {}),
+            ...(run.model ? { model: run.model } : {}),
+          },
+          auth,
+          signal,
+        );
+        const durationMs = performance.now() - reqStart;
+        if (response.cache?.status === CacheHitStatus.HIT) {
+          limiter.refund(slot);
+        }
+
+        accumulator.recordSuccess(item, durationMs, response);
+        this.logger.log(
+          JSON.stringify({
+            event: 'benchmark.query.response',
+            runId: run.id,
+            mode: modeResult.mode,
+            vu: vuIndex + 1,
+            queryId: item.id,
+            queryType: item.type,
+            category: item.category,
+            cacheStatus: response.cache?.status ?? null,
+            cosineSimilarity: response.cache?.cosineSimilarity ?? null,
+            adaptiveThreshold: response.cache?.adaptiveThreshold ?? null,
+            model: response.assistantMessage?.model ?? null,
+            latencyMs: Math.round(durationMs),
+            promptTokens: response.assistantMessage?.usage?.promptTokens ?? 0,
+            completionTokens: response.assistantMessage?.usage?.completionTokens ?? 0,
+            totalTokens: response.assistantMessage?.usage?.totalTokens ?? 0,
+            responseLength: response.assistantMessage?.content?.length ?? 0,
+          }),
+        );
+        return;
+      } catch (reqError) {
+        if (signal.aborted) {
+          return;
+        }
+        if (isRateLimitError(reqError) && attempt < MAX_429_RETRIES) {
+          const baseBackoff = RETRY_429_BACKOFFS_MS[attempt] ?? 10_000;
+          const jitter = Math.floor(Math.random() * 750);
+          const waitMs = baseBackoff + jitter;
+          limiter.pauseFor(waitMs);
+          this.logger.warn(
+            `Benchmark 429 rate-limit (${modeResult.mode}, ${item.id}), retrying attempt ${attempt + 1}/${MAX_429_RETRIES} after ${waitMs}ms`,
+          );
+          await abortableSleep(waitMs, signal).catch(() => undefined);
+          continue;
+        }
+        this.logger.warn(
+          `Benchmark request failed (${modeResult.mode}, ${item.id}): ${
+            reqError instanceof Error ? reqError.message : String(reqError)
+          }`,
+        );
+        accumulator.recordFailure(performance.now() - reqStart);
+        return;
+      }
+    }
+  }
+
+  private async executeInvalidationVerification(
+    runId: string,
+    model: string | null,
+    auth: GatewayRequestAuth,
+    signal: AbortSignal,
+  ): Promise<BenchmarkInvalidationTestResultDto> {
+    const startedAt = performance.now();
+    const shortId = runId.slice(0, 8);
+    const probeTitle = `[Benchmark Invalidation Probe ${shortId}]`;
+    const probeQuery = `What is the verification code in ${probeTitle}?`;
+    let documentId: string | null = null;
+    let initialStatus: CacheHitStatus | null = null;
+    let warmHitStatus: CacheHitStatus | null = null;
+    let postUpdateStatus: CacheHitStatus | null = null;
+
+    try {
+      const uploaded = await this.gatewayClient.uploadKnowledgeDocument(
+        {
+          title: probeTitle,
+          category: QueryCategory.PRODUCT_INQUIRY,
+          content: `${probeTitle}: Current verification code is PROBE-V1-${shortId}.`,
+          metadata: { source_id: `kb-probe-${shortId}`, benchmarkProbe: true },
+        },
+        auth,
+      );
+      documentId = uploaded.id;
+
+      await this.gatewayClient.updateCacheSettings({ mode: CacheMode.ADAPTIVE }, auth);
+      const dialog = await this.gatewayClient.createDialog(
+        `[Benchmark] Invalidation Probe ${shortId}`,
+        auth,
+      );
+
+      const first = await this.gatewayClient.sendDialogMessage(
+        dialog.id,
+        {
+          content: probeQuery,
+          category: QueryCategory.PRODUCT_INQUIRY,
+          cacheMode: CacheMode.ADAPTIVE,
+          parentMessageId: null,
+          ...(model ? { model } : {}),
+        },
+        auth,
+        signal,
+      );
+      initialStatus = first.cache?.status ?? null;
+
+      const second = await this.gatewayClient.sendDialogMessage(
+        dialog.id,
+        {
+          content: probeQuery,
+          category: QueryCategory.PRODUCT_INQUIRY,
+          cacheMode: CacheMode.ADAPTIVE,
+          parentMessageId: null,
+          ...(model ? { model } : {}),
+        },
+        auth,
+        signal,
+      );
+      warmHitStatus = second.cache?.status ?? null;
+
+      await this.gatewayClient.reprocessKnowledgeDocument(
+        documentId,
+        {
+          content: `${probeTitle}: Updated verification code is PROBE-V2-${shortId}.`,
+        },
+        auth,
+      );
+
+      const third = await this.gatewayClient.sendDialogMessage(
+        dialog.id,
+        {
+          content: probeQuery,
+          category: QueryCategory.PRODUCT_INQUIRY,
+          cacheMode: CacheMode.ADAPTIVE,
+          parentMessageId: null,
+          ...(model ? { model } : {}),
+        },
+        auth,
+        signal,
+      );
+      postUpdateStatus = third.cache?.status ?? null;
+
+      const invalidated =
+        initialStatus === CacheHitStatus.MISS &&
+        warmHitStatus === CacheHitStatus.HIT &&
+        postUpdateStatus === CacheHitStatus.MISS;
+
+      return {
+        passed: invalidated,
+        documentId,
+        initialStatus,
+        warmHitStatus,
+        postUpdateStatus,
+        invalidated,
+        durationMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        errorMessage: invalidated
+          ? null
+          : `Expected MISS -> HIT -> MISS, got ${initialStatus} -> ${warmHitStatus} -> ${postUpdateStatus}`,
+      };
+    } catch (error) {
+      return {
+        passed: false,
+        documentId,
+        initialStatus,
+        warmHitStatus,
+        postUpdateStatus,
+        invalidated: false,
+        durationMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        errorMessage: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      if (documentId) {
+        await this.gatewayClient.deleteKnowledgeDocument(documentId, auth).catch(() => undefined);
+      }
+    }
+  }
+
+  private async exportRunResultFile(runId: string, finishedAt: Date): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
+    try {
+      const detail = await this.repository.findRunDetailById(runId);
+      if (!detail) {
+        return;
+      }
+      const configuredDir = this.config?.get('BENCHMARK_RESULTS_DIR')?.trim();
+      const workspaceRoot = findWorkspaceRoot(process.cwd());
+      const resultsDir =
+        configuredDir ||
+        (workspaceRoot ? join(workspaceRoot, 'results') : resolve(process.cwd(), 'results'));
+      mkdirSync(resultsDir, { recursive: true });
+      const fileName = `benchmark-${formatExportTimestamp(finishedAt)}-${runId.slice(0, 8)}.json`;
+      writeFileSync(join(resultsDir, fileName), JSON.stringify(detail, null, 2), 'utf8');
+      this.logger.log(`Exported benchmark results to ${join(resultsDir, fileName)}`);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to export benchmark result file for ${runId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
     }
   }
 

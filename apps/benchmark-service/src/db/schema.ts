@@ -1,5 +1,6 @@
 import type {
   BenchmarkDbStatsSnapshotDto,
+  BenchmarkInvalidationTestResultDto,
   BenchmarkLatencyStatsDto,
   BenchmarkPrometheusSnapshotDto,
 } from '@semcache/shared-dtos';
@@ -55,6 +56,9 @@ export const benchmarkRuns = pgTable(
     totalPlannedRequests: integer('total_planned_requests').notNull(),
     clearCacheBeforeEachMode: boolean('clear_cache_before_each_mode').notNull().default(true),
     ensureKbIngested: boolean('ensure_kb_ingested').notNull().default(true),
+    maxLlmRpm: integer('max_llm_rpm').notNull().default(900),
+    runInvalidationTest: boolean('run_invalidation_test').notNull().default(false),
+    invalidationResult: jsonb('invalidation_result').$type<BenchmarkInvalidationTestResultDto | null>(),
     triggeredBy: uuid('triggered_by'),
     grafanaUrl: text('grafana_url'),
     errorMessage: text('error_message'),

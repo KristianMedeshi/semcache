@@ -1019,6 +1019,9 @@ export const BENCHMARK_VALIDATION_LIMITS = {
   MIN_THRESHOLD: 0,
   MAX_THRESHOLD: 1,
   MAX_MODES: 3,
+  MIN_LLM_RPM: 1,
+  MAX_LLM_RPM: 1000,
+  DEFAULT_MAX_LLM_RPM: 900,
 } as const;
 
 /**
@@ -1032,6 +1035,42 @@ export interface StartBenchmarkRunRequestDto {
   model?: string;
   clearCacheBeforeEachMode?: boolean;
   ensureKbIngested?: boolean;
+  maxLlmRpm?: number;
+  runInvalidationTest?: boolean;
+}
+
+/**
+ * Single hypothesis evaluation check against thesis benchmarks.
+ */
+export interface BenchmarkHypothesisCheckDto {
+  passed: boolean | null;
+  actual: number | null;
+  target: number | null;
+  summary: string;
+}
+
+/**
+ * Thesis hypothesis validation summary across comparative benchmark modes.
+ */
+export interface BenchmarkHypothesisValidationDto {
+  adaptiveHitRateGeFixed: BenchmarkHypothesisCheckDto;
+  falseHitRateReduced2x: BenchmarkHypothesisCheckDto;
+  costReduced40Percent: BenchmarkHypothesisCheckDto;
+  allPassed: boolean | null;
+}
+
+/**
+ * Live Knowledge Base cache invalidation verification result.
+ */
+export interface BenchmarkInvalidationTestResultDto {
+  passed: boolean;
+  documentId: string | null;
+  initialStatus: CacheHitStatus | null;
+  warmHitStatus: CacheHitStatus | null;
+  postUpdateStatus: CacheHitStatus | null;
+  invalidated: boolean;
+  durationMs: number;
+  errorMessage: string | null;
 }
 
 /**
@@ -1119,6 +1158,9 @@ export interface BenchmarkRunSummaryDto {
   progressPercent: number;
   clearCacheBeforeEachMode: boolean;
   ensureKbIngested: boolean;
+  maxLlmRpm: number;
+  runInvalidationTest: boolean;
+  invalidationResult: BenchmarkInvalidationTestResultDto | null;
   triggeredBy: string | null;
   grafanaUrl: string | null;
   errorMessage: string | null;
@@ -1133,6 +1175,7 @@ export interface BenchmarkRunSummaryDto {
  */
 export interface BenchmarkRunDetailDto extends BenchmarkRunSummaryDto {
   modeResults: BenchmarkModeResultDto[];
+  hypothesisValidation: BenchmarkHypothesisValidationDto | null;
 }
 
 /**

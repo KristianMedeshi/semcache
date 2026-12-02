@@ -65,6 +65,7 @@ services:
       FALLBACK_LLM_MODEL: ${FALLBACK_LLM_MODEL:-openrouter/free}
       FALLBACK_LLM_BASE_URL: ${FALLBACK_LLM_BASE_URL:-}
       FALLBACK_LLM_API_KEY: ${FALLBACK_LLM_API_KEY:-}
+      LLM_MAX_RPM: ${LLM_MAX_RPM:-900}
       INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-}
       LLM_SERVICE_HOST: 0.0.0.0
       LLM_SERVICE_PORT: 3004
@@ -191,6 +192,7 @@ services:
       METRICS_PORT: 9107
       API_GATEWAY_URL: http://api-gateway:3000
       BENCHMARK_REQUEST_ORIGIN: http://localhost:${FRONTEND_PORT:-8080}
+      BENCHMARK_MAX_LLM_RPM: ${BENCHMARK_MAX_LLM_RPM:-900}
       PROMETHEUS_URL: http://prometheus:9090
       GRAFANA_URL: http://localhost:${GRAFANA_PORT:-3100}
 
@@ -263,7 +265,7 @@ services:
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
-      - ${PROMETHEUS_CONFIG_FILE:-../monitoring/prometheus/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+      - ${PROMETHEUS_CONFIG_FILE:-../monitoring/prometheus/prometheus.docker.yml}:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
 
   grafana:

@@ -5,6 +5,7 @@ import type {
   BenchmarkRunSummaryDto,
 } from '@semcache/shared-dtos';
 import { BenchmarkModeStatus, BenchmarkRunStatus, type CacheMode } from '@semcache/shared-types';
+import { evaluateHypotheses } from '../src/benchmark/benchmark-stats.util';
 import type {
   CreateBenchmarkRunInput,
   UpdateBenchmarkModeResultInput,
@@ -78,6 +79,9 @@ export class InMemoryBenchmarkRepository {
       progressPercent: 0,
       clearCacheBeforeEachMode: input.clearCacheBeforeEachMode,
       ensureKbIngested: input.ensureKbIngested,
+      maxLlmRpm: input.maxLlmRpm,
+      runInvalidationTest: input.runInvalidationTest,
+      invalidationResult: null,
       triggeredBy: input.triggeredBy,
       grafanaUrl: null,
       errorMessage: null,
@@ -86,6 +90,7 @@ export class InMemoryBenchmarkRepository {
       createdAt: now,
       updatedAt: now,
       modeResults,
+      hypothesisValidation: null,
     };
     this.runs.set(runId, detail);
     return structuredClone(detail);
@@ -93,12 +98,17 @@ export class InMemoryBenchmarkRepository {
 
   async findRunDetailById(runId: string): Promise<BenchmarkRunDetailDto | null> {
     const run = this.runs.get(runId);
-    return run ? structuredClone(run) : null;
+    if (!run) {
+      return null;
+    }
+    const clone = structuredClone(run);
+    clone.hypothesisValidation = evaluateHypotheses(clone.modeResults);
+    return clone;
   }
 
   async listRunSummaries(): Promise<BenchmarkRunSummaryDto[]> {
-    return [...this.runs.values()].map(({ modeResults: _m, ...summary }) =>
-      structuredClone(summary),
+    return [...this.runs.values()].map(
+      ({ modeResults: _m, hypothesisValidation: _h, ...summary }) => structuredClone(summary),
     );
   }
 
@@ -115,6 +125,7 @@ export class InMemoryBenchmarkRepository {
       );
     }
     if (input.grafanaUrl !== undefined) run.grafanaUrl = input.grafanaUrl;
+    if (input.invalidationResult !== undefined) run.invalidationResult = input.invalidationResult;
     if (input.errorMessage !== undefined) run.errorMessage = input.errorMessage;
     if (input.startedAt !== undefined) {
       run.startedAt = input.startedAt ? input.startedAt.toISOString() : null;

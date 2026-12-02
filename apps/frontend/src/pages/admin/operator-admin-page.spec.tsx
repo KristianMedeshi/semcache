@@ -9,6 +9,7 @@ import type {
 import {
   BenchmarkModeStatus,
   BenchmarkRunStatus,
+  CacheHitStatus,
   CacheMode,
   KnowledgeDocumentFormat,
   KnowledgeDocumentStatus,
@@ -354,6 +355,18 @@ describe('OperatorAdminPage', () => {
       progressPercent: 100,
       clearCacheBeforeEachMode: true,
       ensureKbIngested: true,
+      maxLlmRpm: 900,
+      runInvalidationTest: true,
+      invalidationResult: {
+        passed: true,
+        documentId: 'probe-doc-1',
+        initialStatus: CacheHitStatus.MISS,
+        warmHitStatus: CacheHitStatus.HIT,
+        postUpdateStatus: CacheHitStatus.MISS,
+        invalidated: true,
+        durationMs: 240,
+        errorMessage: null,
+      },
       triggeredBy: adminUser.id,
       grafanaUrl: 'http://localhost:3100/d/semcache-overview?from=1&to=2',
       errorMessage: null,
@@ -437,6 +450,27 @@ describe('OperatorAdminPage', () => {
           finishedAt: '2026-01-02T10:00:10.000Z',
         },
       ],
+      hypothesisValidation: {
+        adaptiveHitRateGeFixed: {
+          passed: true,
+          actual: 0.65,
+          target: 0.55,
+          summary: 'Adaptive 65.0% vs Fixed 55.0%',
+        },
+        falseHitRateReduced2x: {
+          passed: true,
+          actual: 0.02,
+          target: 0.04,
+          summary: 'Adaptive 2.00% vs target <= 4.00% (Fixed 8.00%)',
+        },
+        costReduced40Percent: {
+          passed: true,
+          actual: 0.6,
+          target: 0.4,
+          summary: '60.0% LLM cost reduction vs no-cache (target >= 40.0%)',
+        },
+        allPassed: true,
+      },
     };
 
     vi.mocked(adminClient.startBenchmarkRun).mockResolvedValueOnce({
@@ -468,10 +502,14 @@ describe('OperatorAdminPage', () => {
         fixedThreshold: 0.9,
         clearCacheBeforeEachMode: true,
         ensureKbIngested: true,
+        maxLlmRpm: 900,
+        runInvalidationTest: true,
       });
     });
 
     expect(await screen.findByText('Mode-by-Mode Metrics Comparison')).toBeVisible();
+    expect(await screen.findByText('Thesis Hypothesis Validation')).toBeVisible();
+    expect(await screen.findByText('Live KB Invalidation Verification')).toBeVisible();
     const hitRateEls = await screen.findAllByText('65.0%');
     expect(hitRateEls[0]).toBeVisible();
     expect(await screen.findByRole('link', { name: 'Open in Grafana' })).toBeVisible();

@@ -24,8 +24,21 @@ function selectDeterministicSubset(records, limit) {
   const hnCount = Math.max(0, limit - baseCount - paraCount);
 
   const bases = records.filter((r) => r.type === 'base').slice(0, baseCount);
-  const paras = records.filter((r) => r.type === 'paraphrase').slice(0, paraCount);
-  const hns = records.filter((r) => r.type === 'hard_negative').slice(0, hnCount);
+  const selectedBaseIntents = new Set(bases.map((r) => r.intent));
+  const selectedBaseCategories = new Set(bases.map((r) => r.category));
+
+  const allParas = records.filter((r) => r.type === 'paraphrase');
+  const paras = [
+    ...allParas.filter((r) => selectedBaseIntents.has(r.intent)),
+    ...allParas.filter((r) => !selectedBaseIntents.has(r.intent)),
+  ].slice(0, paraCount);
+
+  const allHns = records.filter((r) => r.type === 'hard_negative');
+  const hns = [
+    ...allHns.filter((r) => selectedBaseCategories.has(r.category)),
+    ...allHns.filter((r) => !selectedBaseCategories.has(r.category)),
+  ].slice(0, hnCount);
+
   return [...bases, ...paras, ...hns];
 }
 
@@ -60,7 +73,7 @@ export default function (data) {
     return;
   }
   const dialogId = ensureVuDialog(data.customerCookie);
-  executeQuery(dialogId, item, data.docIdToSourceId, data.customerCookie);
+  executeQuery(dialogId, item, data.docIdToSourceId, data.customerCookie, VUS);
 }
 
 export function handleSummary(data) {

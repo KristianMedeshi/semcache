@@ -69,6 +69,7 @@ export class AuthController {
     };
   }
 
+  @SkipThrottle()
   @Can(UserPolicy, 'readSelf')
   @MessagePattern(SERVICE_TCP_PATTERNS.AUTH_ME)
   me(@CurrentUser() user: UserResponseDto): UserResponseDto {

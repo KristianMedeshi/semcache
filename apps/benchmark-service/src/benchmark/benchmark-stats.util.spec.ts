@@ -5,6 +5,7 @@ import {
   BenchmarkModeAccumulator,
   computeLatencyStats,
   computePercentile,
+  evaluateHypotheses,
   selectDeterministicSubset,
 } from './benchmark-stats.util';
 
@@ -197,6 +198,65 @@ describe('benchmark-stats.util', () => {
     expect(summary.cacheSourceLinkageRate).toBe(0.5);
     expect(summary.responseAccuracy).toBeCloseTo(2 / 3, 3);
     expect(summary.tokensConsumed).toBe(400);
-    expect(summary.tokensSaved).toBe(BASELINE_TOKENS_PER_REQ * 2);
+    expect(summary.tokensSaved).toBe(800);
+  });
+
+  it('evaluates thesis hypotheses across completed mode results', () => {
+    const baseMode = {
+      id: 'm',
+      runId: 'r',
+      status: 'completed' as never,
+      totalRequests: 100,
+      completedRequests: 100,
+      failedRequests: 0,
+      durationMs: 1000,
+      rps: 100,
+      errorRate: 0,
+      latencyMs: { min: 1, avg: 10, p50: 10, p95: 20, p99: 30, max: 40 },
+      hardNegativeFalseHitRate: 0,
+      paraphraseHitRate: 0.9,
+      cacheSourceLinkageRate: 1,
+      responseAccuracy: 0.98,
+      tokensSaved: 0,
+      estimatedCostSavedUsd: 0,
+      prometheusMetrics: null,
+      dbStats: null,
+      grafanaUrl: null,
+      errorMessage: null,
+      startedAt: null,
+      finishedAt: null,
+    };
+
+    const validation = evaluateHypotheses([
+      {
+        ...baseMode,
+        mode: 'disabled' as never,
+        cacheHitRate: 0,
+        cacheFalseHitRate: 0,
+        tokensConsumed: 100_000,
+        estimatedCostUsd: 1.0,
+      },
+      {
+        ...baseMode,
+        mode: 'fixed' as never,
+        cacheHitRate: 0.4,
+        cacheFalseHitRate: 0.1,
+        tokensConsumed: 60_000,
+        estimatedCostUsd: 0.6,
+      },
+      {
+        ...baseMode,
+        mode: 'adaptive' as never,
+        cacheHitRate: 0.55,
+        cacheFalseHitRate: 0.03,
+        tokensConsumed: 45_000,
+        estimatedCostUsd: 0.45,
+      },
+    ]);
+
+    expect(validation?.allPassed).toBe(true);
+    expect(validation?.adaptiveHitRateGeFixed.passed).toBe(true);
+    expect(validation?.falseHitRateReduced2x.passed).toBe(true);
+    expect(validation?.costReduced40Percent.passed).toBe(true);
   });
 });

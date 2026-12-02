@@ -33,20 +33,20 @@
 
 ## 5. Dataset, Experiments & Hypothesis Validation
 
-- [x] **Labeled Dataset:** Sample of customer support queries labeled by category and semantic intent (including paraphrases and lexically similar but contextually distinct queries to test false hits). — Done (`datasets/labeled/dataset_2000.jsonl` with 2,000 UK/EN labeled telecom queries including 84 canonical seeds, 1,332 paraphrases, 168 near-duplicate traps, and 416 unique edge cases; `datasets/labeled/kb_updates.json` with 21 KB sources & 5 invalidation scenarios; deterministic generator in `tests/load/generate-dataset.ts` + `dataset-content.ts`).
-- [ ] **Comparative Runs:** Identical test scenarios executed across all three configurations (_no cache_, _fixed threshold 0.9_, _adaptive threshold_). — Missing: benchmark harness exists in `tests/load/loadtest.js`, but no executed run outputs or comparative result artifacts exist in the repository.
-- [ ] **All 6 Metrics Collected:** — Partial: all 6 metrics (hit rate, false-hit rate/precision, token/cost savings, latency `p50`/`p95`/`p99`, throughput RPS, and `answer_accuracy_rate`) are instrumented in `tests/load/loadtest.js`, but full comparative experimental result data has not yet been recorded in the repository.
+- [x] **Labeled Dataset:** Sample of customer support queries labeled by category and semantic intent (including paraphrases and lexically similar but contextually distinct queries to test false hits). — Done (`tests/load/data/dataset_2000.jsonl` with 2,000 English telecom queries: 1,000 `base`, 800 `paraphrase`, and 200 `hard_negative` traps; `tests/load/data/telecom-kb.md` with 21 canonical KB `source_id`s; deterministic generator in `tests/load/scripts/generate-dataset.ts`).
+- [ ] **Comparative Runs:** Identical test scenarios executed across all three configurations (_no cache_, _fixed threshold 0.9_, _adaptive threshold_). — Ready (`apps/benchmark-service/src/benchmark/benchmark-runner.service.ts` with two-phase warmup/eval barrier, `<1,000` RPM cloud API pacing, and JSON export to `results/`, plus `tests/load/k6/benchmark.js`; awaiting execution of the 2,000×3 comparative run).
+- [ ] **All 6 Metrics Collected:** — Ready (all 6 metrics — hit rate, false-hit rate/precision, observed-baseline token/cost savings, latency `p50`/`p95`/`p99`, throughput `RPS`, and `responseAccuracy` — are instrumented in `apps/benchmark-service/src/benchmark/benchmark-stats.util.ts`, `tests/load/k6/common.js`, and Prometheus/Grafana; awaiting full 2,000×3 run results).
   - Hit rate
   - False-hit rate (cache precision)
   - Token / cost savings
   - Latency (`p50` / `p95` / `p99`)
   - Throughput (`RPS`)
   - Overall system answer accuracy
-- [ ] **Hypothesis Validation:** Verified whether target benchmarks are met: — Missing: no comparative run results, statistical verification, or hypothesis validation report exists in the repository.
+- [ ] **Hypothesis Validation:** Verified whether target benchmarks are met: — Ready (`evaluateHypotheses` in `apps/benchmark-service/src/benchmark/benchmark-stats.util.ts` and `BenchmarkResultsView` in `apps/frontend/src/features/admin/ui/benchmark-results-view.tsx` automatically evaluate all 3 hypotheses on completed runs; awaiting 2,000×3 comparative run results).
   - Adaptive threshold hit rate ≥ fixed threshold `0.9`;
   - False-hit rate reduced by at least 2x;
   - LLM call costs reduced by at least 40%.
-- [ ] **Invalidation Test:** Documented verification that updating facts in the knowledge base prevents the system from serving stale cached responses. — Partial: automated invalidation checks exist in mocked service tests (`apps/knowledge-base-service/src/knowledge-base/knowledge-base.service.spec.ts`), in the real PostgreSQL cross-service integration test (`tests/integration/kb-invalidation-flow.integration.spec.ts`), and in `tests/load/loadtest.js` `teardown()`, but no documented live benchmark verification report exists yet in `docs/`.
+- [ ] **Invalidation Test:** Documented verification that updating facts in the knowledge base prevents the system from serving stale cached responses. — Ready (automated in `apps/knowledge-base-service/src/knowledge-base/knowledge-base.service.spec.ts`, real PostgreSQL integration test `tests/integration/kb-invalidation-flow.integration.spec.ts`, and live end-to-end `MISS → HIT → Reprocess → MISS` probe in `apps/benchmark-service/src/benchmark/benchmark-runner.service.ts` `executeInvalidationVerification`; awaiting documented live 2,000×3 run report in `docs/`).
 
 ## 6. Results & Dissemination
 
