@@ -109,7 +109,8 @@ All HTTP/REST endpoints exposed by `api-gateway` (`http://localhost:3000`, Swagg
 | `GET` | `/benchmarks/dataset` | **ADMIN** | `benchmarks.dataset.info` | Dataset metadata and Grafana base URL |
 | `POST` | `/benchmarks` | **ADMIN** | `benchmarks.start` | Start background multi-mode load test (`202`) |
 | `GET` | `/benchmarks` | **ADMIN** | `benchmarks.list` | List active and historical benchmark runs |
-| `GET` | `/benchmarks/:id` | **ADMIN** | `benchmarks.get` | Poll run progress and per-mode metrics |
+| `GET` | `/benchmarks/:id` | **ADMIN** | `benchmarks.get` | Get run status and per-mode metrics |
+| `GET` | `/benchmarks/:id/stream` | **ADMIN** | `benchmarks.stream` | Stream real-time run progress over SSE |
 | `POST` | `/benchmarks/:id/cancel` | **ADMIN** | `benchmarks.cancel` | Cancel an active benchmark run |
 | `DELETE` | `/benchmarks/:id` | **ADMIN** | `benchmarks.delete` | Delete a finished benchmark run |
 | `DELETE` | `/benchmarks` | **ADMIN** | `benchmarks.deleteAll` | Reset benchmark history (delete all finished runs) |

@@ -5,6 +5,7 @@ import type {
 } from '@semcache/shared-dtos';
 import { BenchmarkRunStatus, type QueryCategory } from '@semcache/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   cancelBenchmarkRun,
   clearAllSemanticCache,
@@ -19,6 +20,7 @@ import {
   invalidateSemanticCacheBySources,
   listBenchmarkRuns,
   startBenchmarkRun,
+  subscribeBenchmarkRunStream,
   updateSemanticCacheSettings,
 } from '@/features/admin/api/admin.client';
 import { queryKeys, useInvalidatingMutation } from '@/shared/api/query-client';
@@ -94,13 +96,32 @@ export function useBenchmarkRunDetailQuery(runId: string | null) {
     queryKey: queryKeys.benchmarks.detail(runId ?? ''),
     queryFn: () => getBenchmarkRun(runId as string),
     enabled: Boolean(runId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === BenchmarkRunStatus.QUEUED || status === BenchmarkRunStatus.RUNNING
-        ? 2000
-        : false;
-    },
   });
+}
+
+export function useBenchmarkRunStream(runId: string | null, status?: BenchmarkRunStatus): void {
+  const client = useQueryClient();
+  const isActive = status === BenchmarkRunStatus.QUEUED || status === BenchmarkRunStatus.RUNNING;
+
+  useEffect(() => {
+    if (!runId || !isActive) {
+      return;
+    }
+
+    return subscribeBenchmarkRunStream(runId, {
+      onEvent: (event) => {
+        if (event.type === 'snapshot' || event.type === 'done') {
+          client.setQueryData(queryKeys.benchmarks.detail(runId), event.run);
+        }
+        if (event.type === 'done') {
+          void client.invalidateQueries({ queryKey: queryKeys.benchmarks.list() });
+        }
+      },
+      onError: () => {
+        void client.invalidateQueries({ queryKey: queryKeys.benchmarks.detail(runId) });
+      },
+    });
+  }, [client, isActive, runId]);
 }
 
 export function useStartBenchmarkRunMutation() {

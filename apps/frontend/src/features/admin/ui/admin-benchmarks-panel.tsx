@@ -9,6 +9,7 @@ import { getCacheModeShortLabels } from '@/features/admin/model/admin-helpers';
 import {
   useBenchmarkDatasetInfoQuery,
   useBenchmarkRunDetailQuery,
+  useBenchmarkRunStream,
   useBenchmarkRunsQuery,
   useCancelBenchmarkRunMutation,
   useDeleteAllBenchmarkRunsMutation,
@@ -61,6 +62,7 @@ export function AdminBenchmarksPanel() {
   const effectiveRunId = selectedRunId ?? activeInList?.id ?? runsListQuery.data?.[0]?.id ?? null;
 
   const detailQuery = useBenchmarkRunDetailQuery(effectiveRunId);
+  useBenchmarkRunStream(effectiveRunId, detailQuery.data?.status);
   const startMutation = useStartBenchmarkRunMutation();
   const cancelMutation = useCancelBenchmarkRunMutation();
   const deleteMutation = useDeleteBenchmarkRunMutation();

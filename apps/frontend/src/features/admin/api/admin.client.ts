@@ -2,6 +2,7 @@ import type {
   BenchmarkDatasetInfoDto,
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
+  BenchmarkStreamEventDto,
   CacheInvalidationResponseDto,
   DeleteAllBenchmarkRunsResponseDto,
   DeleteBenchmarkRunResponseDto,
@@ -13,7 +14,7 @@ import type {
   UpdateSemanticCacheSettingsRequestDto,
 } from '@semcache/shared-dtos';
 import type { QueryCategory } from '@semcache/shared-types';
-import { apiClient } from '@/shared/api/api-client';
+import { apiClient, getApiBaseUrl } from '@/shared/api/api-client';
 
 export async function getSemanticCacheSettings(): Promise<SemanticCacheSettingsResponseDto> {
   const { data } = await apiClient.get<SemanticCacheSettingsResponseDto>(
@@ -88,6 +89,38 @@ export async function getBenchmarkRun(runId: string): Promise<BenchmarkRunDetail
     `/benchmarks/${encodeURIComponent(runId)}`,
   );
   return data;
+}
+
+export function subscribeBenchmarkRunStream(
+  runId: string,
+  handlers: {
+    onEvent: (event: BenchmarkStreamEventDto) => void;
+    onError?: () => void;
+  },
+): () => void {
+  const url = `${getApiBaseUrl()}/benchmarks/${encodeURIComponent(runId)}/stream`;
+  const source = new EventSource(url, { withCredentials: true });
+
+  source.onmessage = (message) => {
+    try {
+      const event = JSON.parse(message.data) as BenchmarkStreamEventDto;
+      handlers.onEvent(event);
+      if (event.type === 'done' || event.type === 'error') {
+        source.close();
+      }
+    } catch {
+      // Ignore malformed SSE chunks
+    }
+  };
+
+  source.onerror = () => {
+    source.close();
+    handlers.onError?.();
+  };
+
+  return () => {
+    source.close();
+  };
 }
 
 export async function cancelBenchmarkRun(runId: string): Promise<BenchmarkRunDetailDto> {

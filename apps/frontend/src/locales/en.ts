@@ -456,7 +456,7 @@ export const en = {
       ensureKbLabel: 'Ensure Telecom KB is ingested before run',
       startButton: 'Start Load Test',
       startingButton: 'Starting...',
-      startedToast: 'Background load test started. Polling for progress...',
+      startedToast: 'Background load test started. Streaming live progress...',
       startErrorToast: 'Failed to start load test.',
       selectOneModeToast: 'Select at least one cache mode to test.',
       completedToast: 'Load test completed! Review collected metrics below.',

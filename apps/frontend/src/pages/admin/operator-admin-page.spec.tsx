@@ -58,6 +58,7 @@ vi.mock('@/features/admin/api/admin.client', () => ({
   cancelBenchmarkRun: vi.fn(),
   deleteBenchmarkRun: vi.fn(),
   deleteAllBenchmarkRuns: vi.fn(),
+  subscribeBenchmarkRunStream: vi.fn(),
 }));
 
 vi.mock('@/features/knowledge-base/api/knowledge-base.client', () => ({
@@ -445,6 +446,12 @@ describe('OperatorAdminPage', () => {
       progressPercent: 0,
     });
     vi.mocked(adminClient.getBenchmarkRun).mockResolvedValue(completedRun);
+    vi.mocked(adminClient.subscribeBenchmarkRunStream).mockImplementation((_runId, handlers) => {
+      const timer = setTimeout(() => {
+        handlers.onEvent({ type: 'done', run: completedRun });
+      }, 20);
+      return () => clearTimeout(timer);
+    });
 
     renderOperatorAdminPage();
 
@@ -465,15 +472,11 @@ describe('OperatorAdminPage', () => {
     });
 
     expect(await screen.findByText('Mode-by-Mode Metrics Comparison')).toBeVisible();
-    const hitRateEls = await screen.findAllByText('65.0%', {}, { timeout: 3500 });
+    const hitRateEls = await screen.findAllByText('65.0%');
     expect(hitRateEls[0]).toBeVisible();
     expect(await screen.findByRole('link', { name: 'Open in Grafana' })).toBeVisible();
     expect(
-      await screen.findByText(
-        'Load test completed! Review collected metrics below.',
-        {},
-        { timeout: 3500 },
-      ),
+      await screen.findByText('Load test completed! Review collected metrics below.'),
     ).toBeVisible();
   });
 });

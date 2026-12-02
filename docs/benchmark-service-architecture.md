@@ -21,8 +21,8 @@
      - Computes latency percentiles (`min`, `avg`, `p50`, `p95`, `p99`, `max`), `rps`, `errorRate`, `cacheHitRate`, `paraphraseHitRate`, `cacheFalseHitRate`, `hardNegativeFalseHitRate`, `cacheSourceLinkageRate`, `responseAccuracy`, token/cost savings, DB snapshots (`/semantic-cache/stats`, `/dialogs/stats`), best-effort Prometheus HTTP API snapshots (`/api/v1/query`), and time-scoped Grafana deep links (`/d/semcache-overview?from=...&to=...`).
    - Restores the original semantic cache settings in `finally`.
 
-3. **Polling & Admin UI**:
-   - The Frontend Admin UI (`AdminBenchmarksPanel` in `apps/frontend/src/features/admin/ui/admin-benchmarks-panel.tsx`) polls `GET /benchmarks/:id` every `2000ms` via TanStack Query while `status` is `queued` or `running`, shows a live progress bar, fires a completion/failure `sonner` toast when finished, and renders side-by-side mode comparison tables, charts, Grafana links, and run history.
+3. **Real-Time SSE Streaming & Admin UI**:
+   - The Frontend Admin UI (`AdminBenchmarksPanel` in `apps/frontend/src/features/admin/ui/admin-benchmarks-panel.tsx`) subscribes to `GET /benchmarks/:id/stream` via `EventSource` while `status` is `queued` or `running`, updates the TanStack Query cache live, shows a progress bar, fires a completion/failure `sonner` toast when finished, and renders side-by-side mode comparison tables, charts, Grafana links, and run history.
 
 ---
 
@@ -33,7 +33,8 @@
 | `GET /benchmarks/dataset` | `benchmarks.dataset.info` | Dataset counts, KB availability, Grafana base URL |
 | `POST /benchmarks` | `benchmarks.start` | Start background benchmark run (`202 Accepted`) |
 | `GET /benchmarks` | `benchmarks.list` | List historical and active runs |
-| `GET /benchmarks/:id` | `benchmarks.get` | Poll run status & per-mode metrics |
+| `GET /benchmarks/:id` | `benchmarks.get` | Get run status & per-mode metrics |
+| `GET /benchmarks/:id/stream` | `benchmarks.stream` | Stream real-time run progress over SSE |
 | `POST /benchmarks/:id/cancel` | `benchmarks.cancel` | Abort an active run |
 | `DELETE /benchmarks/:id` | `benchmarks.delete` | Delete a finished run |
 | `DELETE /benchmarks` | `benchmarks.deleteAll` | Delete all finished runs |
