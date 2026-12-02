@@ -175,6 +175,13 @@ export class BenchmarkRepository {
     return deleted.length > 0;
   }
 
+  async deleteAllRuns(): Promise<number> {
+    const deleted = await this.db
+      .delete(benchmarkRuns)
+      .returning({ id: benchmarkRuns.id });
+    return deleted.length;
+  }
+
   async markInterruptedRunsFailed(): Promise<number> {
     const now = new Date();
     const updatedRuns = await this.db

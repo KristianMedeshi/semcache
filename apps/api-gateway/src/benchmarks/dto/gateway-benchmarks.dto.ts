@@ -8,6 +8,7 @@ import {
   type BenchmarkPrometheusSnapshotDto,
   type BenchmarkRunDetailDto,
   type BenchmarkRunSummaryDto,
+  type DeleteAllBenchmarkRunsResponseDto,
   type DeleteBenchmarkRunResponseDto,
   type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
@@ -231,6 +232,15 @@ export class BenchmarkDatasetInfoSwaggerDto implements BenchmarkDatasetInfoDto {
 export class DeleteBenchmarkRunResponseSwaggerDto implements DeleteBenchmarkRunResponseDto {
   @ApiProperty()
   id!: string;
+  @ApiProperty({ example: true })
+  deleted!: true;
+}
+
+export class DeleteAllBenchmarkRunsResponseSwaggerDto
+  implements DeleteAllBenchmarkRunsResponseDto
+{
+  @ApiProperty({ example: 3 })
+  deletedCount!: number;
   @ApiProperty({ example: true })
   deleted!: true;
 }

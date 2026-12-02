@@ -6,6 +6,7 @@ import type {
   BenchmarkDatasetInfoDto,
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
+  DeleteAllBenchmarkRunsResponseDto,
   DeleteBenchmarkRunResponseDto,
 } from '@semcache/shared-dtos';
 import { type AuthenticatedUser, SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
@@ -58,5 +59,11 @@ export class BenchmarkController {
     @Payload('runId', ParseUUIDPipe) runId: string,
   ): Promise<DeleteBenchmarkRunResponseDto> {
     return this.benchmarkService.deleteRun(runId);
+  }
+
+  @Can(BenchmarkPolicy, 'manageBenchmarks')
+  @MessagePattern(SERVICE_TCP_PATTERNS.BENCHMARKS_DELETE_ALL)
+  async deleteAllRuns(): Promise<DeleteAllBenchmarkRunsResponseDto> {
+    return this.benchmarkService.deleteAllRuns();
   }
 }

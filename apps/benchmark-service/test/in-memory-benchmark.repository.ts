@@ -150,6 +150,13 @@ export class InMemoryBenchmarkRepository {
     return this.runs.delete(runId);
   }
 
+  async deleteAllRuns(): Promise<number> {
+    const count = this.runs.size;
+    this.runs.clear();
+    this.modeToRunId.clear();
+    return count;
+  }
+
   async markInterruptedRunsFailed(): Promise<number> {
     return 0;
   }

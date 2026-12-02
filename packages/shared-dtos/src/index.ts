@@ -1160,6 +1160,14 @@ export interface DeleteBenchmarkRunResponseDto {
 }
 
 /**
+ * DTO returned after deleting all finished benchmark runs.
+ */
+export interface DeleteAllBenchmarkRunsResponseDto {
+  deletedCount: number;
+  deleted: true;
+}
+
+/**
  * TCP RPC request envelope forwarded from `api-gateway` to `benchmark-service`.
  */
 export interface BenchmarkTcpRequestDto<TBody = undefined> {

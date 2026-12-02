@@ -22,6 +22,7 @@ import type {
   BenchmarkDatasetInfoDto,
   BenchmarkRunDetailDto,
   BenchmarkRunSummaryDto,
+  DeleteAllBenchmarkRunsResponseDto,
   DeleteBenchmarkRunResponseDto,
 } from '@semcache/shared-dtos';
 import { SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
@@ -33,6 +34,7 @@ import {
   BenchmarkDatasetInfoSwaggerDto,
   BenchmarkRunDetailSwaggerDto,
   BenchmarkRunSummarySwaggerDto,
+  DeleteAllBenchmarkRunsResponseSwaggerDto,
   DeleteBenchmarkRunResponseSwaggerDto,
   GatewayStartBenchmarkRunDto,
 } from './dto/gateway-benchmarks.dto';
@@ -131,6 +133,19 @@ export class GatewayBenchmarksController {
       cookie,
       SERVICE_TCP_PATTERNS.BENCHMARKS_DELETE,
       { runId: id },
+    );
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Delete all finished benchmark runs (admin only)' })
+  @ApiOkResponse({ type: DeleteAllBenchmarkRunsResponseSwaggerDto })
+  @ApiStandardErrors({ auth: true, forbidden: true, conflict: true })
+  async deleteAllRuns(
+    @Headers('cookie') cookie?: string,
+  ): Promise<DeleteAllBenchmarkRunsResponseDto> {
+    return this.benchmarkProxyService.forwardBenchmarkRequest<DeleteAllBenchmarkRunsResponseDto>(
+      cookie,
+      SERVICE_TCP_PATTERNS.BENCHMARKS_DELETE_ALL,
     );
   }
 }

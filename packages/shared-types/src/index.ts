@@ -234,6 +234,7 @@ export const SERVICE_TCP_PATTERNS = {
   BENCHMARKS_GET: 'benchmarks.get',
   BENCHMARKS_CANCEL: 'benchmarks.cancel',
   BENCHMARKS_DELETE: 'benchmarks.delete',
+  BENCHMARKS_DELETE_ALL: 'benchmarks.deleteAll',
 } as const;
 
 export type ServiceTcpPattern = (typeof SERVICE_TCP_PATTERNS)[keyof typeof SERVICE_TCP_PATTERNS];

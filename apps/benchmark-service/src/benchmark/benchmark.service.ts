@@ -4,6 +4,7 @@ import {
   type BenchmarkDatasetInfoDto,
   type BenchmarkRunDetailDto,
   type BenchmarkRunSummaryDto,
+  type DeleteAllBenchmarkRunsResponseDto,
   type DeleteBenchmarkRunResponseDto,
   type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
@@ -97,5 +98,14 @@ export class BenchmarkService {
 
     await this.repository.deleteRun(runId);
     return { id: runId, deleted: true };
+  }
+
+  async deleteAllRuns(): Promise<DeleteAllBenchmarkRunsResponseDto> {
+    if (await this.repository.hasActiveRun()) {
+      throw new ConflictException('Cannot reset benchmarks while a run is active; cancel it first');
+    }
+
+    const deletedCount = await this.repository.deleteAllRuns();
+    return { deletedCount, deleted: true };
   }
 }
