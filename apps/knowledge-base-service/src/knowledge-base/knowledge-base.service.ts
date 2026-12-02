@@ -21,6 +21,7 @@ import {
   type ListKnowledgeDocumentsQueryDto,
   type RetrieveKnowledgeContextRequestDto,
   type RetrieveKnowledgeContextResponseDto,
+  type SeedTelecomKnowledgeBaseResponseDto,
   type SemanticCacheTcpRequestDto,
   type UploadKnowledgeDocumentRequestDto,
 } from '@semcache/shared-dtos';
@@ -44,6 +45,7 @@ import {
   toKnowledgeChunkResponseDto,
   toKnowledgeDocumentResponseDto,
 } from './knowledge-base.repository';
+import { parseTelecomKbDocuments, resolveTelecomKbPath } from './telecom-kb.seeder';
 
 export const EMBEDDING_SERVICE_CLIENT = Symbol('EMBEDDING_SERVICE_CLIENT');
 export const SEMANTIC_CACHE_SERVICE_CLIENT = Symbol('SEMANTIC_CACHE_SERVICE_CLIENT');
@@ -364,6 +366,67 @@ export class KnowledgeBaseService {
       },
       { scope: 'sources', documentId },
     );
+  }
+
+  async seedTelecomKnowledgeBase(
+    uploadedBy?: string,
+    headers?: Record<string, string>,
+  ): Promise<SeedTelecomKnowledgeBaseResponseDto> {
+    const kbPath = resolveTelecomKbPath(this.config?.get('TELECOM_KB_PATH'));
+    const kbDocs = parseTelecomKbDocuments(kbPath);
+    const existingDocs = await this.repository.findAllDocuments();
+
+    const existingBySourceId = new Map<string, KnowledgeDocumentRecord>();
+    for (const doc of existingDocs) {
+      const sid = doc.metadata?.source_id;
+      if (typeof sid === 'string') {
+        existingBySourceId.set(sid, doc);
+      }
+    }
+
+    let ingestedCount = 0;
+    let skippedCount = 0;
+
+    for (const doc of kbDocs) {
+      const existing = existingBySourceId.get(doc.sourceId);
+      if (existing?.status === KnowledgeDocumentStatus.READY && existing.chunkCount > 0) {
+        skippedCount += 1;
+        continue;
+      }
+
+      if (existing) {
+        await this.deleteDocument(existing.id, headers);
+      }
+
+      const created = await this.uploadDocument(
+        {
+          title: doc.title,
+          fileName: doc.fileName,
+          format: KnowledgeDocumentFormat.MARKDOWN,
+          category: doc.category,
+          content: doc.content,
+          metadata: {
+            source_id: doc.sourceId,
+            loadtest: true,
+          },
+        },
+        uploadedBy,
+        headers,
+      );
+
+      if (created.status !== KnowledgeDocumentStatus.READY || !(created.chunkCount > 0)) {
+        throw new BadGatewayException(
+          `Telecom KB document ${doc.sourceId} failed ingestion: ${created.errorMessage ?? created.status}`,
+        );
+      }
+      ingestedCount += 1;
+    }
+
+    return {
+      totalDocuments: kbDocs.length,
+      ingestedCount,
+      skippedCount,
+    };
   }
 
   private async invalidateUnlinkedCacheEntries(headers?: Record<string, string>): Promise<void> {

@@ -7,6 +7,7 @@ import type {
   KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
   RetrieveKnowledgeContextResponseDto,
+  SeedTelecomKnowledgeBaseResponseDto,
 } from '@semcache/shared-dtos';
 import { type AuthenticatedUser, SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
 import { KnowledgeBasePolicy } from '../policies/knowledge-base.policy';
@@ -65,6 +66,15 @@ export class KnowledgeBaseController {
     @Payload('headers') headers?: Record<string, string>,
   ): Promise<KnowledgeDocumentDetailResponseDto> {
     return this.knowledgeBaseService.reprocessDocument(documentId, dto, headers);
+  }
+
+  @Can(KnowledgeBasePolicy, 'manageDocuments')
+  @MessagePattern(SERVICE_TCP_PATTERNS.KB_DOCUMENTS_SEED_TELECOM)
+  async seedTelecomKnowledgeBase(
+    @CurrentUser() user: AuthenticatedUser,
+    @Payload('headers') headers?: Record<string, string>,
+  ): Promise<SeedTelecomKnowledgeBaseResponseDto> {
+    return this.knowledgeBaseService.seedTelecomKnowledgeBase(user.id, headers);
   }
 
   @Authenticate({ optional: true })

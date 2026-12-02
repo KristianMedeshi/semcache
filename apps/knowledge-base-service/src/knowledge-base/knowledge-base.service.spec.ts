@@ -253,4 +253,18 @@ describe('KnowledgeBaseService', () => {
     expect(doc.status).toBe(KnowledgeDocumentStatus.FAILED);
     expect(cacheSendMock).not.toHaveBeenCalled();
   });
+
+  it('seeds built-in telecom KB documents idempotently', async () => {
+    const { service } = createKnowledgeBaseHarness();
+
+    const first = await service.seedTelecomKnowledgeBase('11111111-1111-4111-8111-111111111111');
+    expect(first.totalDocuments).toBe(21);
+    expect(first.ingestedCount).toBe(21);
+    expect(first.skippedCount).toBe(0);
+
+    const second = await service.seedTelecomKnowledgeBase('11111111-1111-4111-8111-111111111111');
+    expect(second.totalDocuments).toBe(21);
+    expect(second.ingestedCount).toBe(0);
+    expect(second.skippedCount).toBe(21);
+  });
 });

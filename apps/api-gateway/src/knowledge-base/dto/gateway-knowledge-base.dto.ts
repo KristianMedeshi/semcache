@@ -8,6 +8,7 @@ import {
   type KnowledgeDocumentResponseDto,
   type RetrieveKnowledgeContextResponseDto,
   type RetrievedKnowledgeChunkDto,
+  type SeedTelecomKnowledgeBaseResponseDto,
 } from '@semcache/shared-dtos';
 import {
   ListKnowledgeDocumentsDto,
@@ -279,4 +280,17 @@ export class RetrieveKnowledgeContextResponseSwaggerDto implements RetrieveKnowl
 
   @ApiProperty({ type: [KnowledgeContextSourceReferenceSwaggerDto] })
   sources!: KnowledgeContextSourceReferenceSwaggerDto[];
+}
+
+export class SeedTelecomKnowledgeBaseResponseSwaggerDto
+  implements SeedTelecomKnowledgeBaseResponseDto
+{
+  @ApiProperty({ example: 21 })
+  totalDocuments!: number;
+
+  @ApiProperty({ example: 21 })
+  ingestedCount!: number;
+
+  @ApiProperty({ example: 0 })
+  skippedCount!: number;
 }

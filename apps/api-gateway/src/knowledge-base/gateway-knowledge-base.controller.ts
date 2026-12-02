@@ -24,6 +24,7 @@ import type {
   KnowledgeDocumentDetailResponseDto,
   KnowledgeDocumentResponseDto,
   RetrieveKnowledgeContextResponseDto,
+  SeedTelecomKnowledgeBaseResponseDto,
 } from '@semcache/shared-dtos';
 import { SERVICE_TCP_PATTERNS } from '@semcache/shared-types';
 import { GatewayAccessPolicy } from '../auth/policies/gateway-access.policy';
@@ -38,6 +39,7 @@ import {
   KnowledgeDocumentDetailResponseSwaggerDto,
   KnowledgeDocumentResponseSwaggerDto,
   RetrieveKnowledgeContextResponseSwaggerDto,
+  SeedTelecomKnowledgeBaseResponseSwaggerDto,
 } from './dto/gateway-knowledge-base.dto';
 import { KnowledgeBaseProxyService } from './knowledge-base-proxy.service';
 
@@ -46,6 +48,26 @@ import { KnowledgeBaseProxyService } from './knowledge-base-proxy.service';
 @Controller('knowledge-base')
 export class GatewayKnowledgeBaseController {
   constructor(private readonly kbProxyService: KnowledgeBaseProxyService) {}
+
+  @Can(GatewayAccessPolicy, 'manageKnowledgeBase')
+  @Post('seed/telecom')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Seed built-in telecom Knowledge Base documents idempotently (admin only)',
+  })
+  @ApiOkResponse({
+    description: 'Telecom Knowledge Base seed summary',
+    type: SeedTelecomKnowledgeBaseResponseSwaggerDto,
+  })
+  @ApiStandardErrors({ auth: true, forbidden: true })
+  async seedTelecom(
+    @Headers('cookie') cookie?: string,
+  ): Promise<SeedTelecomKnowledgeBaseResponseDto> {
+    return this.kbProxyService.forwardKnowledgeBaseRequest<SeedTelecomKnowledgeBaseResponseDto>(
+      cookie,
+      SERVICE_TCP_PATTERNS.KB_DOCUMENTS_SEED_TELECOM,
+    );
+  }
 
   @Can(GatewayAccessPolicy, 'manageKnowledgeBase')
   @Post('documents')

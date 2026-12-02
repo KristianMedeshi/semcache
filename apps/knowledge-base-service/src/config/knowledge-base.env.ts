@@ -34,6 +34,7 @@ export const knowledgeBaseEnvSchema = baseEnvSchema
       .max(1, 'KB_MIN_SIMILARITY must be between 0 and 1')
       .default(KNOWLEDGE_BASE_VALIDATION_LIMITS.DEFAULT_MIN_SIMILARITY),
     INTERNAL_SERVICE_SECRET: defaultString(''),
+    TELECOM_KB_PATH: optionalString(),
   })
   .superRefine((data, ctx) => {
     checkDatabaseUrl(data, ctx);
