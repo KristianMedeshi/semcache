@@ -61,9 +61,11 @@ export class DialogsRepository {
 
   async createDialog(userId: string, title?: string): Promise<DialogResponseDto> {
     const resolvedTitle = title && title.trim().length > 0 ? title.trim() : DEFAULT_DIALOG_TITLE;
-    const rows = await this.db.insert(dialogs).values({ userId, title: resolvedTitle }).returning();
+    const [created] = await this.db
+      .insert(dialogs)
+      .values({ userId, title: resolvedTitle })
+      .returning();
 
-    const created = rows[0];
     if (!created) {
       throw new Error('Failed to create dialog record');
     }
@@ -81,13 +83,12 @@ export class DialogsRepository {
   }
 
   async findDialogByIdForUser(dialogId: string, userId: string): Promise<DialogResponseDto | null> {
-    const rows = await this.db
+    const [record] = await this.db
       .select()
       .from(dialogs)
       .where(and(eq(dialogs.id, dialogId), eq(dialogs.userId, userId)))
       .limit(1);
 
-    const record = rows[0];
     return record ? toDialogResponseDto(record) : null;
   }
 
@@ -105,18 +106,17 @@ export class DialogsRepository {
     dialogId: string,
     messageId: string,
   ): Promise<DialogMessageResponseDto | null> {
-    const rows = await this.db
+    const [record] = await this.db
       .select()
       .from(dialogMessages)
       .where(and(eq(dialogMessages.dialogId, dialogId), eq(dialogMessages.id, messageId)))
       .limit(1);
 
-    const record = rows[0];
     return record ? toDialogMessageResponseDto(record) : null;
   }
 
   async insertMessage(input: InsertDialogMessageInput): Promise<DialogMessageResponseDto> {
-    const rows = await this.db
+    const [created] = await this.db
       .insert(dialogMessages)
       .values({
         dialogId: input.dialogId,
@@ -131,7 +131,6 @@ export class DialogsRepository {
       })
       .returning();
 
-    const created = rows[0];
     if (!created) {
       throw new Error('Failed to insert dialog message');
     }
@@ -143,7 +142,7 @@ export class DialogsRepository {
     userId: string,
     title: string,
   ): Promise<DialogResponseDto | null> {
-    const rows = await this.db
+    const [updated] = await this.db
       .update(dialogs)
       .set({
         title: title.trim(),
@@ -152,7 +151,6 @@ export class DialogsRepository {
       .where(and(eq(dialogs.id, dialogId), eq(dialogs.userId, userId)))
       .returning();
 
-    const updated = rows[0];
     return updated ? toDialogResponseDto(updated) : null;
   }
 
@@ -173,20 +171,15 @@ export class DialogsRepository {
   }
 
   async touchDialog(dialogId: string, title?: string): Promise<DialogResponseDto> {
-    const updates: Partial<{ updatedAt: Date; title: string }> = {
-      updatedAt: new Date(),
-    };
-    if (title !== undefined) {
-      updates.title = title;
-    }
-
-    const rows = await this.db
+    const [updated] = await this.db
       .update(dialogs)
-      .set(updates)
+      .set({
+        updatedAt: new Date(),
+        title,
+      })
       .where(eq(dialogs.id, dialogId))
       .returning();
 
-    const updated = rows[0];
     if (!updated) {
       throw new Error('Failed to update dialog timestamp');
     }
@@ -194,7 +187,7 @@ export class DialogsRepository {
   }
 
   async getStats(): Promise<DialogStatsResponseDto> {
-    const [dialogTotalsRows, messageTotalsRows, recentRows] = await Promise.all([
+    const [[dialogTotals], [messageTotals], recentRows] = await Promise.all([
       this.db
         .select({
           totalDialogs: sql<number>`count(*)::int`,
@@ -237,8 +230,6 @@ export class DialogsRepository {
         .limit(5),
     ]);
 
-    const dialogTotals = dialogTotalsRows[0];
-    const messageTotals = messageTotalsRows[0];
     const assistantMessages = Number(messageTotals?.assistantMessages ?? 0);
     const cachedAssistantMessages = Number(messageTotals?.cachedAssistantMessages ?? 0);
     const toNullableInt = (val: number | null | undefined): number | null =>

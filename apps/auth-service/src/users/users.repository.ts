@@ -31,7 +31,7 @@ export class UsersRepository {
     email: string,
     options: { passwordHash: string; role?: UserRole },
   ): Promise<UserResponseDto> {
-    const rows = await this.db
+    const [created] = await this.db
       .insert(users)
       .values({
         email: normalizeEmail(email),
@@ -40,7 +40,6 @@ export class UsersRepository {
       })
       .returning();
 
-    const created = rows[0];
     if (!created) {
       throw new Error('Failed to insert user record');
     }
@@ -48,18 +47,16 @@ export class UsersRepository {
   }
 
   async findById(id: string): Promise<UserResponseDto | null> {
-    const rows = await this.db.select().from(users).where(eq(users.id, id)).limit(1);
-    const record = rows[0];
+    const [record] = await this.db.select().from(users).where(eq(users.id, id)).limit(1);
     return record ? toUserResponseDto(record) : null;
   }
 
   async findByEmail(email: string): Promise<UserResponseDto | null> {
-    const rows = await this.db
+    const [record] = await this.db
       .select()
       .from(users)
       .where(eq(users.email, normalizeEmail(email)))
       .limit(1);
-    const record = rows[0];
     return record ? toUserResponseDto(record) : null;
   }
 
@@ -67,12 +64,11 @@ export class UsersRepository {
   async findCredentials(
     email: string,
   ): Promise<{ user: UserResponseDto; passwordHash: string } | null> {
-    const rows = await this.db
+    const [record] = await this.db
       .select()
       .from(users)
       .where(eq(users.email, normalizeEmail(email)))
       .limit(1);
-    const record = rows[0];
     if (!record) {
       return null;
     }
@@ -98,18 +94,15 @@ export class UsersRepository {
     id: string,
     data: { email?: string; passwordHash?: string },
   ): Promise<UserResponseDto | null> {
-    const updates: Partial<{ email: string; passwordHash: string; updatedAt: Date }> = {
-      updatedAt: new Date(),
-    };
-    if (data.email !== undefined) {
-      updates.email = normalizeEmail(data.email);
-    }
-    if (data.passwordHash !== undefined) {
-      updates.passwordHash = data.passwordHash;
-    }
-
-    const rows = await this.db.update(users).set(updates).where(eq(users.id, id)).returning();
-    const updated = rows[0];
+    const [updated] = await this.db
+      .update(users)
+      .set({
+        updatedAt: new Date(),
+        email: data.email !== undefined ? normalizeEmail(data.email) : undefined,
+        passwordHash: data.passwordHash,
+      })
+      .where(eq(users.id, id))
+      .returning();
     return updated ? toUserResponseDto(updated) : null;
   }
 }

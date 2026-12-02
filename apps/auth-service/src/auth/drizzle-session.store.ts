@@ -36,14 +36,13 @@ export class DrizzleSessionStore implements SessionStore {
   }
 
   async getSession(id: string): Promise<SessionRecord | undefined> {
-    const rows = await this.db
+    const [row] = await this.db
       .select({ session: sessions, user: users })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
       .where(eq(sessions.id, id))
       .limit(1);
 
-    const row = rows[0];
     if (!row) {
       return undefined;
     }

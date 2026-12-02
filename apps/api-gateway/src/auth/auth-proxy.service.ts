@@ -75,8 +75,7 @@ export class AuthProxyService {
       headers: forwardHeaders,
       method: ctx.method,
       ...(ctx.ip ? { ip: ctx.ip } : {}),
-      ...(options?.id !== undefined ? { id: options.id } : {}),
-      ...(options?.body !== undefined ? { body: options.body } : {}),
+      ...options,
     };
 
     let result: unknown;

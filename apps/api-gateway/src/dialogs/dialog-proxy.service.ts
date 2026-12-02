@@ -136,9 +136,7 @@ export class DialogProxyService extends BaseTcpProxyService implements BeforeApp
 
     return {
       headers: identityHeaders,
-      ...(options?.dialogId !== undefined ? { dialogId: options.dialogId } : {}),
-      ...(options?.messageId !== undefined ? { messageId: options.messageId } : {}),
-      ...(options?.body !== undefined ? { body: options.body } : {}),
+      ...options,
     };
   }
 }

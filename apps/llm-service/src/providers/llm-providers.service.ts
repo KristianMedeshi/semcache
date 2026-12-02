@@ -99,10 +99,10 @@ export class LlmProvidersService {
     }
 
     const updated = await this.repository.updateProvider(providerId, {
-      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-      ...(dto.baseUrl !== undefined ? { baseUrl: normalizeBaseUrl(dto.baseUrl) } : {}),
-      ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
-      ...(dto.timeoutMs !== undefined ? { timeoutMs: dto.timeoutMs } : {}),
+      name: dto.name?.trim(),
+      baseUrl: dto.baseUrl !== undefined ? normalizeBaseUrl(dto.baseUrl) : undefined,
+      enabled: dto.enabled,
+      timeoutMs: dto.timeoutMs,
     });
 
     if (!updated) {
@@ -168,9 +168,9 @@ export class LlmProvidersService {
     }
 
     const updated = await this.repository.updateModel(providerId, modelId, {
-      ...(dto.modelId !== undefined ? { modelId: dto.modelId.trim() } : {}),
-      ...(dto.displayName !== undefined ? { displayName: dto.displayName.trim() } : {}),
-      ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+      modelId: dto.modelId?.trim(),
+      displayName: dto.displayName?.trim(),
+      enabled: dto.enabled,
     });
 
     if (!updated) {

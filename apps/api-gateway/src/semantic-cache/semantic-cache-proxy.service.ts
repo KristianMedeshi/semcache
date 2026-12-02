@@ -40,7 +40,7 @@ export class SemanticCacheProxyService extends BaseTcpProxyService {
 
     const payload: SemanticCacheTcpRequestDto<TBody> = {
       headers: identityHeaders,
-      ...(options?.body !== undefined ? { body: options.body } : {}),
+      ...options,
     };
 
     const result = await this.sendTcp<TResult>(

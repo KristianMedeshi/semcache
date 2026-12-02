@@ -24,66 +24,52 @@ export interface StandardErrorOptions {
 }
 
 export function ApiStandardErrors(options: StandardErrorOptions = {}): MethodDecorator {
-  const decorators: MethodDecorator[] = [];
+  const decorators: Array<MethodDecorator | undefined> = [
+    options.badRequest
+      ? ApiBadRequestResponse({
+          description: 'Validation failed or malformed request parameters',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.auth
+      ? ApiUnauthorizedResponse({
+          description: 'Missing, invalid, or expired session cookie',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.forbidden
+      ? ApiForbiddenResponse({
+          description: 'Insufficient permissions or blocked cross-origin request',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.notFound
+      ? ApiNotFoundResponse({
+          description: 'Requested resource was not found',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.conflict
+      ? ApiConflictResponse({
+          description: 'Resource conflict (e.g. duplicate email)',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.tooManyRequests
+      ? ApiTooManyRequestsResponse({
+          description: 'Rate limit exceeded',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+    options.badGateway !== false
+      ? ApiBadGatewayResponse({
+          description: 'Downstream microservice unavailable or returned an upstream error',
+          type: ApiErrorSwaggerDto,
+        })
+      : undefined,
+  ];
 
-  if (options.badRequest) {
-    decorators.push(
-      ApiBadRequestResponse({
-        description: 'Validation failed or malformed request parameters',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.auth) {
-    decorators.push(
-      ApiUnauthorizedResponse({
-        description: 'Missing, invalid, or expired session cookie',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.forbidden) {
-    decorators.push(
-      ApiForbiddenResponse({
-        description: 'Insufficient permissions or blocked cross-origin request',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.notFound) {
-    decorators.push(
-      ApiNotFoundResponse({
-        description: 'Requested resource was not found',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.conflict) {
-    decorators.push(
-      ApiConflictResponse({
-        description: 'Resource conflict (e.g. duplicate email)',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.tooManyRequests) {
-    decorators.push(
-      ApiTooManyRequestsResponse({
-        description: 'Rate limit exceeded',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-  if (options.badGateway !== false) {
-    decorators.push(
-      ApiBadGatewayResponse({
-        description: 'Downstream microservice unavailable or returned an upstream error',
-        type: ApiErrorSwaggerDto,
-      }),
-    );
-  }
-
-  return applyDecorators(...decorators);
+  return applyDecorators(...decorators.filter((d): d is MethodDecorator => d !== undefined));
 }
 
 export function ApiUuidParam(name: string, description: string): MethodDecorator {

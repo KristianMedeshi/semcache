@@ -115,9 +115,9 @@ export class InMemoryKnowledgeBaseRepository {
     }
     const updated: KnowledgeDocumentRecord = {
       ...existing,
-      ...(updates.rawContent !== undefined ? { rawContent: updates.rawContent } : {}),
-      ...(updates.title !== undefined ? { title: updates.title } : {}),
-      ...(updates.metadata !== undefined ? { metadata: updates.metadata } : {}),
+      rawContent: updates.rawContent ?? existing.rawContent,
+      title: updates.title ?? existing.title,
+      metadata: updates.metadata ?? existing.metadata,
       updatedAt: new Date(),
     };
     this.docs.set(documentId, updated);
@@ -132,12 +132,7 @@ export class InMemoryKnowledgeBaseRepository {
     const records: KnowledgeChunkRecord[] = chunks.map((chunk) => ({
       id: randomUUID(),
       documentId,
-      chunkIndex: chunk.chunkIndex,
-      content: chunk.content,
-      tokenCount: chunk.tokenCount,
-      characterCount: chunk.characterCount,
-      embedding: chunk.embedding,
-      metadata: chunk.metadata,
+      ...chunk,
       createdAt: now,
     }));
     this.chunksByDoc.set(documentId, records);

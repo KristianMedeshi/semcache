@@ -54,8 +54,8 @@ export class SemanticCacheService implements OnModuleInit {
 
     try {
       await this.updateSettings({
-        ...(modeOverride !== undefined ? { mode: modeOverride } : {}),
-        ...(fixedThresholdOverride !== undefined ? { fixedThreshold: fixedThresholdOverride } : {}),
+        mode: modeOverride,
+        fixedThreshold: fixedThresholdOverride,
       });
     } catch (error) {
       this.logger.warn(

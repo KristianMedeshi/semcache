@@ -66,7 +66,7 @@ export function extractPromptMessages(dto: LlmChatCompletionRequestDto): {
   }
 
   return {
-    ...(instructions !== undefined ? { instructions } : {}),
+    instructions,
     messages,
   };
 }

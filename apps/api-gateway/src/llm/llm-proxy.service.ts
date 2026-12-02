@@ -35,9 +35,7 @@ export class LlmProxyService extends BaseTcpProxyService {
 
     const payload: LlmAdminTcpRequestDto<TBody> = {
       headers: identityHeaders,
-      ...(options?.providerId !== undefined ? { providerId: options.providerId } : {}),
-      ...(options?.modelId !== undefined ? { modelId: options.modelId } : {}),
-      ...(options?.body !== undefined ? { body: options.body } : {}),
+      ...options,
     };
 
     return this.sendTcp<TResult>(

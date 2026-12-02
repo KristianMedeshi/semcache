@@ -42,6 +42,10 @@ export interface DefaultSettingsSeed {
   categoryWeights: SemanticCacheCategoryWeightsDto;
 }
 
+export interface SemanticCacheSettingsUpdate extends DefaultSettingsSeed {
+  updatedBy: string | null;
+}
+
 export function toCacheSourceDto(
   record: SemanticCacheEntrySourceRecord,
 ): CacheKnowledgeSourceReferenceDto {
@@ -104,24 +108,16 @@ export class SemanticCacheRepository {
       .insert(semanticCacheSettings)
       .values({
         id: DEFAULT_SETTINGS_ID,
-        mode: defaults.mode,
-        fixedThreshold: defaults.fixedThreshold,
-        adaptiveBaseThreshold: defaults.adaptiveBaseThreshold,
-        minAdaptiveThreshold: defaults.minAdaptiveThreshold,
-        maxAdaptiveThreshold: defaults.maxAdaptiveThreshold,
-        densityWeight: defaults.densityWeight,
-        densityKNeighbors: defaults.densityKNeighbors,
-        categoryWeights: defaults.categoryWeights,
+        ...defaults,
       })
       .onConflictDoNothing();
 
-    const rows = await executor
+    const [record] = await executor
       .select()
       .from(semanticCacheSettings)
       .where(eq(semanticCacheSettings.id, DEFAULT_SETTINGS_ID))
       .limit(1);
 
-    const record = rows[0];
     if (!record) {
       throw new Error('Failed to load semantic cache settings record');
     }
@@ -134,22 +130,12 @@ export class SemanticCacheRepository {
 
   async updateSettings(
     defaults: DefaultSettingsSeed,
-    updater: (current: SemanticCacheSettingsRecord) => {
-      mode: CacheMode;
-      fixedThreshold: number;
-      adaptiveBaseThreshold: number;
-      minAdaptiveThreshold: number;
-      maxAdaptiveThreshold: number;
-      densityWeight: number;
-      densityKNeighbors: number;
-      categoryWeights: SemanticCacheCategoryWeightsDto;
-      updatedBy: string | null;
-    },
+    updater: (current: SemanticCacheSettingsRecord) => SemanticCacheSettingsUpdate,
   ): Promise<SemanticCacheSettingsRecord> {
     return this.db.transaction(async (tx) => {
       const current = await this.ensureSettingsRow(tx, defaults);
       const nextValues = updater(current);
-      const updatedRows = await tx
+      const [updated] = await tx
         .update(semanticCacheSettings)
         .set({
           ...nextValues,
@@ -158,7 +144,6 @@ export class SemanticCacheRepository {
         .where(eq(semanticCacheSettings.id, DEFAULT_SETTINGS_ID))
         .returning();
 
-      const updated = updatedRows[0];
       if (!updated) {
         throw new Error('Failed to update semantic cache settings record');
       }
@@ -209,7 +194,7 @@ export class SemanticCacheRepository {
     input: CreateCacheEntryInput,
   ): Promise<{ entry: SemanticCacheEntryRecord; sources: CacheKnowledgeSourceReferenceDto[] }> {
     return this.db.transaction(async (tx) => {
-      const insertedRows = await tx
+      const [entry] = await tx
         .insert(semanticCacheEntries)
         .values({
           query: input.query,
@@ -221,7 +206,6 @@ export class SemanticCacheRepository {
         })
         .returning();
 
-      const entry = insertedRows[0];
       if (!entry) {
         throw new Error('Failed to insert semantic cache entry');
       }

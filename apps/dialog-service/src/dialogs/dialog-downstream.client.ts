@@ -114,7 +114,7 @@ export async function lookupDialogSemanticCache(
         )
         .pipe(timeout(CACHE_EMBEDDING_TIMEOUT_MS)),
     );
-    const embedding = embeddingResponse.embeddings[0];
+    const [embedding] = embeddingResponse.embeddings;
     if (!embedding) {
       return { cacheLookup: null, cacheHit: false, queryEmbedding: null };
     }
@@ -130,10 +130,8 @@ export async function lookupDialogSemanticCache(
             embedding,
             category,
             sessionId: state.dialog.id,
-            ...(state.cacheMode !== undefined ? { mode: state.cacheMode } : {}),
-            ...(state.fixedThresholdOverride !== undefined
-              ? { fixedThresholdOverride: state.fixedThresholdOverride }
-              : {}),
+            mode: state.cacheMode,
+            fixedThresholdOverride: state.fixedThresholdOverride,
           },
         })
         .pipe(timeout(CACHE_LOOKUP_TIMEOUT_MS)),

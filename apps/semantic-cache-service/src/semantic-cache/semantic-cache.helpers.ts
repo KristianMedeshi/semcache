@@ -11,7 +11,7 @@ import {
 import { CacheMode, QueryCategory } from '@semcache/shared-types';
 import type { SemanticCacheEnv } from '../config/semantic-cache.env';
 import type { SemanticCacheSettingsRecord } from '../db/schema';
-import type { DefaultSettingsSeed } from './semantic-cache.repository';
+import type { DefaultSettingsSeed, SemanticCacheSettingsUpdate } from './semantic-cache.repository';
 
 export function buildDefaultSettingsSeed(
   config?: ConfigService<SemanticCacheEnv, true>,
@@ -46,7 +46,7 @@ export function mergeSettingsUpdate(
   current: SemanticCacheSettingsRecord,
   dto: UpdateSemanticCacheSettingsRequestDto,
   updatedBy?: string,
-): DefaultSettingsSeed & { updatedBy: string | null } {
+): SemanticCacheSettingsUpdate {
   const nextMin = dto.minAdaptiveThreshold ?? current.minAdaptiveThreshold;
   const nextMax = dto.maxAdaptiveThreshold ?? current.maxAdaptiveThreshold;
   if (nextMin > nextMax) {

@@ -99,7 +99,7 @@ export class ThresholdCalculatorService {
       };
     }
 
-    const topCandidate = candidates[0];
+    const [topCandidate] = candidates;
     const rawSimilarity = topCandidate ? clamp(topCandidate.similarity, -1, 1) : 0;
 
     let rawThreshold: number;
@@ -117,6 +117,15 @@ export class ThresholdCalculatorService {
 
     const isHit = Boolean(topCandidate && rawSimilarity >= rawThreshold);
     const status = isHit ? CacheHitStatus.HIT : CacheHitStatus.MISS;
+    const evaluation = {
+      category,
+      cosineSimilarity: roundMetric(rawSimilarity),
+      adaptiveThreshold: roundMetric(rawThreshold),
+      localClusterDensity: roundMetric(rawDensity),
+      cacheStatus: status,
+      mode,
+      neighborCount: candidates.length,
+    };
 
     if (isHit && topCandidate) {
       const knowledgeSourceIds = [...new Set(topCandidate.sources.map((s) => s.documentId))];
@@ -128,30 +137,14 @@ export class ThresholdCalculatorService {
         matchedQuery: topCandidate.entry.query,
         knowledgeSourceIds,
         knowledgeSources: topCandidate.sources,
-        evaluation: {
-          category,
-          cosineSimilarity: roundMetric(rawSimilarity),
-          adaptiveThreshold: roundMetric(rawThreshold),
-          localClusterDensity: roundMetric(rawDensity),
-          cacheStatus: status,
-          mode,
-          neighborCount: candidates.length,
-        },
+        evaluation,
       };
     }
 
     return {
       status,
       mode,
-      evaluation: {
-        category,
-        cosineSimilarity: roundMetric(rawSimilarity),
-        adaptiveThreshold: roundMetric(rawThreshold),
-        localClusterDensity: roundMetric(rawDensity),
-        cacheStatus: status,
-        mode,
-        neighborCount: candidates.length,
-      },
+      evaluation,
     };
   }
 }

@@ -11,7 +11,6 @@ import {
   llmProviders,
   llmRoutingConfig,
 } from '../db/schema';
-import { pickDefined } from './llm-providers.mappers';
 
 export const DEFAULT_ROUTING_CONFIG_ID = 'default';
 
@@ -130,7 +129,7 @@ export class LlmConfigRepository {
   async findEnabledModelByIdentifier(
     modelId: string,
   ): Promise<{ provider: LlmProviderRecord; model: LlmModelRecord } | null> {
-    const rows = await this.db
+    const [row] = await this.db
       .select({
         provider: llmProviders,
         model: llmModels,
@@ -147,7 +146,7 @@ export class LlmConfigRepository {
       .orderBy(asc(llmProviders.createdAt), asc(llmModels.createdAt))
       .limit(1);
 
-    return rows[0] ?? null;
+    return row ?? null;
   }
 
   async createProvider(input: CreateProviderRepoInput): Promise<LlmProviderWithModels> {
@@ -200,7 +199,7 @@ export class LlmConfigRepository {
       const [updated] = await this.db
         .update(llmProviders)
         .set({
-          ...pickDefined(patch),
+          ...patch,
           updatedAt: new Date(),
         })
         .where(eq(llmProviders.id, id))
@@ -273,7 +272,7 @@ export class LlmConfigRepository {
       const [updated] = await this.db
         .update(llmModels)
         .set({
-          ...pickDefined(patch),
+          ...patch,
           updatedAt: new Date(),
         })
         .where(and(eq(llmModels.id, modelId), eq(llmModels.providerId, providerId)))
@@ -309,22 +308,14 @@ export class LlmConfigRepository {
       .insert(llmRoutingConfig)
       .values({
         id: DEFAULT_ROUTING_CONFIG_ID,
-        activeProviderId: input.activeProviderId,
-        activeModelId: input.activeModelId,
-        fallbackProviderId: input.fallbackProviderId,
-        fallbackModelId: input.fallbackModelId,
-        updatedBy: input.updatedBy,
+        ...input,
         createdAt: now,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: llmRoutingConfig.id,
         set: {
-          activeProviderId: input.activeProviderId,
-          activeModelId: input.activeModelId,
-          fallbackProviderId: input.fallbackProviderId,
-          fallbackModelId: input.fallbackModelId,
-          updatedBy: input.updatedBy,
+          ...input,
           updatedAt: now,
         },
       })

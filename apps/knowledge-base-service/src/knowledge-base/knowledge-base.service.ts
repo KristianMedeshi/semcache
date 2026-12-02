@@ -113,9 +113,9 @@ export class KnowledgeBaseService {
       options?.metadata !== undefined
     ) {
       existing = await this.repository.updateDocumentContent(documentId, {
-        ...(options.content !== undefined ? { rawContent: options.content } : {}),
-        ...(options.title !== undefined ? { title: options.title.trim() } : {}),
-        ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),
+        rawContent: options.content,
+        title: options.title?.trim(),
+        metadata: options.metadata,
       });
     }
 

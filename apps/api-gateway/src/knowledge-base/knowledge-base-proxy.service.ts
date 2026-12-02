@@ -34,8 +34,7 @@ export class KnowledgeBaseProxyService extends BaseTcpProxyService {
 
     const payload: KnowledgeBaseTcpRequestDto<TBody> = {
       headers: identityHeaders,
-      ...(options?.documentId !== undefined ? { documentId: options.documentId } : {}),
-      ...(options?.body !== undefined ? { body: options.body } : {}),
+      ...options,
     };
 
     const result = await this.sendTcp<TResult>(

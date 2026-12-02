@@ -77,7 +77,7 @@ export class KnowledgeBaseRepository {
     uploadedBy?: string;
     status?: KnowledgeDocumentStatus;
   }): Promise<KnowledgeDocumentRecord> {
-    const rows = await this.db
+    const [created] = await this.db
       .insert(knowledgeDocuments)
       .values({
         title: input.title,
@@ -92,7 +92,6 @@ export class KnowledgeBaseRepository {
       })
       .returning();
 
-    const created = rows[0];
     if (!created) {
       throw new Error('Failed to create knowledge base document record');
     }
@@ -103,7 +102,7 @@ export class KnowledgeBaseRepository {
     documentId: string,
     fields: Partial<typeof knowledgeDocuments.$inferInsert>,
   ): Promise<KnowledgeDocumentRecord> {
-    const rows = await this.db
+    const [updated] = await this.db
       .update(knowledgeDocuments)
       .set({
         ...fields,
@@ -112,7 +111,6 @@ export class KnowledgeBaseRepository {
       .where(eq(knowledgeDocuments.id, documentId))
       .returning();
 
-    const updated = rows[0];
     if (!updated) {
       throw new NotFoundException(`Knowledge base document ${documentId} not found`);
     }
@@ -130,16 +128,7 @@ export class KnowledgeBaseRepository {
       errorMessage?: string | null;
     },
   ): Promise<KnowledgeDocumentRecord> {
-    return this.updateDocumentFields(documentId, {
-      status: updates.status,
-      ...(updates.format !== undefined ? { format: updates.format } : {}),
-      ...(updates.extractedContent !== undefined
-        ? { extractedContent: updates.extractedContent }
-        : {}),
-      ...(updates.chunkCount !== undefined ? { chunkCount: updates.chunkCount } : {}),
-      ...(updates.characterCount !== undefined ? { characterCount: updates.characterCount } : {}),
-      ...(updates.errorMessage !== undefined ? { errorMessage: updates.errorMessage } : {}),
-    });
+    return this.updateDocumentFields(documentId, updates);
   }
 
   async updateDocumentContent(
@@ -150,11 +139,7 @@ export class KnowledgeBaseRepository {
       metadata?: Record<string, string | number | boolean>;
     },
   ): Promise<KnowledgeDocumentRecord> {
-    return this.updateDocumentFields(documentId, {
-      ...(updates.rawContent !== undefined ? { rawContent: updates.rawContent } : {}),
-      ...(updates.title !== undefined ? { title: updates.title } : {}),
-      ...(updates.metadata !== undefined ? { metadata: updates.metadata } : {}),
-    });
+    return this.updateDocumentFields(documentId, updates);
   }
 
   async replaceDocumentChunks(
@@ -169,17 +154,7 @@ export class KnowledgeBaseRepository {
 
       return tx
         .insert(knowledgeChunks)
-        .values(
-          chunks.map((chunk) => ({
-            documentId,
-            chunkIndex: chunk.chunkIndex,
-            content: chunk.content,
-            tokenCount: chunk.tokenCount,
-            characterCount: chunk.characterCount,
-            embedding: chunk.embedding,
-            metadata: chunk.metadata,
-          })),
-        )
+        .values(chunks.map((chunk) => ({ documentId, ...chunk })))
         .returning();
     });
   }
@@ -187,28 +162,26 @@ export class KnowledgeBaseRepository {
   async findAllDocuments(
     filters?: ListKnowledgeDocumentsQueryDto,
   ): Promise<KnowledgeDocumentRecord[]> {
-    const conditions = [];
-    if (filters?.category) {
-      conditions.push(eq(knowledgeDocuments.category, filters.category));
-    }
-    if (filters?.status) {
-      conditions.push(eq(knowledgeDocuments.status, filters.status));
-    }
-
-    const query = this.db.select().from(knowledgeDocuments);
-    const filteredQuery = conditions.length > 0 ? query.where(and(...conditions)) : query;
-
-    return filteredQuery.orderBy(desc(knowledgeDocuments.createdAt), desc(knowledgeDocuments.id));
+    return this.db
+      .select()
+      .from(knowledgeDocuments)
+      .where(
+        and(
+          filters?.category ? eq(knowledgeDocuments.category, filters.category) : undefined,
+          filters?.status ? eq(knowledgeDocuments.status, filters.status) : undefined,
+        ),
+      )
+      .orderBy(desc(knowledgeDocuments.createdAt), desc(knowledgeDocuments.id));
   }
 
   async findDocumentById(documentId: string): Promise<KnowledgeDocumentRecord | null> {
-    const rows = await this.db
+    const [row] = await this.db
       .select()
       .from(knowledgeDocuments)
       .where(eq(knowledgeDocuments.id, documentId))
       .limit(1);
 
-    return rows[0] ?? null;
+    return row ?? null;
   }
 
   async findChunksByDocumentId(documentId: string): Promise<KnowledgeChunkRecord[]> {
@@ -249,14 +222,6 @@ export class KnowledgeBaseRepository {
     const distanceExpr = cosineDistance(knowledgeChunks.embedding, params.queryEmbedding);
     const similarityExpr = sql<number>`1 - (${distanceExpr})`;
 
-    const conditions = [
-      eq(knowledgeDocuments.status, KnowledgeDocumentStatus.READY),
-      gte(similarityExpr, params.minSimilarity),
-    ];
-    if (params.category) {
-      conditions.push(eq(knowledgeDocuments.category, params.category));
-    }
-
     const rows = await this.db
       .select({
         chunkId: knowledgeChunks.id,
@@ -270,7 +235,13 @@ export class KnowledgeBaseRepository {
       })
       .from(knowledgeChunks)
       .innerJoin(knowledgeDocuments, eq(knowledgeChunks.documentId, knowledgeDocuments.id))
-      .where(and(...conditions))
+      .where(
+        and(
+          eq(knowledgeDocuments.status, KnowledgeDocumentStatus.READY),
+          gte(similarityExpr, params.minSimilarity),
+          params.category ? eq(knowledgeDocuments.category, params.category) : undefined,
+        ),
+      )
       .orderBy(asc(distanceExpr))
       .limit(params.topK);
 
