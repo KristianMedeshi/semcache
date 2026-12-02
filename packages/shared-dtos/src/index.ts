@@ -739,6 +739,15 @@ export interface DeleteKnowledgeDocumentResponseDto {
 }
 
 /**
+ * DTO returned after seeding the built-in telecom Knowledge Base corpus.
+ */
+export interface SeedTelecomKnowledgeBaseResponseDto {
+  totalDocuments: number;
+  ingestedCount: number;
+  skippedCount: number;
+}
+
+/**
  * DTO contract for querying knowledge base documents via semantic similarity search.
  */
 export interface RetrieveKnowledgeContextRequestDto {

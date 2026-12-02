@@ -216,6 +216,7 @@ export const SERVICE_TCP_PATTERNS = {
   KB_DOCUMENTS_GET: 'kb.documents.get',
   KB_DOCUMENTS_DELETE: 'kb.documents.delete',
   KB_DOCUMENTS_REPROCESS: 'kb.documents.reprocess',
+  KB_DOCUMENTS_SEED_TELECOM: 'kb.documents.seedTelecom',
   KB_CONTEXT_RETRIEVE: 'kb.context.retrieve',
   CACHE_LOOKUP: 'cache.lookup',
   CACHE_STORE: 'cache.store',
