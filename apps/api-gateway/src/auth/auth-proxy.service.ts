@@ -1,4 +1,12 @@
-import { BadGatewayException, HttpException, Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import {
+  BadGatewayException,
+  HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import {
   ConfigService,
@@ -37,10 +45,20 @@ function isAuthTcpResponse(value: unknown): value is AuthTcpResponseDto<unknown>
   return typeof value === 'object' && value !== null && !Array.isArray(value) && 'data' in value;
 }
 
+const SESSION_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_MAX_ENTRIES = 1_000;
+
+interface CachedSessionEntry {
+  user: UserResponseDto;
+  expiresAt: number;
+}
+
 @Injectable()
 export class AuthProxyService {
   private readonly logger = new Logger(AuthProxyService.name);
   private readonly internalServiceSecret: string;
+  private readonly sessionCache = new Map<string, CachedSessionEntry>();
+  private readonly inFlightSessionLookups = new Map<string, Promise<UserResponseDto | null>>();
 
   constructor(
     config: ConfigService<GatewayEnv, true>,
@@ -97,6 +115,14 @@ export class AuthProxyService {
       throw new BadGatewayException('Authentication service unavailable');
     }
 
+    if (
+      pattern === SERVICE_TCP_PATTERNS.AUTH_LOGOUT ||
+      pattern === SERVICE_TCP_PATTERNS.ADMIN_USERS_REVOKE_SESSIONS ||
+      pattern === SERVICE_TCP_PATTERNS.USERS_UPDATE
+    ) {
+      this.invalidateSessionCache(ctx.headers.cookie, options?.id);
+    }
+
     if (isAuthTcpResponse(result)) {
       return {
         data: result.data as T,
@@ -112,20 +138,90 @@ export class AuthProxyService {
       return null;
     }
 
+    const cacheKey = this.hashCookie(cookieHeader);
+    const cached = this.sessionCache.get(cacheKey);
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) {
+      return cached.user;
+    }
+    if (cached) {
+      this.sessionCache.delete(cacheKey);
+    }
+
+    const existingLookup = this.inFlightSessionLookups.get(cacheKey);
+    if (existingLookup) {
+      return existingLookup;
+    }
+
+    const lookupPromise = this.fetchCurrentUserFromAuthService(cookieHeader, cacheKey).finally(
+      () => {
+        this.inFlightSessionLookups.delete(cacheKey);
+      },
+    );
+    this.inFlightSessionLookups.set(cacheKey, lookupPromise);
+    return lookupPromise;
+  }
+
+  private async fetchCurrentUserFromAuthService(
+    cookieHeader: string,
+    cacheKey: string,
+  ): Promise<UserResponseDto | null> {
     try {
       const payload: AuthTcpRequestDto = {
         headers: { cookie: cookieHeader },
         method: 'GET',
       };
-      return await firstValueFrom(
+      const user = await firstValueFrom(
         this.authClient.send<UserResponseDto, AuthTcpRequestDto>(
           SERVICE_TCP_PATTERNS.AUTH_ME,
           payload,
         ),
       );
-    } catch {
-      return null;
+      if (user) {
+        this.storeCachedSession(cacheKey, user);
+      }
+      return user;
+    } catch (error) {
+      const rpcError = extractRpcErrorPayload(error);
+      if (rpcError?.statusCode === 401 || rpcError?.statusCode === 403) {
+        return null;
+      }
+      if (rpcError?.statusCode) {
+        throw new HttpException(rpcError, rpcError.statusCode);
+      }
+      throw new ServiceUnavailableException('Authentication service temporarily unavailable');
     }
+  }
+
+  private storeCachedSession(cacheKey: string, user: UserResponseDto): void {
+    if (this.sessionCache.size >= SESSION_CACHE_MAX_ENTRIES) {
+      const oldestKey = this.sessionCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.sessionCache.delete(oldestKey);
+      }
+    }
+    this.sessionCache.set(cacheKey, {
+      user,
+      expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+    });
+  }
+
+  private invalidateSessionCache(cookieHeader: string | string[] | undefined, userId?: string): void {
+    const rawCookie = Array.isArray(cookieHeader) ? cookieHeader.join('; ') : cookieHeader;
+    if (rawCookie) {
+      this.sessionCache.delete(this.hashCookie(rawCookie));
+    }
+    if (userId) {
+      for (const [key, entry] of this.sessionCache.entries()) {
+        if (entry.user.id === userId) {
+          this.sessionCache.delete(key);
+        }
+      }
+    }
+  }
+
+  private hashCookie(cookieHeader: string): string {
+    return createHash('sha256').update(cookieHeader).digest('hex');
   }
 
   buildDownstreamIdentityHeaders(user: AuthenticatedUser): Record<string, string> {
