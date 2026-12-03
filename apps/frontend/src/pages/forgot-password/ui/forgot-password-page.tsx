@@ -48,7 +48,7 @@ export function ForgotPasswordPage() {
     >
       {submittedEmail ? (
         <div className="space-y-4 text-center">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-muted text-success">
             <CheckCircle2 className="size-6" />
           </div>
           <div className="space-y-1.5">

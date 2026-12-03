@@ -71,7 +71,7 @@ export function HomePage() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 lg:py-14">
         <div className="mx-auto max-w-2xl text-center">
           <Badge variant="teal" className="mb-4">
-            <span className="size-1.5 rounded-full bg-cyan-500" />
+            <span className="size-1.5 rounded-full bg-success" />
             {t('home.badge')}
           </Badge>
 
@@ -101,7 +101,7 @@ export function HomePage() {
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-cyan-600 dark:text-cyan-400" />
+              <ShieldCheck className="size-3.5 text-accent-foreground" />
               {t('home.encryptedSession')}
             </span>
           </div>

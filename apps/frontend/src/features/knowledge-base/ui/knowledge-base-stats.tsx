@@ -47,7 +47,7 @@ export function KnowledgeBaseStats({ documents }: { documents: KnowledgeDocument
           {t('knowledgeBase.stats.readyIndexed')}
         </p>
         <div className="mt-1 flex items-baseline gap-2">
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          <p className="text-2xl font-bold text-success">
             {stats.readyCount}
           </p>
           <span className="text-xs text-muted-foreground">

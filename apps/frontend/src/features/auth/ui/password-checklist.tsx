@@ -37,7 +37,7 @@ export function PasswordChecklist({ password }: PasswordChecklistProps) {
         <li
           key={check.id}
           className={`flex items-center gap-1.5 text-xs transition-colors ${
-            check.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+            check.valid ? 'text-success' : 'text-muted-foreground'
           }`}
         >
           <CheckCircle2 className="size-3.5 shrink-0" />

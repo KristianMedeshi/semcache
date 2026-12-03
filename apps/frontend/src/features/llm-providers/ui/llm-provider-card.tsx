@@ -165,7 +165,7 @@ export function LlmProviderCard({
               <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 <span className="inline-flex items-center gap-1">
                   {provider.hasApiKey ? (
-                    <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <ShieldCheck className="size-3.5 text-success" />
                   ) : (
                     <ShieldOff className="size-3.5 text-destructive" />
                   )}
@@ -262,7 +262,7 @@ export function LlmProviderCard({
             <div
               className={`mt-2 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
                 lastTestResult.ok
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  ? 'border-success/30 bg-success/10 text-success'
                   : 'border-destructive/30 bg-destructive/10 text-destructive'
               }`}
             >

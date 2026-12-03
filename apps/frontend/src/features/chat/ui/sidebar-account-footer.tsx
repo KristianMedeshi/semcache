@@ -158,7 +158,7 @@ export function SidebarAccountFooter({
                   {roleLabel}
                 </Badge>
                 <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <ShieldCheck className="size-3 text-emerald-600" />
+                  <ShieldCheck className="size-3 text-success" />
                   {t('common.verified')}
                 </span>
               </div>

@@ -49,11 +49,11 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
             {t('auth.shell.assistant247')}
           </span>
           <span className="flex items-center gap-1.5">
-            <Smartphone className="size-3.5 text-cyan-600 dark:text-cyan-400" />
+            <Smartphone className="size-3.5 text-accent-foreground" />
             {t('auth.shell.plansEsimBilling')}
           </span>
           <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <ShieldCheck className="size-3.5 text-success" />
             {t('auth.shell.encryptedSession')}
           </span>
         </div>

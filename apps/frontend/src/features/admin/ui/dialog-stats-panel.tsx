@@ -72,9 +72,9 @@ export function DialogStatsPanel({ stats, isPending, isError }: DialogStatsPanel
             <p className="text-xs font-medium text-muted-foreground">
               {t('admin.dialogStats.cacheHitRate')}
             </p>
-            <Sparkles className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <Sparkles className="size-4 text-success" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          <p className="mt-1 text-2xl font-bold text-success">
             {formatPercent(stats.cacheHitRate)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -117,11 +117,11 @@ export function DialogStatsPanel({ stats, isPending, isError }: DialogStatsPanel
                 {formatLatencyMs(stats.averageLatencyMs, t('admin.msUnit'), locale)}
               </p>
             </div>
-            <div className="rounded-xl border bg-emerald-500/5 p-3">
+            <div className="rounded-xl border bg-success/5 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">
                 {t('admin.dialogStats.cacheHitAvg')}
               </p>
-              <p className="mt-1 text-base font-semibold text-emerald-600 dark:text-emerald-400">
+              <p className="mt-1 text-base font-semibold text-success">
                 {formatLatencyMs(stats.averageCachedLatencyMs, t('admin.msUnit'), locale)}
               </p>
             </div>

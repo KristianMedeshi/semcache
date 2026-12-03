@@ -7,10 +7,9 @@ export const badgeVariants = cva(
       variant: {
         default: 'border-transparent bg-primary text-primary-foreground',
         secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        teal: 'border-cyan-200/80 bg-accent text-accent-foreground dark:border-cyan-800/60',
+        teal: 'border-accent/70 bg-accent text-accent-foreground',
         outline: 'border-border bg-background text-foreground',
-        success:
-          'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+        success: 'border-success/30 bg-success-muted text-success',
       },
     },
     defaultVariants: {

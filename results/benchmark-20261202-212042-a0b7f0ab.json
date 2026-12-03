@@ -1,0 +1,208 @@
+{
+  "id": "a0b7f0ab-e0d5-40e6-844f-4b8bad77dd0c",
+  "status": "completed",
+  "totalRequestsPerMode": 100,
+  "concurrency": 4,
+  "fixedThreshold": 0.9,
+  "model": null,
+  "modes": [
+    "disabled",
+    "fixed",
+    "adaptive"
+  ],
+  "currentMode": null,
+  "completedRequests": 300,
+  "totalPlannedRequests": 300,
+  "progressPercent": 100,
+  "clearCacheBeforeEachMode": true,
+  "ensureKbIngested": true,
+  "maxLlmRpm": 900,
+  "runInvalidationTest": true,
+  "invalidationResult": {
+    "passed": true,
+    "documentId": "59776737-bdcd-49fe-8778-f7f47e454c8f",
+    "durationMs": 1437,
+    "invalidated": true,
+    "errorMessage": null,
+    "initialStatus": "MISS",
+    "warmHitStatus": "HIT",
+    "postUpdateStatus": "MISS"
+  },
+  "triggeredBy": "7ff78186-d895-4c3f-8d96-2863cce09374",
+  "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796246309816&to=1796246472764",
+  "errorMessage": null,
+  "startedAt": "2026-12-02T21:18:59.816Z",
+  "finishedAt": "2026-12-02T21:20:42.764Z",
+  "createdAt": "2026-12-02T21:18:59.809Z",
+  "updatedAt": "2026-12-02T21:20:42.764Z",
+  "modeResults": [
+    {
+      "id": "32c737ff-800c-4233-8069-484f08d61ff8",
+      "runId": "a0b7f0ab-e0d5-40e6-844f-4b8bad77dd0c",
+      "mode": "disabled",
+      "status": "completed",
+      "totalRequests": 100,
+      "completedRequests": 100,
+      "failedRequests": 0,
+      "durationMs": 28657,
+      "rps": 3.49,
+      "errorRate": 0,
+      "latencyMs": {
+        "avg": 1116.88,
+        "max": 1782.75,
+        "min": 634.05,
+        "p50": 1085.12,
+        "p95": 1460.34,
+        "p99": 1709.67
+      },
+      "cacheHitRate": 0,
+      "cacheFalseHitRate": 0,
+      "hardNegativeFalseHitRate": 0,
+      "paraphraseHitRate": 0,
+      "cacheSourceLinkageRate": 0,
+      "responseAccuracy": 1,
+      "tokensConsumed": 109557,
+      "tokensSaved": 0,
+      "estimatedCostUsd": 0.026729,
+      "estimatedCostSavedUsd": 0,
+      "prometheusMetrics": {
+        "collectedAt": "2026-12-02T21:19:34.035Z",
+        "cacheHitsTotal": null,
+        "llmTokensTotal": 120513,
+        "cacheMissesTotal": null,
+        "httpRequestsTotal": 135,
+        "cacheBypassesTotal": 110,
+        "gatewayP95LatencyMs": 2389.64
+      },
+      "dbStats": {
+        "cacheEntries": 0,
+        "totalDialogs": 17,
+        "totalMessages": 326,
+        "cacheTotalHits": 0
+      },
+      "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796246309862&to=1796246398518",
+      "errorMessage": null,
+      "startedAt": "2026-12-02T21:18:59.862Z",
+      "finishedAt": "2026-12-02T21:19:28.518Z"
+    },
+    {
+      "id": "8082a957-ea80-4799-b0b5-f7be1336501b",
+      "runId": "a0b7f0ab-e0d5-40e6-844f-4b8bad77dd0c",
+      "mode": "fixed",
+      "status": "completed",
+      "totalRequests": 100,
+      "completedRequests": 100,
+      "failedRequests": 0,
+      "durationMs": 28632,
+      "rps": 3.493,
+      "errorRate": 0,
+      "latencyMs": {
+        "avg": 1085.69,
+        "max": 1571.35,
+        "min": 24.54,
+        "p50": 1059.57,
+        "p95": 1488.23,
+        "p99": 1555.21
+      },
+      "cacheHitRate": 0.02,
+      "cacheFalseHitRate": 0,
+      "hardNegativeFalseHitRate": 0,
+      "paraphraseHitRate": 0.05,
+      "cacheSourceLinkageRate": 1,
+      "responseAccuracy": 1,
+      "tokensConsumed": 106455,
+      "tokensSaved": 2192,
+      "estimatedCostUsd": 0.025675,
+      "estimatedCostSavedUsd": 0.000535,
+      "prometheusMetrics": {
+        "collectedAt": "2026-12-02T21:20:08.182Z",
+        "cacheHitsTotal": 1,
+        "llmTokensTotal": 137486,
+        "cacheMissesTotal": 123,
+        "httpRequestsTotal": 146,
+        "cacheBypassesTotal": null,
+        "gatewayP95LatencyMs": 2373.91
+      },
+      "dbStats": {
+        "cacheEntries": 98,
+        "totalDialogs": 21,
+        "totalMessages": 526,
+        "cacheTotalHits": 2
+      },
+      "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796246344042&to=1796246432674",
+      "errorMessage": null,
+      "startedAt": "2026-12-02T21:19:34.042Z",
+      "finishedAt": "2026-12-02T21:20:02.674Z"
+    },
+    {
+      "id": "5de32b76-a00b-4643-9328-7fc825d7dee6",
+      "runId": "a0b7f0ab-e0d5-40e6-844f-4b8bad77dd0c",
+      "mode": "adaptive",
+      "status": "completed",
+      "totalRequests": 100,
+      "completedRequests": 100,
+      "failedRequests": 0,
+      "durationMs": 27616,
+      "rps": 3.621,
+      "errorRate": 0,
+      "latencyMs": {
+        "avg": 1052.09,
+        "max": 1814.12,
+        "min": 21.01,
+        "p50": 1098.45,
+        "p95": 1454.37,
+        "p99": 1730.35
+      },
+      "cacheHitRate": 0.06,
+      "cacheFalseHitRate": 0,
+      "hardNegativeFalseHitRate": 0,
+      "paraphraseHitRate": 0.15,
+      "cacheSourceLinkageRate": 1,
+      "responseAccuracy": 1,
+      "tokensConsumed": 102074,
+      "tokensSaved": 6576,
+      "estimatedCostUsd": 0.024576,
+      "estimatedCostSavedUsd": 0.001605,
+      "prometheusMetrics": {
+        "collectedAt": "2026-12-02T21:20:41.312Z",
+        "cacheHitsTotal": 6,
+        "llmTokensTotal": 127383,
+        "cacheMissesTotal": 101,
+        "httpRequestsTotal": 135,
+        "cacheBypassesTotal": null,
+        "gatewayP95LatencyMs": 2378.85
+      },
+      "dbStats": {
+        "cacheEntries": 94,
+        "totalDialogs": 25,
+        "totalMessages": 726,
+        "cacheTotalHits": 6
+      },
+      "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796246378192&to=1796246465808",
+      "errorMessage": null,
+      "startedAt": "2026-12-02T21:20:08.192Z",
+      "finishedAt": "2026-12-02T21:20:35.808Z"
+    }
+  ],
+  "hypothesisValidation": {
+    "adaptiveHitRateGeFixed": {
+      "passed": true,
+      "actual": 0.06,
+      "target": 0.02,
+      "summary": "Adaptive 6.0% vs Fixed 2.0%"
+    },
+    "falseHitRateReduced2x": {
+      "passed": true,
+      "actual": 0,
+      "target": 0,
+      "summary": "0.0% false-hit rate in both adaptive and fixed modes"
+    },
+    "costReduced40Percent": {
+      "passed": false,
+      "actual": 0.0805,
+      "target": 0.4,
+      "summary": "8.1% LLM cost reduction vs no-cache (target >= 40.0%)"
+    },
+    "allPassed": false
+  }
+}

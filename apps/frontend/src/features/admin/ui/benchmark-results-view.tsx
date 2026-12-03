@@ -145,9 +145,9 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
             <p className="text-xs font-medium text-muted-foreground">
               {t('admin.benchmarks.kpi.bestHitRate')}
             </p>
-            <Sparkles className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <Sparkles className="size-4 text-success" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          <p className="mt-1 text-2xl font-bold text-success">
             {bestHitMode ? formatPercent(bestHitMode.cacheHitRate) : '—'}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -177,7 +177,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
             <p className="text-xs font-medium text-muted-foreground">
               {t('admin.benchmarks.kpi.tokensSaved')}
             </p>
-            <Zap className="size-4 text-amber-500" />
+            <Zap className="size-4 text-warning" />
           </div>
           <p className="mt-1 text-2xl font-bold">{totalTokensSaved.toLocaleString(locale)}</p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -218,7 +218,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-amber-500/80 transition-all"
+                          className="h-full rounded-full bg-warning/80 transition-all"
                           style={{ width: `${Math.max(2, p95Width)}%` }}
                         />
                       </div>
@@ -252,7 +252,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
                   <div className="grid grid-cols-3 gap-1.5">
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="h-full rounded-full bg-success"
                         style={{ width: `${Math.round(mode.cacheHitRate * 100)}%` }}
                       />
                     </div>
@@ -322,7 +322,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
                     {mode.latencyMs.p50.toFixed(0)} / {mode.latencyMs.p95.toFixed(0)} /{' '}
                     {mode.latencyMs.p99.toFixed(0)} {t('admin.msUnit')}
                   </td>
-                  <td className="py-2.5 pr-3 font-medium text-emerald-600 dark:text-emerald-400">
+                  <td className="py-2.5 pr-3 font-medium text-success">
                     {formatPercent(mode.cacheHitRate)}
                   </td>
                   <td className="py-2.5 pr-3">{formatPercent(mode.paraphraseHitRate)}</td>
@@ -405,7 +405,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
               <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
                 <div className="flex items-center gap-2">
                   {run.invalidationResult.passed ? (
-                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="size-4 text-success" />
                   ) : (
                     <XCircle className="size-4 text-destructive" />
                   )}

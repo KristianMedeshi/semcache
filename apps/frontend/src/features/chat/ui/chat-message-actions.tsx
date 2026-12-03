@@ -125,7 +125,7 @@ export function AssistantMessageActions({
               className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
             >
               {copied ? (
-                <Check className="size-3.5 text-emerald-600" />
+                <Check className="size-3.5 text-success" />
               ) : (
                 <Copy className="size-3.5" />
               )}

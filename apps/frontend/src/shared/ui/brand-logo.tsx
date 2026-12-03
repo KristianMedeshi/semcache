@@ -18,7 +18,7 @@ export function BrandLogo({ subtitle, compact = false, className }: BrandLogoPro
         <Radio className="size-4.5" />
         <span
           aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-cyan-400"
+          className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-success"
         />
       </div>
       {!compact && (

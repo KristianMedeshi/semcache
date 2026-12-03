@@ -63,8 +63,8 @@ export function ChatHeader({
           badge={
             <Badge variant="success" className="hidden px-2 py-0.5 text-[11px] sm:inline-flex">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-success" />
               </span>
               {t('chat.header.online')}
             </Badge>

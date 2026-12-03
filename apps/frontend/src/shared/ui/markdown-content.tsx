@@ -95,7 +95,7 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className="rounded-lg border-l-3 border-cyan-500 bg-accent/60 px-3.5 py-2.5 text-sm text-accent-foreground"
+          className="rounded-lg border-l-3 border-accent-foreground/60 bg-accent/60 px-3.5 py-2.5 text-sm text-accent-foreground"
         >
           {quoteLines.map((qLine, idx) => (
             <Fragment key={idx}>
