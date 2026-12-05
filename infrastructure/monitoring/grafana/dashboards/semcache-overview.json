@@ -2,9 +2,29 @@
   "title": "SemCache Overview",
   "uid": "semcache-overview",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 5,
   "refresh": "5s",
   "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "mode",
+        "label": "Cache Mode",
+        "type": "custom",
+        "query": "disabled,fixed,adaptive",
+        "options": [
+          { "selected": true, "text": "All", "value": "$__all" },
+          { "selected": false, "text": "disabled", "value": "disabled" },
+          { "selected": false, "text": "fixed", "value": "fixed" },
+          { "selected": false, "text": "adaptive", "value": "adaptive" }
+        ],
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -14,7 +34,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_cache_lookups_total{status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total[$__range])), 1e-9)",
+          "expr": "sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS\"}[$__range])), 1e-9)",
           "legendFormat": "Hit Rate"
         }
       ],
@@ -28,7 +48,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_http_requests_total[$__rate_interval]))",
+          "expr": "sum(rate(semcache_http_requests_total[$__range]))",
           "legendFormat": "RPS"
         }
       ],
@@ -90,7 +110,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_cache_lookups_total[$__rate_interval])) by (mode, status)",
+          "expr": "sum(rate(semcache_cache_lookups_total{mode=~\"$mode\"}[$__rate_interval])) by (mode, status)",
           "legendFormat": "{{mode}} ({{status}})"
         }
       ],
@@ -118,7 +138,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(semcache_cache_lookups_total[$__rate_interval])) by (category, status)",
+          "expr": "sum(rate(semcache_cache_lookups_total{mode=~\"$mode\"}[$__rate_interval])) by (category, status)",
           "legendFormat": "{{category}} ({{status}})"
         }
       ],
