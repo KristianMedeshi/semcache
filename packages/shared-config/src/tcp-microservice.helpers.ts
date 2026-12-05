@@ -113,6 +113,7 @@ export class HttpToRpcExceptionFilter extends BaseRpcExceptionFilter {
 export function createStrictValidationPipe(): ValidationPipe {
   return new ValidationPipe({
     transform: true,
+    transformOptions: { exposeDefaultValues: true },
     whitelist: true,
     forbidNonWhitelisted: true,
     forbidUnknownValues: true,

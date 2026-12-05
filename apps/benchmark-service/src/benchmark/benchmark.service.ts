@@ -1,7 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@semcache/shared-config';
 import {
-  BENCHMARK_VALIDATION_LIMITS,
   type BenchmarkDatasetInfoDto,
   type BenchmarkRunDetailDto,
   type BenchmarkRunSummaryDto,
@@ -9,15 +7,14 @@ import {
   type DeleteAllBenchmarkRunsResponseDto,
   type DeleteBenchmarkRunResponseDto,
   SEMANTIC_CACHE_VALIDATION_LIMITS,
-  type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
 import { BenchmarkRunStatus } from '@semcache/shared-types';
 import { concat, from, Observable, of, switchMap } from 'rxjs';
-import type { BenchmarkEnv } from '../config/benchmark.env';
 import { BenchmarkGatewayHttpClient } from './benchmark-gateway-http.client';
 import { BenchmarkRepository } from './benchmark.repository';
 import { BenchmarkRunnerService } from './benchmark-runner.service';
 import { DatasetLoaderService } from './dataset-loader.service';
+import type { StartBenchmarkRunDto } from './dto/benchmark.dto';
 import { PrometheusClientService } from './prometheus-client.service';
 
 @Injectable()
@@ -28,7 +25,6 @@ export class BenchmarkService {
     private readonly datasetLoader: DatasetLoaderService,
     private readonly prometheusClient: PrometheusClientService,
     private readonly gatewayClient: BenchmarkGatewayHttpClient,
-    private readonly config: ConfigService<BenchmarkEnv, true>,
   ) {}
 
   getDatasetInfo(): BenchmarkDatasetInfoDto {
@@ -36,7 +32,7 @@ export class BenchmarkService {
   }
 
   async startRun(
-    dto: StartBenchmarkRunRequestDto,
+    dto: StartBenchmarkRunDto,
     triggeredBy: string,
     authCookie?: string,
     requestOrigin?: string,
@@ -45,34 +41,25 @@ export class BenchmarkService {
       throw new ConflictException('A benchmark run is already in progress');
     }
 
-    const concurrency = dto.concurrency ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_CONCURRENCY;
     const currentCacheSettings = await this.gatewayClient
       .getCacheSettings({ cookie: authCookie, origin: requestOrigin })
       .catch(() => null);
     const fixedThreshold =
       currentCacheSettings?.fixedThreshold ??
       SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
-    const clearCacheBeforeEachMode = dto.clearCacheBeforeEachMode ?? true;
-    const ensureKbIngested = dto.ensureKbIngested ?? true;
-    const defaultMaxLlmRpm = this.config.get('BENCHMARK_MAX_LLM_RPM');
-    const maxLlmRpm = Math.max(
-      BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
-      Math.min(BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM, dto.maxLlmRpm ?? defaultMaxLlmRpm),
-    );
-    const runInvalidationTest = dto.runInvalidationTest ?? false;
     const totalPlannedRequests = dto.totalRequests * dto.modes.length;
 
     const run = await this.repository.createRunWithModes({
       totalRequestsPerMode: dto.totalRequests,
-      concurrency,
+      concurrency: dto.concurrency,
       fixedThreshold,
-      model: dto.model?.trim() || null,
+      model: dto.model ?? null,
       modes: dto.modes,
       totalPlannedRequests,
-      clearCacheBeforeEachMode,
-      ensureKbIngested,
-      maxLlmRpm,
-      runInvalidationTest,
+      clearCacheBeforeEachMode: dto.clearCacheBeforeEachMode,
+      ensureKbIngested: dto.ensureKbIngested,
+      maxLlmRpm: dto.maxLlmRpm,
+      runInvalidationTest: dto.runInvalidationTest,
       triggeredBy,
     });
 

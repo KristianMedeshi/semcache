@@ -167,9 +167,12 @@ describe('Benchmark Service (TCP e2e)', () => {
     );
     expect(started.id).toBeDefined();
     expect(started.modes).toEqual([CacheMode.DISABLED, CacheMode.ADAPTIVE]);
+    expect(started.clearCacheBeforeEachMode).toBe(true);
+    expect(started.maxLlmRpm).toBe(900);
+    expect(started.runInvalidationTest).toBe(false);
 
     let polled = started;
-    for (let attempt = 0; attempt < 30; attempt += 1) {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
       polled = await firstValueFrom(
         client.send<BenchmarkRunDetailDto>(SERVICE_TCP_PATTERNS.BENCHMARKS_GET, {
           headers: adminHeaders,

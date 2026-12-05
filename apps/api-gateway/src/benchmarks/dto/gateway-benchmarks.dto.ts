@@ -21,6 +21,7 @@ import {
   CacheHitStatus,
   CacheMode,
 } from '@semcache/shared-types';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -67,10 +68,13 @@ export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto 
   @IsInt()
   @Min(BENCHMARK_VALIDATION_LIMITS.MIN_CONCURRENCY)
   @Max(BENCHMARK_VALIDATION_LIMITS.MAX_CONCURRENCY)
-  concurrency?: number;
+  concurrency: number = BENCHMARK_VALIDATION_LIMITS.DEFAULT_CONCURRENCY;
 
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsString()
   @MaxLength(120)
   model?: string;
@@ -78,12 +82,12 @@ export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  clearCacheBeforeEachMode?: boolean;
+  clearCacheBeforeEachMode = true;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  ensureKbIngested?: boolean;
+  ensureKbIngested = true;
 
   @ApiPropertyOptional({
     minimum: BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM,
@@ -94,12 +98,12 @@ export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto 
   @IsInt()
   @Min(BENCHMARK_VALIDATION_LIMITS.MIN_LLM_RPM)
   @Max(BENCHMARK_VALIDATION_LIMITS.MAX_LLM_RPM)
-  maxLlmRpm?: number;
+  maxLlmRpm: number = BENCHMARK_VALIDATION_LIMITS.DEFAULT_MAX_LLM_RPM;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
-  runInvalidationTest?: boolean;
+  runInvalidationTest = false;
 }
 
 export class BenchmarkLatencyStatsSwaggerDto implements BenchmarkLatencyStatsDto {

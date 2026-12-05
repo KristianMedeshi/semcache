@@ -192,7 +192,6 @@ services:
       METRICS_PORT: 9107
       API_GATEWAY_URL: http://api-gateway:3000
       BENCHMARK_REQUEST_ORIGIN: http://localhost:${FRONTEND_PORT:-8080}
-      BENCHMARK_MAX_LLM_RPM: ${BENCHMARK_MAX_LLM_RPM:-900}
       PROMETHEUS_URL: http://prometheus:9090
       GRAFANA_URL: http://localhost:${GRAFANA_PORT:-3100}
 

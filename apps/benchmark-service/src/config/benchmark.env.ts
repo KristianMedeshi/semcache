@@ -20,9 +20,6 @@ export const benchmarkEnvSchema = baseEnvSchema
     PROMETHEUS_URL: defaultString('http://127.0.0.1:9090'),
     GRAFANA_URL: defaultString('http://localhost:3100'),
     BENCHMARK_REQUEST_TIMEOUT_MS: positiveInt('BENCHMARK_REQUEST_TIMEOUT_MS').default(120_000),
-    BENCHMARK_MAX_LLM_RPM: positiveInt('BENCHMARK_MAX_LLM_RPM')
-      .refine((value) => value <= 1_000, 'BENCHMARK_MAX_LLM_RPM must be at most 1000')
-      .default(900),
     BENCHMARK_RESULTS_DIR: optionalString(),
   })
   .superRefine((data, ctx) => {
