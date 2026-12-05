@@ -53,6 +53,18 @@ describe('Benchmark Service (TCP e2e)', () => {
           id: 'default',
           mode: CacheMode.ADAPTIVE,
           fixedThreshold: 0.9,
+          adaptiveBaseThreshold: 0.78,
+          minAdaptiveThreshold: 0.72,
+          maxAdaptiveThreshold: 0.92,
+          densityWeight: 0.06,
+          densityKNeighbors: 5,
+          categoryWeights: {
+            billing: 0.03,
+            account_management: 0.02,
+            technical_support: 0,
+            product_inquiry: -0.02,
+            general: -0.03,
+          },
         }),
         updateCacheSettings: jest.fn().mockResolvedValue({}),
         clearCache: jest.fn().mockResolvedValue({ invalidatedCount: 0, scope: 'all' }),
@@ -170,6 +182,22 @@ describe('Benchmark Service (TCP e2e)', () => {
     expect(started.clearCacheBeforeEachMode).toBe(true);
     expect(started.maxLlmRpm).toBe(900);
     expect(started.runInvalidationTest).toBe(false);
+    expect(started.cacheSettings).toEqual({
+      mode: CacheMode.ADAPTIVE,
+      fixedThreshold: 0.9,
+      adaptiveBaseThreshold: 0.78,
+      minAdaptiveThreshold: 0.72,
+      maxAdaptiveThreshold: 0.92,
+      densityWeight: 0.06,
+      densityKNeighbors: 5,
+      categoryWeights: {
+        billing: 0.03,
+        account_management: 0.02,
+        technical_support: 0,
+        product_inquiry: -0.02,
+        general: -0.03,
+      },
+    });
 
     let polled = started;
     for (let attempt = 0; attempt < 80; attempt += 1) {

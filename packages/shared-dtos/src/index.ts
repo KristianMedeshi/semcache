@@ -1137,6 +1137,20 @@ export interface BenchmarkModeResultDto {
 }
 
 /**
+ * Snapshot of the active semantic cache configuration captured when a benchmark run starts.
+ */
+export interface BenchmarkCacheSettingsSnapshotDto {
+  mode: CacheMode;
+  fixedThreshold: number;
+  adaptiveBaseThreshold: number;
+  minAdaptiveThreshold: number;
+  maxAdaptiveThreshold: number;
+  densityWeight: number;
+  densityKNeighbors: number;
+  categoryWeights: Record<QueryCategory, number>;
+}
+
+/**
  * Summary of a persisted benchmark run returned in listings and status polling.
  */
 export interface BenchmarkRunSummaryDto {
@@ -1145,6 +1159,7 @@ export interface BenchmarkRunSummaryDto {
   totalRequestsPerMode: number;
   concurrency: number;
   fixedThreshold: number;
+  cacheSettings: BenchmarkCacheSettingsSnapshotDto | null;
   model: string | null;
   modes: CacheMode[];
   currentMode: CacheMode | null;

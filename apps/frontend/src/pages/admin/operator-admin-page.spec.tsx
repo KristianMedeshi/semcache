@@ -347,6 +347,7 @@ describe('OperatorAdminPage', () => {
       totalRequestsPerMode: 100,
       concurrency: 4,
       fixedThreshold: 0.9,
+      cacheSettings: null,
       model: null,
       modes: [CacheMode.DISABLED, CacheMode.ADAPTIVE],
       currentMode: null,

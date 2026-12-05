@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BENCHMARK_VALIDATION_LIMITS,
+  type BenchmarkCacheSettingsSnapshotDto,
   type BenchmarkDatasetInfoDto,
   type BenchmarkDbStatsSnapshotDto,
   type BenchmarkHypothesisCheckDto,
@@ -230,6 +231,8 @@ export class BenchmarkRunSummarySwaggerDto implements BenchmarkRunSummaryDto {
   concurrency!: number;
   @ApiProperty()
   fixedThreshold!: number;
+  @ApiProperty({ nullable: true })
+  cacheSettings!: BenchmarkCacheSettingsSnapshotDto | null;
   @ApiProperty({ nullable: true })
   model!: string | null;
   @ApiProperty({ enum: CacheMode, isArray: true })

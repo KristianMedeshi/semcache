@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type BenchmarkCacheSettingsSnapshotDto,
   type BenchmarkDatasetInfoDto,
   type BenchmarkRunDetailDto,
   type BenchmarkRunSummaryDto,
@@ -44,15 +45,27 @@ export class BenchmarkService {
     const currentCacheSettings = await this.gatewayClient
       .getCacheSettings({ cookie: authCookie, origin: requestOrigin })
       .catch(() => null);
+    const cacheSettings: BenchmarkCacheSettingsSnapshotDto | null = currentCacheSettings
+      ? {
+          mode: currentCacheSettings.mode,
+          fixedThreshold: currentCacheSettings.fixedThreshold,
+          adaptiveBaseThreshold: currentCacheSettings.adaptiveBaseThreshold,
+          minAdaptiveThreshold: currentCacheSettings.minAdaptiveThreshold,
+          maxAdaptiveThreshold: currentCacheSettings.maxAdaptiveThreshold,
+          densityWeight: currentCacheSettings.densityWeight,
+          densityKNeighbors: currentCacheSettings.densityKNeighbors,
+          categoryWeights: currentCacheSettings.categoryWeights,
+        }
+      : null;
     const fixedThreshold =
-      currentCacheSettings?.fixedThreshold ??
-      SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
+      cacheSettings?.fixedThreshold ?? SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
     const totalPlannedRequests = dto.totalRequests * dto.modes.length;
 
     const run = await this.repository.createRunWithModes({
       totalRequestsPerMode: dto.totalRequests,
       concurrency: dto.concurrency,
       fixedThreshold,
+      cacheSettings,
       model: dto.model ?? null,
       modes: dto.modes,
       totalPlannedRequests,

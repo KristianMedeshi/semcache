@@ -3,7 +3,7 @@ import type {
   BenchmarkModeResultDto,
   BenchmarkRunDetailDto,
 } from '@semcache/shared-dtos';
-import { BenchmarkModeStatus } from '@semcache/shared-types';
+import { BenchmarkModeStatus, QueryCategory } from '@semcache/shared-types';
 import {
   CheckCircle2,
   ExternalLink,
@@ -20,6 +20,7 @@ import {
   formatPercent,
   getCacheModeShortLabels,
 } from '@/features/admin/model/admin-helpers';
+import { getCategoryLabels } from '@/features/knowledge-base/model/knowledge-base-helpers';
 import { getBcp47Locale } from '@/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -82,6 +83,7 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
   const { t, i18n } = useTranslation();
   const locale = getBcp47Locale(i18n.resolvedLanguage ?? i18n.language);
   const modeLabels = getCacheModeShortLabels(t);
+  const categoryLabels = getCategoryLabels(t);
   const completedModes = run.modeResults.filter(
     (mode) => mode.status === BenchmarkModeStatus.COMPLETED,
   );
@@ -123,6 +125,55 @@ export function BenchmarkResultsView({ run }: BenchmarkResultsViewProps) {
           </Button>
         ) : null}
       </div>
+
+      {run.cacheSettings ? (
+        <div className="space-y-2 rounded-xl border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="font-medium text-foreground">
+              {t('admin.cacheSettings.title')}:
+            </span>
+            <span>
+              {t('admin.cacheSettings.fixedThreshold')}:{' '}
+              <strong className="text-foreground">{run.cacheSettings.fixedThreshold}</strong>
+            </span>
+            <span>
+              {t('admin.cacheSettings.adaptiveBaseThreshold')}:{' '}
+              <strong className="text-foreground">{run.cacheSettings.adaptiveBaseThreshold}</strong>
+            </span>
+            <span>
+              {t('admin.cacheSettings.minAdaptiveThreshold')}–
+              {t('admin.cacheSettings.maxAdaptiveThreshold')}:{' '}
+              <strong className="text-foreground">
+                {run.cacheSettings.minAdaptiveThreshold}–{run.cacheSettings.maxAdaptiveThreshold}
+              </strong>
+            </span>
+            <span>
+              {t('admin.cacheSettings.densityWeight')}:{' '}
+              <strong className="text-foreground">{run.cacheSettings.densityWeight}</strong>
+            </span>
+            <span>
+              {t('admin.cacheSettings.densityKNeighbors')}:{' '}
+              <strong className="text-foreground">{run.cacheSettings.densityKNeighbors}</strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/50 pt-2">
+            <span className="font-medium text-foreground">
+              {t('admin.cacheSettings.categoryOffsets')}:
+            </span>
+            {Object.values(QueryCategory).map((category) => {
+              const weight = run.cacheSettings?.categoryWeights[category] ?? 0;
+              return (
+                <span key={category}>
+                  {categoryLabels[category]}:{' '}
+                  <strong className="text-foreground">
+                    {weight > 0 ? `+${weight}` : weight}
+                  </strong>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">

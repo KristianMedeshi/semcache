@@ -15,6 +15,13 @@
       "when": 1796234247598,
       "tag": "0001_deep_venom",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796481492057,
+      "tag": "0002_busy_iron_patriot",
+      "breakpoints": true
     }
   ]
 }

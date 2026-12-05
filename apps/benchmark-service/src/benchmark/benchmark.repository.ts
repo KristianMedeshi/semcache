@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  BenchmarkCacheSettingsSnapshotDto,
   BenchmarkDbStatsSnapshotDto,
   BenchmarkInvalidationTestResultDto,
   BenchmarkLatencyStatsDto,
@@ -23,6 +24,7 @@ export interface CreateBenchmarkRunInput {
   totalRequestsPerMode: number;
   concurrency: number;
   fixedThreshold: number;
+  cacheSettings: BenchmarkCacheSettingsSnapshotDto | null;
   model: string | null;
   modes: CacheMode[];
   totalPlannedRequests: number;
@@ -92,6 +94,7 @@ export class BenchmarkRepository {
           totalRequestsPerMode: input.totalRequestsPerMode,
           concurrency: input.concurrency,
           fixedThreshold: input.fixedThreshold,
+          cacheSettings: input.cacheSettings,
           model: input.model,
           modes: input.modes,
           currentMode: null,
@@ -231,6 +234,7 @@ export class BenchmarkRepository {
       totalRequestsPerMode: record.totalRequestsPerMode,
       concurrency: record.concurrency,
       fixedThreshold: record.fixedThreshold,
+      cacheSettings: record.cacheSettings ?? null,
       model: record.model,
       modes: record.modes,
       currentMode: (record.currentMode as CacheMode | null) ?? null,

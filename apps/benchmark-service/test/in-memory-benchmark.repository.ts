@@ -71,6 +71,7 @@ export class InMemoryBenchmarkRepository {
       totalRequestsPerMode: input.totalRequestsPerMode,
       concurrency: input.concurrency,
       fixedThreshold: input.fixedThreshold,
+      cacheSettings: input.cacheSettings,
       model: input.model,
       modes: input.modes,
       currentMode: null,

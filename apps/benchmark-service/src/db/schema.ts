@@ -1,4 +1,5 @@
 import type {
+  BenchmarkCacheSettingsSnapshotDto,
   BenchmarkDbStatsSnapshotDto,
   BenchmarkInvalidationTestResultDto,
   BenchmarkLatencyStatsDto,
@@ -49,6 +50,7 @@ export const benchmarkRuns = pgTable(
     totalRequestsPerMode: integer('total_requests_per_mode').notNull(),
     concurrency: integer('concurrency').notNull().default(4),
     fixedThreshold: doublePrecision('fixed_threshold').notNull().default(0.9),
+    cacheSettings: jsonb('cache_settings').$type<BenchmarkCacheSettingsSnapshotDto | null>(),
     model: varchar('model', { length: 120 }),
     modes: jsonb('modes').$type<CacheMode[]>().notNull(),
     currentMode: benchmarkCacheModeEnum('current_mode'),
