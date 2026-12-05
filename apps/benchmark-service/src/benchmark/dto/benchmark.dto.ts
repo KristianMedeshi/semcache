@@ -12,7 +12,6 @@ import {
   IsEnum,
   IsIn,
   IsInt,
-  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -37,12 +36,6 @@ export class StartBenchmarkRunDto implements StartBenchmarkRunRequestDto {
   @Min(BENCHMARK_VALIDATION_LIMITS.MIN_CONCURRENCY)
   @Max(BENCHMARK_VALIDATION_LIMITS.MAX_CONCURRENCY)
   concurrency?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_THRESHOLD)
-  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_THRESHOLD)
-  fixedThreshold?: number;
 
   @IsOptional()
   @IsString()

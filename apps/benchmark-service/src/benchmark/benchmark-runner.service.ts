@@ -274,7 +274,6 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
           .updateCacheSettings(
             {
               mode: originalSettings.mode,
-              fixedThreshold: originalSettings.fixedThreshold,
             },
             auth,
           )
@@ -320,7 +319,6 @@ export class BenchmarkRunnerService implements OnModuleInit, OnModuleDestroy {
       await this.gatewayClient.updateCacheSettings(
         {
           mode: modeResult.mode,
-          fixedThreshold: run.fixedThreshold,
         },
         auth,
       );

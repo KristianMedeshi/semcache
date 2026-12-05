@@ -42,9 +42,6 @@ export function AdminBenchmarksPanel() {
   const [concurrency, setConcurrency] = useState<number>(
     BENCHMARK_VALIDATION_LIMITS.DEFAULT_CONCURRENCY,
   );
-  const [fixedThreshold, setFixedThreshold] = useState<number>(
-    BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
-  );
   const [maxLlmRpm, setMaxLlmRpm] = useState<number>(
     BENCHMARK_VALIDATION_LIMITS.DEFAULT_MAX_LLM_RPM,
   );
@@ -126,7 +123,6 @@ export function AdminBenchmarksPanel() {
         totalRequests,
         modes: selectedModes,
         concurrency,
-        fixedThreshold,
         clearCacheBeforeEachMode,
         ensureKbIngested,
         maxLlmRpm,
@@ -210,7 +206,7 @@ export function AdminBenchmarksPanel() {
           <CardDescription>{t('admin.benchmarks.configDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <Label>{t('admin.benchmarks.totalRequestsLabel')}</Label>
               <div
@@ -251,31 +247,6 @@ export function AdminBenchmarksPanel() {
                       Math.min(
                         BENCHMARK_VALIDATION_LIMITS.MAX_CONCURRENCY,
                         Number(e.target.value) || BENCHMARK_VALIDATION_LIMITS.MIN_CONCURRENCY,
-                      ),
-                    ),
-                  )
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="benchmark-fixed-threshold">
-                {t('admin.benchmarks.fixedThresholdLabel')}
-              </Label>
-              <Input
-                id="benchmark-fixed-threshold"
-                type="number"
-                step="0.01"
-                min={BENCHMARK_VALIDATION_LIMITS.MIN_THRESHOLD}
-                max={BENCHMARK_VALIDATION_LIMITS.MAX_THRESHOLD}
-                value={fixedThreshold}
-                onChange={(e) =>
-                  setFixedThreshold(
-                    Math.max(
-                      BENCHMARK_VALIDATION_LIMITS.MIN_THRESHOLD,
-                      Math.min(
-                        BENCHMARK_VALIDATION_LIMITS.MAX_THRESHOLD,
-                        Number(e.target.value) || 0,
                       ),
                     ),
                   )

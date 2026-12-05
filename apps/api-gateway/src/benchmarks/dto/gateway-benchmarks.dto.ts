@@ -30,7 +30,6 @@ import {
   IsEnum,
   IsIn,
   IsInt,
-  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -69,17 +68,6 @@ export class GatewayStartBenchmarkRunDto implements StartBenchmarkRunRequestDto 
   @Min(BENCHMARK_VALIDATION_LIMITS.MIN_CONCURRENCY)
   @Max(BENCHMARK_VALIDATION_LIMITS.MAX_CONCURRENCY)
   concurrency?: number;
-
-  @ApiPropertyOptional({
-    minimum: BENCHMARK_VALIDATION_LIMITS.MIN_THRESHOLD,
-    maximum: BENCHMARK_VALIDATION_LIMITS.MAX_THRESHOLD,
-    default: BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD,
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(BENCHMARK_VALIDATION_LIMITS.MIN_THRESHOLD)
-  @Max(BENCHMARK_VALIDATION_LIMITS.MAX_THRESHOLD)
-  fixedThreshold?: number;
 
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()

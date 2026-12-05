@@ -236,7 +236,7 @@ describe('BenchmarkRunnerService', () => {
     );
     // Original settings restored in finally
     expect(gatewayClient.updateCacheSettings).toHaveBeenLastCalledWith(
-      { mode: CacheMode.ADAPTIVE, fixedThreshold: 0.9 },
+      { mode: CacheMode.ADAPTIVE },
       expect.any(Object),
     );
   });

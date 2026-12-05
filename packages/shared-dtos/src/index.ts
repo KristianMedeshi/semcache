@@ -1014,9 +1014,6 @@ export const BENCHMARK_VALIDATION_LIMITS = {
   MIN_CONCURRENCY: 1,
   MAX_CONCURRENCY: 16,
   DEFAULT_CONCURRENCY: 4,
-  DEFAULT_FIXED_THRESHOLD: 0.9,
-  MIN_THRESHOLD: 0,
-  MAX_THRESHOLD: 1,
   MAX_MODES: 3,
   MIN_LLM_RPM: 1,
   MAX_LLM_RPM: 1000,
@@ -1030,7 +1027,6 @@ export interface StartBenchmarkRunRequestDto {
   totalRequests: number;
   modes: CacheMode[];
   concurrency?: number;
-  fixedThreshold?: number;
   model?: string;
   clearCacheBeforeEachMode?: boolean;
   ensureKbIngested?: boolean;

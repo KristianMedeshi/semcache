@@ -8,11 +8,13 @@ import {
   type BenchmarkStreamEventDto,
   type DeleteAllBenchmarkRunsResponseDto,
   type DeleteBenchmarkRunResponseDto,
+  SEMANTIC_CACHE_VALIDATION_LIMITS,
   type StartBenchmarkRunRequestDto,
 } from '@semcache/shared-dtos';
 import { BenchmarkRunStatus } from '@semcache/shared-types';
 import { concat, from, Observable, of, switchMap } from 'rxjs';
 import type { BenchmarkEnv } from '../config/benchmark.env';
+import { BenchmarkGatewayHttpClient } from './benchmark-gateway-http.client';
 import { BenchmarkRepository } from './benchmark.repository';
 import { BenchmarkRunnerService } from './benchmark-runner.service';
 import { DatasetLoaderService } from './dataset-loader.service';
@@ -25,6 +27,7 @@ export class BenchmarkService {
     private readonly runner: BenchmarkRunnerService,
     private readonly datasetLoader: DatasetLoaderService,
     private readonly prometheusClient: PrometheusClientService,
+    private readonly gatewayClient: BenchmarkGatewayHttpClient,
     private readonly config: ConfigService<BenchmarkEnv, true>,
   ) {}
 
@@ -43,8 +46,12 @@ export class BenchmarkService {
     }
 
     const concurrency = dto.concurrency ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_CONCURRENCY;
+    const currentCacheSettings = await this.gatewayClient
+      .getCacheSettings({ cookie: authCookie, origin: requestOrigin })
+      .catch(() => null);
     const fixedThreshold =
-      dto.fixedThreshold ?? BENCHMARK_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
+      currentCacheSettings?.fixedThreshold ??
+      SEMANTIC_CACHE_VALIDATION_LIMITS.DEFAULT_FIXED_THRESHOLD;
     const clearCacheBeforeEachMode = dto.clearCacheBeforeEachMode ?? true;
     const ensureKbIngested = dto.ensureKbIngested ?? true;
     const defaultMaxLlmRpm = this.config.get('BENCHMARK_MAX_LLM_RPM');

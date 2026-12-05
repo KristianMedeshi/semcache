@@ -499,7 +499,6 @@ describe('OperatorAdminPage', () => {
         totalRequests: 100,
         modes: [CacheMode.DISABLED, CacheMode.FIXED, CacheMode.ADAPTIVE],
         concurrency: 4,
-        fixedThreshold: 0.9,
         clearCacheBeforeEachMode: true,
         ensureKbIngested: true,
         maxLlmRpm: 900,
