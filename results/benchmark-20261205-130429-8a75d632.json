@@ -1,0 +1,158 @@
+{
+  "id": "8a75d632-fd11-45b3-98e8-fdee60cd3aee",
+  "status": "completed",
+  "totalRequestsPerMode": 20,
+  "concurrency": 16,
+  "fixedThreshold": 0.9,
+  "model": null,
+  "modes": [
+    "fixed",
+    "adaptive"
+  ],
+  "currentMode": null,
+  "completedRequests": 40,
+  "totalPlannedRequests": 40,
+  "progressPercent": 100,
+  "clearCacheBeforeEachMode": true,
+  "ensureKbIngested": true,
+  "maxLlmRpm": 900,
+  "runInvalidationTest": true,
+  "invalidationResult": {
+    "passed": true,
+    "documentId": "6fdc72ec-aa05-4acf-b4f1-6163648e820f",
+    "durationMs": 2478,
+    "invalidated": true,
+    "errorMessage": null,
+    "initialStatus": "MISS",
+    "warmHitStatus": "HIT",
+    "postUpdateStatus": "MISS"
+  },
+  "triggeredBy": "7ff78186-d895-4c3f-8d96-2863cce09374",
+  "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796475813651&to=1796475899422",
+  "errorMessage": null,
+  "startedAt": "2026-12-05T13:04:03.651Z",
+  "finishedAt": "2026-12-05T13:04:29.422Z",
+  "createdAt": "2026-12-05T13:04:03.641Z",
+  "updatedAt": "2026-12-05T13:04:29.422Z",
+  "modeResults": [
+    {
+      "id": "ecab6825-4abb-44f5-9fe0-95d5ff7d0ee7",
+      "runId": "8a75d632-fd11-45b3-98e8-fdee60cd3aee",
+      "mode": "fixed",
+      "status": "completed",
+      "totalRequests": 20,
+      "completedRequests": 20,
+      "failedRequests": 0,
+      "durationMs": 6666,
+      "rps": 3,
+      "errorRate": 0,
+      "latencyMs": {
+        "avg": 2387.99,
+        "max": 3664.34,
+        "min": 1319.69,
+        "p50": 1870.55,
+        "p95": 3408.89,
+        "p99": 3613.25
+      },
+      "cacheHitRate": 0,
+      "cacheFalseHitRate": 0,
+      "hardNegativeFalseHitRate": 0,
+      "paraphraseHitRate": 0,
+      "cacheSourceLinkageRate": 0,
+      "responseAccuracy": 1,
+      "tokensConsumed": 23464,
+      "tokensSaved": 0,
+      "estimatedCostUsd": 0.006264,
+      "estimatedCostSavedUsd": 0,
+      "prometheusMetrics": {
+        "collectedAt": "2026-12-05T13:04:15.900Z",
+        "cacheHitsTotal": null,
+        "llmTokensTotal": 0,
+        "cacheMissesTotal": 0,
+        "httpRequestsTotal": 7,
+        "cacheBypassesTotal": null,
+        "gatewayP95LatencyMs": 95.64
+      },
+      "dbStats": {
+        "cacheEntries": 20,
+        "totalDialogs": 16,
+        "totalMessages": 40,
+        "cacheTotalHits": 0
+      },
+      "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796475813703&to=1796475880370",
+      "errorMessage": null,
+      "startedAt": "2026-12-05T13:04:03.703Z",
+      "finishedAt": "2026-12-05T13:04:10.370Z"
+    },
+    {
+      "id": "0375b71d-0c7b-4357-a1d3-71afb7935b30",
+      "runId": "8a75d632-fd11-45b3-98e8-fdee60cd3aee",
+      "mode": "adaptive",
+      "status": "completed",
+      "totalRequests": 20,
+      "completedRequests": 20,
+      "failedRequests": 0,
+      "durationMs": 5500,
+      "rps": 3.636,
+      "errorRate": 0,
+      "latencyMs": {
+        "avg": 1669.49,
+        "max": 2412.83,
+        "min": 25.09,
+        "p50": 1852.87,
+        "p95": 2193.36,
+        "p99": 2368.94
+      },
+      "cacheHitRate": 0.1,
+      "cacheFalseHitRate": 0,
+      "hardNegativeFalseHitRate": 0,
+      "paraphraseHitRate": 0.2,
+      "cacheSourceLinkageRate": 1,
+      "responseAccuracy": 1,
+      "tokensConsumed": 20982,
+      "tokensSaved": 2330,
+      "estimatedCostUsd": 0.005597,
+      "estimatedCostSavedUsd": 0.000621,
+      "prometheusMetrics": {
+        "collectedAt": "2026-12-05T13:04:26.921Z",
+        "cacheHitsTotal": 0,
+        "llmTokensTotal": 26545,
+        "cacheMissesTotal": 9,
+        "httpRequestsTotal": 55,
+        "cacheBypassesTotal": null,
+        "gatewayP95LatencyMs": 2258.53
+      },
+      "dbStats": {
+        "cacheEntries": 18,
+        "totalDialogs": 32,
+        "totalMessages": 80,
+        "cacheTotalHits": 2
+      },
+      "grafanaUrl": "http://localhost:3100/d/semcache-overview?from=1796475825908&to=1796475891407",
+      "errorMessage": null,
+      "startedAt": "2026-12-05T13:04:15.908Z",
+      "finishedAt": "2026-12-05T13:04:21.407Z"
+    }
+  ],
+  "hypothesisValidation": {
+    "adaptiveHitRateGeFixed": {
+      "passed": true,
+      "actual": 0.1,
+      "target": 0,
+      "summary": "Adaptive 10.0% vs Fixed 0.0%"
+    },
+    "falseHitRateReduced2x": {
+      "passed": true,
+      "actual": 0,
+      "target": 0,
+      "summary": "0.0% false-hit rate in both adaptive and fixed modes"
+    },
+    "costReduced40Percent": {
+      "passed": false,
+      "actual": 0.0999,
+      "target": 0.4,
+      "summary": "10.0% estimated token/cost savings (target >= 40.0%)"
+    },
+    "allPassed": false
+  }
+}
