@@ -62,7 +62,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "clamp_min((sum(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"}) or vector(0)) - (sum(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"} offset $__range) or vector(0)), 0)",
+          "expr": "clamp_min((sum(semcache_llm_tokens_total{type=\"total\"}) or vector(0)) - (sum(semcache_llm_tokens_total{type=\"total\"} offset $__range) or vector(0)), 0)",
           "legendFormat": "Total Tokens"
         }
       ]
