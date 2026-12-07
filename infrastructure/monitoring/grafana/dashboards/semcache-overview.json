@@ -34,7 +34,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS\"}[$__range])), 1e-9)",
+          "expr": "sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS|BYPASS\"}[$__range])), 1e-9)",
           "legendFormat": "Hit Rate"
         }
       ],

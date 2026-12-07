@@ -33,9 +33,9 @@ export class PrometheusClientService {
     if (!this.grafanaUrl || !startedAt) {
       return null;
     }
-    const fromMs = Math.max(0, startedAt.getTime() - 30_000);
-    const rawToMs = (finishedAt ?? new Date()).getTime() + 30_000;
-    const toMs = Math.max(rawToMs, fromMs + 60_000);
+    const fromMs = Math.max(0, startedAt.getTime() - 5_000);
+    const rawToMs = (finishedAt ?? new Date()).getTime() + 5_000;
+    const toMs = Math.max(rawToMs, fromMs + 15_000);
     const refreshSuffix = finishedAt ? '' : '&refresh=5s';
     return `${this.grafanaUrl}/d/semcache-overview?from=${fromMs}&to=${toMs}${refreshSuffix}`;
   }

@@ -9,7 +9,7 @@ describe('PrometheusClientService', () => {
     jest.restoreAllMocks();
   });
 
-  it('builds Grafana URLs with >= 60s span and live refresh only when running', () => {
+  it('builds Grafana URLs with >= 15s span and live refresh only when running', () => {
     const config = {
       get: (key: string) =>
         key === 'PROMETHEUS_URL' ? 'http://127.0.0.1:9090' : 'http://localhost:3100',
@@ -19,10 +19,10 @@ describe('PrometheusClientService', () => {
     const start = new Date(1_000_000);
     const end = new Date(1_010_000);
     expect(service.buildGrafanaUrl(start, end)).toBe(
-      'http://localhost:3100/d/semcache-overview?from=970000&to=1040000',
+      'http://localhost:3100/d/semcache-overview?from=995000&to=1015000',
     );
     expect(service.buildGrafanaUrl(start, null)).toMatch(
-      /^http:\/\/localhost:3100\/d\/semcache-overview\?from=970000&to=\d+&refresh=5s$/,
+      /^http:\/\/localhost:3100\/d\/semcache-overview\?from=995000&to=\d+&refresh=5s$/,
     );
   });
 
