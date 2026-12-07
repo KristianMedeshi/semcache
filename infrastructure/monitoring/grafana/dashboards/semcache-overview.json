@@ -62,7 +62,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_llm_tokens_total{type=\"total\"}[$__range]))",
+          "expr": "sum(increase(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"}[$__range]))",
           "legendFormat": "Total Tokens"
         }
       ]
@@ -124,7 +124,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(semcache_cache_lookup_duration_seconds_bucket[$__rate_interval])) by (le, status))",
+          "expr": "histogram_quantile(0.95, sum(rate(semcache_cache_lookup_duration_seconds_bucket{mode=~\"$mode\"}[$__rate_interval])) by (le, status))",
           "legendFormat": "{{status}} p95"
         }
       ],

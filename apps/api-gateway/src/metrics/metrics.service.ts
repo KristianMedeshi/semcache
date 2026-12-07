@@ -71,7 +71,7 @@ export class MetricsService {
     );
     this.registry.observeHistogram(
       'semcache_cache_lookup_duration_seconds',
-      { status: input.status },
+      { status: input.status, mode: input.mode },
       input.durationSeconds,
     );
 
@@ -87,7 +87,7 @@ export class MetricsService {
 
     for (const [type, amount] of tokenEntries) {
       if (typeof amount === 'number' && amount > 0) {
-        this.registry.incCounter('semcache_llm_tokens_total', { type }, amount);
+        this.registry.incCounter('semcache_llm_tokens_total', { type, mode: input.mode }, amount);
       }
     }
   }

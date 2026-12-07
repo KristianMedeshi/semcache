@@ -74,7 +74,9 @@ export class PrometheusClientService {
           this.queryScalar(
             `sum(increase(semcache_cache_lookups_total{${modeFilter}status="BYPASS"}[${windowExpr}]))`,
           ),
-          this.queryScalar(`sum(increase(semcache_llm_tokens_total{type="total"}[${windowExpr}]))`),
+          this.queryScalar(
+            `sum(increase(semcache_llm_tokens_total{${modeFilter}type="total"}[${windowExpr}]))`,
+          ),
           this.queryScalar(
             `histogram_quantile(0.95, sum(rate(semcache_http_request_duration_seconds_bucket[${windowExpr}])) by (le))`,
           ),

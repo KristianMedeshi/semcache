@@ -27,7 +27,10 @@ describe('MetricsService', () => {
     expect(output).toContain(
       'semcache_cache_lookups_total{status="HIT",mode="adaptive",category="billing"} 1',
     );
-    expect(output).toContain('semcache_llm_tokens_total{type="total"} 150');
+    expect(output).toContain(
+      'semcache_cache_lookup_duration_seconds_count{status="HIT",mode="adaptive"} 1',
+    );
+    expect(output).toContain('semcache_llm_tokens_total{type="total",mode="adaptive"} 150');
     expect(output).toContain('semcache_kb_invalidations_total{scope="sources"} 1');
     expect(output).toContain('process_resident_memory_bytes ');
   });
