@@ -1,6 +1,5 @@
-import { Check, ChevronLeft, ChevronRight, Copy, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip';
 
@@ -55,16 +54,12 @@ export function BranchControls({
 }
 
 export interface AssistantMessageActionsProps extends BranchControlsProps {
-  feedback: 'up' | 'down' | null;
   copied: boolean;
-  onFeedback: (type: 'up' | 'down') => void;
   onCopy: () => void;
 }
 
 export function AssistantMessageActions({
-  feedback,
   copied,
-  onFeedback,
   onCopy,
   ...branchProps
 }: AssistantMessageActionsProps) {
@@ -74,46 +69,6 @@ export function AssistantMessageActions({
     <TooltipProvider>
       <div className="flex items-center gap-1 px-1 pt-0.5">
         <BranchControls {...branchProps} />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('chat.message.helpfulAriaLabel')}
-              aria-pressed={feedback === 'up'}
-              onClick={() => onFeedback('up')}
-              className={cn(
-                'size-7 rounded-lg text-muted-foreground hover:text-foreground',
-                feedback === 'up' && 'bg-accent text-accent-foreground',
-              )}
-            >
-              <ThumbsUp className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('chat.message.helpfulTooltip')}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('chat.message.notHelpfulAriaLabel')}
-              aria-pressed={feedback === 'down'}
-              onClick={() => onFeedback('down')}
-              className={cn(
-                'size-7 rounded-lg text-muted-foreground hover:text-foreground',
-                feedback === 'down' && 'bg-destructive/10 text-destructive',
-              )}
-            >
-              <ThumbsDown className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('chat.message.notHelpfulTooltip')}</TooltipContent>
-        </Tooltip>
-
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

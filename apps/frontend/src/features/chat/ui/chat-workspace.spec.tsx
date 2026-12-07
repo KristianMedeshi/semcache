@@ -131,8 +131,6 @@ describe('ChatWorkspace', () => {
     });
 
     expect(await screen.findByText('eSIM Activation Steps')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Helpful response' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Not helpful response' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Copy response' })).toBeVisible();
 
     // Verify internal model/cache metadata is never exposed to the customer

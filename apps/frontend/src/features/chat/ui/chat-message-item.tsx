@@ -38,7 +38,6 @@ export function ChatMessageItem({
 }: ChatMessageItemProps) {
   const { t } = useTranslation();
   const isUser = message.role === ChatMessageRole.USER;
-  const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(message.content);
@@ -59,16 +58,6 @@ export function ChatMessageItem({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error(t('chat.message.copyErrorToast'));
-    }
-  };
-
-  const handleFeedback = (type: 'up' | 'down') => {
-    const next = feedback === type ? null : type;
-    setFeedback(next);
-    if (next === 'up') {
-      toast.success(t('chat.message.feedbackThanksToast'));
-    } else if (next === 'down') {
-      toast(t('chat.message.feedbackRecordedToast'));
     }
   };
 
@@ -159,9 +148,7 @@ export function ChatMessageItem({
         ) : (
           <AssistantMessageActions
             {...branchProps}
-            feedback={feedback}
             copied={copied}
-            onFeedback={handleFeedback}
             onCopy={() => void handleCopy()}
           />
         )}
