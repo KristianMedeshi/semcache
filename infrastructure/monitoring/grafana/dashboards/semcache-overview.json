@@ -34,7 +34,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"}[$__range])) / clamp_min(sum(increase(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS|BYPASS\"}[$__range])), 1e-9)",
+          "expr": "clamp_min((sum(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"}) or vector(0)) - (sum(semcache_cache_lookups_total{mode=~\"$mode\",status=\"HIT\"} offset $__range) or vector(0)), 0) / clamp_min((sum(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS|BYPASS\"}) or vector(0)) - (sum(semcache_cache_lookups_total{mode=~\"$mode\",status=~\"HIT|MISS|BYPASS\"} offset $__range) or vector(0)), 1e-9)",
           "legendFormat": "Hit Rate"
         }
       ],
@@ -62,7 +62,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"}[$__range]))",
+          "expr": "clamp_min((sum(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"}) or vector(0)) - (sum(semcache_llm_tokens_total{type=\"total\",mode=~\"$mode\"} offset $__range) or vector(0)), 0)",
           "legendFormat": "Total Tokens"
         }
       ]
@@ -75,7 +75,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "sum(increase(semcache_kb_invalidations_total[$__range]))",
+          "expr": "clamp_min((sum(semcache_kb_invalidations_total) or vector(0)) - (sum(semcache_kb_invalidations_total offset $__range) or vector(0)), 0)",
           "legendFormat": "Invalidations"
         }
       ]
