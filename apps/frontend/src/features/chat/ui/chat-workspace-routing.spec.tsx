@@ -61,7 +61,7 @@ describe('ChatWorkspace routing and i18n', () => {
 
     const { router: testRouter } = renderWithDialogRouter('/en');
 
-    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Hello! Welcome to Telecom Support.')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Customer account menu' }));
     await user.hover(await screen.findByRole('menuitem', { name: 'Language' }));
@@ -85,7 +85,7 @@ describe('ChatWorkspace routing and i18n', () => {
     enMenuItem.focus();
     await user.keyboard('{Enter}');
 
-    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Hello! Welcome to Telecom Support.')).toBeVisible();
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/en');
@@ -150,7 +150,7 @@ describe('ChatWorkspace routing and i18n', () => {
 
     const { router: testRouter } = renderWithDialogRouter('/en');
 
-    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Hello! Welcome to Telecom Support.')).toBeVisible();
     expect(await screen.findByText('Previous Dialog')).toBeVisible();
     expect(testRouter.state.location.pathname).toBe('/en');
     expect(chatClient.createDialog).not.toHaveBeenCalled();
@@ -331,7 +331,7 @@ describe('ChatWorkspace routing and i18n', () => {
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/en');
     });
-    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Hello! Welcome to Telecom Support.')).toBeVisible();
     expect(chatClient.getDialogMessages).not.toHaveBeenCalledWith(foreignDialogId);
     toastErrorSpy.mockRestore();
   });

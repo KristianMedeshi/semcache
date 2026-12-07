@@ -1,8 +1,9 @@
 export const en = {
   meta: {
-    documentTitle: 'SemCache Telecom — Customer Support & AI Assistant',
+    documentTitle: 'Telecom — Customer Support & AI Assistant',
   },
   common: {
+    brandName: 'Telecom',
     telecomSupport: 'Telecom Support',
     telecomCustomerSupport: 'Telecom Customer Support',
     customerSupport: 'Customer Support',
@@ -41,7 +42,7 @@ export const en = {
     system: 'System',
   },
   home: {
-    loadingTitle: 'SemCache Telecom Support',
+    loadingTitle: 'Telecom Support',
     loadingDescription: 'Connecting to your support workspace...',
     badge: '24/7 Telecom Assistant Online',
     heading: 'Instant support for your mobile services',
@@ -50,14 +51,14 @@ export const en = {
     signInCta: 'Sign in to Support Chat',
     createAccountCta: 'Create account',
     encryptedSession: 'Encrypted subscriber session',
-    footer: 'SemCache Telecom Customer Support Platform',
+    footer: 'Telecom Customer Support Platform',
   },
   auth: {
     shell: {
       assistant247: '24/7 Telecom Assistant',
       plansEsimBilling: 'Plans, eSIM & Billing',
       encryptedSession: 'Encrypted Session',
-      footer: 'SemCache Telecom Support · Protected by HttpOnly session cookies',
+      footer: 'Telecom Support · Protected by HttpOnly session cookies',
     },
     fields: {
       emailLabel: 'Email address',
@@ -86,7 +87,7 @@ export const en = {
     },
     signIn: {
       title: 'Welcome back',
-      description: 'Sign in to your SemCache Telecom account for 24/7 support.',
+      description: 'Sign in to your Telecom account for 24/7 support.',
       passwordPlaceholder: 'Enter your password',
       forgotPassword: 'Forgot password?',
       submit: 'Sign in',
@@ -96,7 +97,7 @@ export const en = {
     },
     signUp: {
       title: 'Create your account',
-      description: 'Get started with SemCache Telecom customer support.',
+      description: 'Get started with Telecom customer support.',
       passwordPlaceholder: 'Create a strong password',
       confirmPasswordPlaceholder: 'Re-enter your password',
       submit: 'Create account',
@@ -112,12 +113,12 @@ export const en = {
       backToSignIn: 'Back to sign in',
       sentTitle: 'Check your inbox',
       sentDescription:
-        "If an account exists for <strong>{{email}}</strong>, we've sent instructions to reset your SemCache Telecom password.",
+        "If an account exists for <strong>{{email}}</strong>, we've sent instructions to reset your Telecom password.",
       returnToSignIn: 'Return to Sign in',
     },
     profile: {
       title: 'Account Settings',
-      description: 'Update your SemCache Telecom subscriber email or security password.',
+      description: 'Update your Telecom subscriber email or security password.',
       newPasswordLabel: 'New password (optional)',
       newPasswordPlaceholder: 'Leave blank to keep current password',
       saveChanges: 'Save changes',
@@ -160,8 +161,8 @@ export const en = {
       loadingConversation: 'Loading conversation...',
     },
     welcome: {
-      badge: '24/7 SemCache Telecom Support',
-      heading: 'Hello! Welcome to SemCache Support.',
+      badge: '24/7 Telecom Support',
+      heading: 'Hello! Welcome to Telecom Support.',
       intro:
         "I'm your AI assistant, here to help with your mobile services. What can I help you with today?",
       hint: 'Ask about mobile plans, data usage, bill payments, international roaming, eSIM activation, or network troubleshooting.',

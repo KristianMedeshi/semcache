@@ -33,9 +33,10 @@ const knowledgeBaseUpload = {
 
 export const uk = {
   meta: {
-    documentTitle: 'SemCache Telecom — Підтримка клієнтів та ШІ-асистент',
+    documentTitle: 'Телеком — Підтримка клієнтів та ШІ-асистент',
   },
   common: {
+    brandName: 'Телеком',
     telecomSupport: 'Телеком-підтримка',
     telecomCustomerSupport: 'Підтримка абонентів зв’язку',
     customerSupport: 'Підтримка клієнтів',
@@ -74,7 +75,7 @@ export const uk = {
     system: 'Системна',
   },
   home: {
-    loadingTitle: 'Підтримка SemCache Telecom',
+    loadingTitle: 'Телеком-підтримка',
     loadingDescription: 'Підключення до робочого простору підтримки...',
     badge: 'Телеком-асистент онлайн 24/7',
     heading: 'Миттєва підтримка ваших мобільних послуг',
@@ -83,14 +84,14 @@ export const uk = {
     signInCta: 'Увійти до чату підтримки',
     createAccountCta: 'Створити акаунт',
     encryptedSession: 'Зашифрована сесія абонента',
-    footer: 'Платформа підтримки абонентів SemCache Telecom',
+    footer: 'Платформа підтримки абонентів Телеком',
   },
   auth: {
     shell: {
       assistant247: 'Телеком-асистент 24/7',
       plansEsimBilling: 'Тарифи, eSIM та рахунки',
       encryptedSession: 'Зашифрована сесія',
-      footer: 'Підтримка SemCache Telecom · Захищено HttpOnly cookie-сесією',
+      footer: 'Телеком-підтримка · Захищено HttpOnly cookie-сесією',
     },
     fields: {
       emailLabel: 'Електронна пошта',
@@ -119,7 +120,7 @@ export const uk = {
     },
     signIn: {
       title: 'З поверненням',
-      description: 'Увійдіть у свій акаунт SemCache Telecom для цілодобової підтримки.',
+      description: 'Увійдіть у свій телеком-акаунт для цілодобової підтримки.',
       passwordPlaceholder: 'Введіть ваш пароль',
       forgotPassword: 'Забули пароль?',
       submit: 'Увійти',
@@ -129,7 +130,7 @@ export const uk = {
     },
     signUp: {
       title: 'Створення акаунта',
-      description: 'Почніть користуватися підтримкою клієнтів SemCache Telecom.',
+      description: 'Почніть користуватися сервісом підтримки клієнтів.',
       passwordPlaceholder: 'Створіть надійний пароль',
       confirmPasswordPlaceholder: 'Введіть пароль ще раз',
       submit: 'Створити акаунт',
@@ -146,12 +147,12 @@ export const uk = {
       backToSignIn: 'Назад до входу',
       sentTitle: 'Перевірте поштову скриньку',
       sentDescription:
-        'Якщо акаунт існує для <strong>{{email}}</strong>, ми надіслали інструкції для скидання пароля SemCache Telecom.',
+        'Якщо акаунт існує для <strong>{{email}}</strong>, ми надіслали інструкції для скидання пароля.',
       returnToSignIn: 'Повернутися до входу',
     },
     profile: {
       title: 'Налаштування акаунта',
-      description: 'Оновіть електронну пошту або пароль безпеки вашого акаунта SemCache Telecom.',
+      description: 'Оновіть електронну пошту або пароль безпеки вашого телеком-акаунта.',
       newPasswordLabel: 'Новий пароль (необов’язково)',
       newPasswordPlaceholder: 'Залиште порожнім, щоб зберегти поточний пароль',
       saveChanges: 'Зберегти зміни',
@@ -194,8 +195,8 @@ export const uk = {
       loadingConversation: 'Завантаження розмови...',
     },
     welcome: {
-      badge: 'Підтримка SemCache Telecom 24/7',
-      heading: 'Вітаємо у підтримці SemCache!',
+      badge: 'Телеком-підтримка 24/7',
+      heading: 'Вітаємо у Телеком-підтримці!',
       intro:
         'Я ваш ШІ-асистент і допоможу з питаннями щодо мобільного зв’язку. Чим можу допомогти сьогодні?',
       hint: 'Запитуйте про тарифи, використання інтернету, оплату рахунків, міжнародний роумінг, активацію eSIM або налаштування мережі.',

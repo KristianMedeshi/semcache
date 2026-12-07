@@ -35,7 +35,7 @@ async function expectRedirectToSignIn(entryPath: string, expectedRedirect: strin
 }
 
 describe('App', () => {
-  it('renders the SemCache Telecom portal in light mode at /en by default', async () => {
+  it('renders the Telecom portal in light mode at /en by default', async () => {
     window.history.replaceState({}, '', '/');
     render(<App router={createTestRouter()} />);
 

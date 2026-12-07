@@ -96,7 +96,7 @@ describe('ChatWorkspace', () => {
 
     renderChatWorkspace();
 
-    expect(await screen.findByText('Hello! Welcome to SemCache Support.')).toBeVisible();
+    expect(await screen.findByText('Hello! Welcome to Telecom Support.')).toBeVisible();
     expect(screen.getByText('Telecom Assistant')).toBeVisible();
     expect(
       screen.getByText('What mobile plans, offers and discounts are available?'),

@@ -24,7 +24,7 @@ export function BrandLogo({ subtitle, compact = false, className }: BrandLogoPro
       {!compact && (
         <div className="leading-tight">
           <span className="block text-sm font-semibold tracking-tight text-foreground">
-            SemCache
+            {t('common.brandName')}
           </span>
           {resolvedSubtitle ? (
             <span className="block text-[11px] font-medium text-muted-foreground">
