@@ -151,6 +151,7 @@ async function main() {
     '@semcache/dialog-service',
     '@semcache/semantic-cache-service',
     '@semcache/knowledge-base-service',
+    '@semcache/llm-service',
   ]) {
     runPnpm(['--filter', pkg, 'db:migrate'], dbEnv);
   }

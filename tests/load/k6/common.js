@@ -135,20 +135,24 @@ function resolveLlmMetadata(adminCookie) {
     jar: new http.CookieJar(),
     timeout: '15s',
   });
-  if (settingsRes.status === 200) {
-    settings = settingsRes.json();
+  if (settingsRes.status !== 200) {
+    throw new Error(
+      `Failed to fetch LLM routing settings: ${settingsRes.status} ${settingsRes.body}`,
+    );
   }
+  settings = settingsRes.json();
 
   const providersRes = http.get(`${API_BASE_URL}/llm/providers`, {
     headers: authHeaders(adminCookie),
     jar: new http.CookieJar(),
     timeout: '15s',
   });
-  if (providersRes.status === 200) {
-    const parsed = providersRes.json();
-    if (Array.isArray(parsed)) {
-      providers = parsed;
-    }
+  if (providersRes.status !== 200) {
+    throw new Error(`Failed to fetch LLM providers: ${providersRes.status} ${providersRes.body}`);
+  }
+  const parsed = providersRes.json();
+  if (Array.isArray(parsed)) {
+    providers = parsed;
   }
 
   const findProvider = (providerId) =>
@@ -375,14 +379,6 @@ function formatTimestampForFilename(date) {
   ].join('');
 }
 
-function csvCell(value) {
-  const str = String(value ?? '');
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 export function buildSummaryOutputs(data, meta) {
   const now = new Date();
   const durationSec = Number(((data.state?.testRunDurationMs || 0) / 1000).toFixed(2));
@@ -435,58 +431,6 @@ export function buildSummaryOutputs(data, meta) {
     timestamp: now.toISOString(),
   };
 
-  const csvHeader = [
-    'test_type',
-    'cache_mode',
-    'fixed_threshold',
-    'llm_provider',
-    'llm_provider_name',
-    'llm_model',
-    'total_requests',
-    'duration_s',
-    'rps',
-    'error_rate',
-    'p50_ms',
-    'p95_ms',
-    'p99_ms',
-    'cache_hit_rate',
-    'false_hit_rate',
-    'hard_negative_false_hit_rate',
-    'paraphrase_hit_rate',
-    'response_accuracy',
-    'tokens_saved',
-    'tokens_consumed',
-    'estimated_cost_usd',
-    'estimated_cost_saved_usd',
-  ].join(',');
-
-  const csvRow = [
-    summary.testType,
-    summary.cacheMode,
-    summary.fixedThreshold,
-    summary.llm.provider,
-    summary.llm.providerName,
-    summary.llm.model,
-    summary.totalRequests,
-    summary.durationSeconds,
-    summary.rps,
-    summary.errorRate,
-    summary.latencyMs.p50,
-    summary.latencyMs.p95,
-    summary.latencyMs.p99,
-    summary.cacheHitRate,
-    summary.cacheFalseHitRate,
-    summary.hardNegativeFalseHitRate,
-    summary.paraphraseHitRate,
-    summary.responseAccuracy,
-    summary.tokensSaved,
-    summary.tokensConsumed,
-    summary.estimatedCostUsd,
-    summary.estimatedCostSavedUsd,
-  ]
-    .map(csvCell)
-    .join(',');
-
   const outputDir = (__ENV.SUMMARY_DIR || meta.outputDir || 'tests/load/results').replace(
     /\/+$/,
     '',
@@ -495,7 +439,6 @@ export function buildSummaryOutputs(data, meta) {
     ? `${meta.testType}-${CACHE_MODE}-${formatTimestampForFilename(now)}`
     : `${meta.testType}-${CACHE_MODE}`;
   const jsonPath = __ENV.SUMMARY_JSON || `${outputDir}/${fileStem}.json`;
-  const csvPath = __ENV.SUMMARY_CSV || `${outputDir}/${fileStem}.csv`;
 
   const banner = [
     '',
@@ -506,13 +449,11 @@ export function buildSummaryOutputs(data, meta) {
     `Cache Hit Rate: ${(summary.cacheHitRate * 100).toFixed(2)}% | False-Hit Rate: ${(summary.cacheFalseHitRate * 100).toFixed(2)}% | Accuracy: ${(summary.responseAccuracy * 100).toFixed(2)}%`,
     `Tokens Saved: ${summary.tokensSaved} | Tokens Consumed: ${summary.tokensConsumed} | Cost Saved: $${summary.estimatedCostSavedUsd.toFixed(4)}`,
     `Exported JSON: ${jsonPath}`,
-    `Exported CSV : ${csvPath}`,
     '',
   ].join('\n');
 
   return {
     stdout: banner,
     [jsonPath]: JSON.stringify(summary, null, 2),
-    [csvPath]: `${csvHeader}\n${csvRow}\n`,
   };
 }

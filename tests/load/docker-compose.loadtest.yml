@@ -99,15 +99,19 @@ services:
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     depends_on:
+      postgres:
+        condition: service_healthy
       mock-llm:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      DATABASE_URL: postgresql://${LT_POSTGRES_USER:-semcache_lt}:${LT_POSTGRES_PASSWORD:-semcache_lt_pass}@postgres:5432/${LT_POSTGRES_DB:-semcache_loadtest}
       INTERNAL_SERVICE_SECRET: ${LT_INTERNAL_SERVICE_SECRET:-loadtest_only_internal_secret_do_not_use_in_prod_32ch}
       FALLBACK_LLM_PROVIDER: ${FALLBACK_LLM_PROVIDER:-lmstudio}
       FALLBACK_LLM_MODEL: ${FALLBACK_LLM_MODEL:-support-llm}
-      FALLBACK_LLM_BASE_URL: ${FALLBACK_LLM_BASE_URL:-http://mock-llm:1234/v1}
+      FALLBACK_LLM_BASE_URL: ${FALLBACK_LLM_BASE_URL-http://mock-llm:1234/v1}
       FALLBACK_LLM_API_KEY: ${FALLBACK_LLM_API_KEY:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       LLM_MAX_RPM: ${LLM_MAX_RPM:-0}
       LLM_SERVICE_HOST: 0.0.0.0
       LLM_SERVICE_PORT: 3004

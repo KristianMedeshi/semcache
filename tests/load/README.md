@@ -21,7 +21,7 @@ Isolated Docker Compose stack running production microservice builds with real s
 | [`k6/benchmark.js`](./k6/benchmark.js)                           | Deterministic comparative benchmark (base queries before paraphrases/negatives)           |
 | [`k6/stress.js`](./k6/stress.js)                                 | Ramping RPS / VU stress test                                                              |
 | [`monitoring/`](./monitoring/)                                   | Prometheus scrape/remote-write config & Grafana dashboard provisioning                    |
-| [`results/`](./results/)                                         | Exported JSON and CSV run summaries                                                       |
+| [`results/`](./results/)                                         | Exported JSON run summaries                                                               |
 
 ## Quick Start
 
@@ -80,10 +80,12 @@ Isolated Docker Compose stack running production microservice builds with real s
      k6 run --out experimental-prometheus-rw tests/load/k6/stress.js
    ```
 
-   Stress test summaries are printed to stdout and automatically saved to `results/stress/stress-<mode>-<YYYYMMDD-HHMMSS>.json` and `.csv` (override with `SUMMARY_DIR`, `SUMMARY_JSON`, or `SUMMARY_CSV`).
+   Stress test summaries are printed to stdout and automatically saved to `results/stress/stress-<mode>-<YYYYMMDD-HHMMSS>.json` (override with `SUMMARY_DIR` or `SUMMARY_JSON`).
 
-5. **Tear down and wipe ephemeral test volumes:**
+5. **Tear down and reset the test database (preserving Prometheus/Grafana metrics & HuggingFace model cache):**
 
    ```bash
-   docker compose -f tests/load/docker-compose.loadtest.yml down -v
+   pnpm loadtest:down
    ```
+
+   _(To also wipe Prometheus, Grafana, and HuggingFace volumes completely, run `docker compose -f tests/load/docker-compose.loadtest.yml down -v`.)_

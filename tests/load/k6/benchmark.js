@@ -13,6 +13,7 @@ const MAX_DURATION = __ENV.MAX_DURATION || '60m';
 const activeWorkload = dataset;
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   tags: {
     cache_mode: CACHE_MODE,
     test_type: 'benchmark',
