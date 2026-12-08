@@ -96,18 +96,14 @@ function extractSetCookieHeader(res) {
 }
 
 function loginUser(email, password) {
-  const res = http.post(
-    `${API_BASE_URL}/auth/login`,
-    JSON.stringify({ email, password }),
-    {
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: API_ORIGIN,
-      },
-      jar: new http.CookieJar(),
-      timeout: '15s',
+  const res = http.post(`${API_BASE_URL}/auth/login`, JSON.stringify({ email, password }), {
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: API_ORIGIN,
     },
-  );
+    jar: new http.CookieJar(),
+    timeout: '15s',
+  });
   if (res.status !== 200) {
     throw new Error(`Login failed for ${email}: ${res.status} ${res.body}`);
   }
@@ -123,6 +119,61 @@ function authHeaders(cookie) {
     'Content-Type': 'application/json',
     Origin: API_ORIGIN,
     Cookie: cookie,
+  };
+}
+
+function resolveLlmMetadata(adminCookie) {
+  const envProvider = (__ENV.LLM_PROVIDER || __ENV.FALLBACK_LLM_PROVIDER || '').trim();
+  const envModel = (__ENV.FALLBACK_LLM_MODEL || '').trim();
+  const envBaseUrl = (__ENV.FALLBACK_LLM_BASE_URL || '').trim();
+
+  let settings = null;
+  let providers = [];
+
+  const settingsRes = http.get(`${API_BASE_URL}/llm/settings`, {
+    headers: authHeaders(adminCookie),
+    jar: new http.CookieJar(),
+    timeout: '15s',
+  });
+  if (settingsRes.status === 200) {
+    settings = settingsRes.json();
+  }
+
+  const providersRes = http.get(`${API_BASE_URL}/llm/providers`, {
+    headers: authHeaders(adminCookie),
+    jar: new http.CookieJar(),
+    timeout: '15s',
+  });
+  if (providersRes.status === 200) {
+    const parsed = providersRes.json();
+    if (Array.isArray(parsed)) {
+      providers = parsed;
+    }
+  }
+
+  const findProvider = (providerId) =>
+    providerId ? providers.find((p) => p && p.id === providerId) || null : null;
+  const findModel = (provider, modelRecordId) => {
+    if (!provider || !Array.isArray(provider.models) || !modelRecordId) return null;
+    return provider.models.find((m) => m && m.id === modelRecordId) || null;
+  };
+
+  const activeProvider = findProvider(settings?.activeProviderId);
+  const activeModel = findModel(activeProvider, settings?.activeModelId);
+  const fallbackProvider = findProvider(settings?.fallbackProviderId);
+  const fallbackModel = findModel(fallbackProvider, settings?.fallbackModelId);
+
+  const isFromRouting = Boolean(activeProvider);
+
+  return {
+    provider: activeProvider?.type || envProvider || 'lmstudio',
+    providerName: activeProvider?.name || (envProvider ? 'env-fallback' : 'mock-llm'),
+    model: MODEL || activeModel?.modelId || envModel || 'support-llm',
+    modelOverride: MODEL || null,
+    baseUrl: activeProvider?.baseUrl || envBaseUrl || null,
+    fallbackProvider: fallbackProvider?.type || null,
+    fallbackModel: fallbackModel?.modelId || null,
+    source: isFromRouting ? 'routing-settings' : 'env-fallback',
   };
 }
 
@@ -178,7 +229,9 @@ export function setupEnvironment() {
     }
   }
 
-  return { docIdToSourceId, customerCookie };
+  const llm = resolveLlmMetadata(adminCookie);
+
+  return { docIdToSourceId, customerCookie, llm };
 }
 
 export function ensureVuDialog(customerCookie) {
@@ -251,7 +304,9 @@ export function executeQuery(dialogId, item, docIdToSourceId, customerCookie, vu
   const totalTokens = Number(usage.totalTokens || promptTokens + completionTokens);
 
   if (isHit) {
-    const matched = cache.matchedQuery ? queryToRecord.get(String(cache.matchedQuery).trim()) : null;
+    const matched = cache.matchedQuery
+      ? queryToRecord.get(String(cache.matchedQuery).trim())
+      : null;
     const isFalseHit = Boolean(
       item.type === 'hard_negative' || (matched && matched.intent !== item.intent),
     );
@@ -307,16 +362,50 @@ function metricValue(data, name, stat) {
   return Number(metric.values[stat] ?? 0);
 }
 
+function formatTimestampForFilename(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return [
+    date.getUTCFullYear(),
+    pad(date.getUTCMonth() + 1),
+    pad(date.getUTCDate()),
+    '-',
+    pad(date.getUTCHours()),
+    pad(date.getUTCMinutes()),
+    pad(date.getUTCSeconds()),
+  ].join('');
+}
+
+function csvCell(value) {
+  const str = String(value ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function buildSummaryOutputs(data, meta) {
+  const now = new Date();
   const durationSec = Number(((data.state?.testRunDurationMs || 0) / 1000).toFixed(2));
   const totalReqs = metricValue(data, 'http_reqs', 'count');
   const rps = durationSec > 0 ? Number((totalReqs / durationSec).toFixed(3)) : 0;
+  const llm = data.setup_data?.llm || {
+    provider: (__ENV.LLM_PROVIDER || __ENV.FALLBACK_LLM_PROVIDER || 'lmstudio').trim(),
+    providerName: __ENV.LLM_PROVIDER || __ENV.FALLBACK_LLM_PROVIDER ? 'env-fallback' : 'mock-llm',
+    model: MODEL || (__ENV.FALLBACK_LLM_MODEL || 'support-llm').trim(),
+    modelOverride: MODEL || null,
+    baseUrl: (__ENV.FALLBACK_LLM_BASE_URL || '').trim() || null,
+    fallbackProvider: null,
+    fallbackModel: null,
+    source: 'env-fallback',
+  };
 
   const summary = {
     testType: meta.testType,
     cacheMode: CACHE_MODE,
     apiCacheMode: API_CACHE_MODE,
     fixedThreshold: FIXED_THRESHOLD,
+    llm,
+    ...(meta.extraSummary || {}),
     totalRequests: totalReqs,
     durationSeconds: durationSec,
     rps,
@@ -343,13 +432,16 @@ export function buildSummaryOutputs(data, meta) {
     estimatedCostSavedUsd: Number(
       metricValue(data, 'estimated_cost_saved_usd', 'count').toFixed(6),
     ),
-    timestamp: new Date().toISOString(),
+    timestamp: now.toISOString(),
   };
 
   const csvHeader = [
     'test_type',
     'cache_mode',
     'fixed_threshold',
+    'llm_provider',
+    'llm_provider_name',
+    'llm_model',
     'total_requests',
     'duration_s',
     'rps',
@@ -372,6 +464,9 @@ export function buildSummaryOutputs(data, meta) {
     summary.testType,
     summary.cacheMode,
     summary.fixedThreshold,
+    summary.llm.provider,
+    summary.llm.providerName,
+    summary.llm.model,
     summary.totalRequests,
     summary.durationSeconds,
     summary.rps,
@@ -388,14 +483,24 @@ export function buildSummaryOutputs(data, meta) {
     summary.tokensConsumed,
     summary.estimatedCostUsd,
     summary.estimatedCostSavedUsd,
-  ].join(',');
+  ]
+    .map(csvCell)
+    .join(',');
 
-  const jsonPath = __ENV.SUMMARY_JSON || `tests/load/results/${meta.testType}-${CACHE_MODE}.json`;
-  const csvPath = __ENV.SUMMARY_CSV || `tests/load/results/${meta.testType}-${CACHE_MODE}.csv`;
+  const outputDir = (__ENV.SUMMARY_DIR || meta.outputDir || 'tests/load/results').replace(
+    /\/+$/,
+    '',
+  );
+  const fileStem = meta.timestamped
+    ? `${meta.testType}-${CACHE_MODE}-${formatTimestampForFilename(now)}`
+    : `${meta.testType}-${CACHE_MODE}`;
+  const jsonPath = __ENV.SUMMARY_JSON || `${outputDir}/${fileStem}.json`;
+  const csvPath = __ENV.SUMMARY_CSV || `${outputDir}/${fileStem}.csv`;
 
   const banner = [
     '',
     `=== SemCache ${meta.testType.toUpperCase()} Summary (cache_mode=${CACHE_MODE}) ===`,
+    `LLM: ${summary.llm.provider} (${summary.llm.providerName}) / ${summary.llm.model} [${summary.llm.source}]`,
     `Requests: ${summary.totalRequests} | Duration: ${summary.durationSeconds}s | RPS: ${summary.rps} | Error Rate: ${(summary.errorRate * 100).toFixed(2)}%`,
     `Latency (ms): p50=${summary.latencyMs.p50} | p95=${summary.latencyMs.p95} | p99=${summary.latencyMs.p99}`,
     `Cache Hit Rate: ${(summary.cacheHitRate * 100).toFixed(2)}% | False-Hit Rate: ${(summary.cacheFalseHitRate * 100).toFixed(2)}% | Accuracy: ${(summary.responseAccuracy * 100).toFixed(2)}%`,

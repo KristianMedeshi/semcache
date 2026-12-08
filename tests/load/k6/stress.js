@@ -79,5 +79,27 @@ export default function (data) {
 }
 
 export function handleSummary(data) {
-  return buildSummaryOutputs(data, { testType: 'stress' });
+  return buildSummaryOutputs(data, {
+    testType: 'stress',
+    outputDir: 'results/stress',
+    timestamped: true,
+    extraSummary: {
+      stressConfig:
+        STRESS_EXECUTOR === 'ramping-vus'
+          ? {
+              executor: STRESS_EXECUTOR,
+              startVUs: 1,
+              stages,
+              gracefulRampDown: '15s',
+            }
+          : {
+              executor: STRESS_EXECUTOR,
+              startRate: START_RATE,
+              timeUnit: TIME_UNIT,
+              preAllocatedVUs: PRE_ALLOCATED_VUS,
+              maxVUs: MAX_VUS,
+              stages,
+            },
+    },
+  });
 }
