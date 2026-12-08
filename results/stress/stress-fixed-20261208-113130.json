@@ -1,0 +1,66 @@
+{
+  "testType": "stress",
+  "cacheMode": "fixed",
+  "apiCacheMode": "fixed",
+  "fixedThreshold": 0.9,
+  "llm": {
+    "fallbackModel": null,
+    "fallbackProvider": null,
+    "model": "gemini-3.5-flash-lite",
+    "modelOverride": null,
+    "provider": "gemini",
+    "providerName": "env-fallback",
+    "source": "env-fallback",
+    "baseUrl": null
+  },
+  "stressConfig": {
+    "executor": "ramping-arrival-rate",
+    "startRate": 1,
+    "timeUnit": "1s",
+    "preAllocatedVUs": 60,
+    "maxVUs": 150,
+    "stages": [
+      {
+        "duration": "20s",
+        "target": 5
+      },
+      {
+        "duration": "30s",
+        "target": 15
+      },
+      {
+        "duration": "30s",
+        "target": 25
+      },
+      {
+        "duration": "30s",
+        "target": 35
+      },
+      {
+        "duration": "15s",
+        "target": 0
+      }
+    ]
+  },
+  "totalRequests": 2190,
+  "durationSeconds": 124.99,
+  "rps": 17.521,
+  "errorRate": 0,
+  "latencyMs": {
+    "p50": 30.68,
+    "p95": 1573.54,
+    "p99": 1947.7,
+    "avg": 603.02
+  },
+  "cacheHitRate": 0.5094,
+  "cacheFalseHitRate": 0,
+  "hardNegativeFalseHitRate": 0,
+  "paraphraseHitRate": 0.959,
+  "cacheSourceLinkageRate": 0.9648,
+  "responseAccuracy": 1,
+  "tokensSaved": 518880,
+  "tokensConsumed": 1162987,
+  "estimatedCostUsd": 0.285988,
+  "estimatedCostSavedUsd": 0.159556,
+  "timestamp": "2026-12-08T11:31:30.293Z"
+}
